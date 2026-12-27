@@ -68,3 +68,8 @@ Clone HTTPS cbe5a18, 23,61 MiB pack. Ekspor Windows di editor portabel baru lulu
 Untuk pemulihan, gunakan git rev-parse HEAD dan git ls-tree HEAD argent21 pada main. Cocokkan tree 7305ad091828088545eeb52865e628703d6442b4. Jalankan python3 cloud/verify.py. Verifikasi offline artefak dengan python3 tools/verify_r04_payload.py diikuti lokasi ZIP CI. Salinan privat lokal di CARZON-Cloud-v1/backup, di luar Made. Hash Git akhir tercatat terpisah di MIGRATION_STATUS.md pemilik agar tidak merujuk commit sendiri.
 
 Status PARTIAL. Uji lingkungan Codex Cloud langsung oleh pemilik masih PENDING. Ikuti CODEX_CLOUD_HANDOVER.md dan docs/CLOUD_BUILD_RUNBOOK.md. Tidak perlu mengulang CI sukses atau benchmark HP untuk verifikasi tugas cloud. Sampai ada persetujuan berikutnya, jangan mengakses ADB, commit, push, rilis, mengubah signing produksi atau memulai Phase 3.
+
+## Phase 2.2 • checkpoint 01
+Branch phase-2.2-lab, titik pulih main b36a949bde001f93024ddc4954eaf410e5b6f467.
+Baseline test-only lulus pada Godot 3.6.3 + Xvfb lokal. Gunakan source .tools/env.sh di workspace ini.
+Rencana: modul Android tanpa izin tambahan, QA ID terpisah, Lab pada HUD, gunakan ulang race, metrics dan test_inputs. Gate: dua renderer, uji gangguan, histori, ekspor, APK bertanda tangan sementara. Risiko: lifecycle, panas, kompatibilitas modul. HP dan persetujuan pemilik masih PENDING. Pulihkan dengan checkout baseline terpisah.
