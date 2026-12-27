@@ -217,6 +217,8 @@ func _fascia():
 			ribbon(dark,true,s,.536,.557,.206,.487,.057,.012,.064,chrome)
 		if type==2:
 			ribbon(dark,true,s,0,.335,lamp+.002,lamp,.079,.052,.053,CARBON)
+		# Slim high-level running light across the tailgate.
+		if type==2: ribbon(lights,false,s,0,.51,h+.098,h+.098,.031,.031,.078,red)
 		# Rear diffuser, mesh grille and inset reflector.
 		ribbon(dark,false,s,0,.813,.146,.149,.195,.231,.053,Color("111a25"))
 		ribbon(dark,false,s,.253,.751,.316,.363,.016,.026,.071,Color("444d5c"))
@@ -450,6 +452,7 @@ func _tire(node,s):
 const DISTANCE=[13,17,26,36,52]
 func set_time(hour,tone,sun):
 	dark_hour=hour>=2
+	paint.set_shader_param("beacon",0.0)
 	paint.set_shader_param("sun",sun)
 	paint.set_shader_param("tint",tone)
 	glass.set_shader_param("tint",tone)
@@ -474,4 +477,4 @@ func sync(v,eye,tier,advanced):
 		var p=body.to_global(w.translation)
 		w.translation.y+=R.floor_at(p)+0.35-p.y
 		w.rotation=Vector3(-v.wheel_radians,v.steer*v.lock_angle() if i<2 else 0.0,0)
-	lens.albedo_color=Color(1.45,2.9,2.0) if v.brake else Color("e88572" if dark_hour else "d85b4c")
+	lens.albedo_color=Color(1.6,4.2,3.4) if v.brake else (Color(1.18,1.05,.89) if dark_hour else Color("d85b4c"))

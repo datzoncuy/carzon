@@ -48,6 +48,8 @@ void fragment() {
 	}
 	col=mix(col,vec3(0.73,0.92,0.9),(1.0-smoothstep(0.25,2.4,abs(surf+a*2.0+sin(TIME+3.0*b)*0.5)))*0.66);
 	col=mix(col,vec3(0.51,0.66,0.71),smoothstep(95.0,360.0,distance(point,CAMERA_MATRIX[3].xyz)));
+	float foam_edge=abs(length(point.xz-lantern.xz)-10.7+1.8*a+1.6*b);
+	col+=vec3(.47,.64,.62)*(1.-smoothstep(.18,1.44,foam_edge))*smoothstep(-.35,.4,a+b);
 	col*=tint;
 	if(hour>1.5){
 		vec2 view=normalize(point.xz-CAMERA_MATRIX[3].xz);

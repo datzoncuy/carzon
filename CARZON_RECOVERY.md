@@ -116,3 +116,6 @@ Setelah 270aeae. Worker Java satu permintaan, snapshot bertanda waktu, identitas
 
 ### C • waktu dan rumah CP02
 Setelah 5ba40a4, empat waktu di garasi dan save, shader jalan, panorama, air, pepohonan, kaca dan cat. Akses rumah i=4 dengan anak tangga kayu sampai ke bahu di luar pagar, lampu dan tambatan perahu. Pemeriksaan awal GLES2 malam memperlihatkan satu pohon di ujung akses yang dipindah. Berikutnya menara i=12, tracking, UI Lab dan gate sensor.
+
+### D • mercusuar CP06
+Setelah 828c21d, menara i=12 merah putih, fondasi, detail dekat, cahaya sore dan malam mengikuti race.leading() di sektor progres 4,18–5,53 radian. Uji awal pengereman otomatis memperlihatkan pergantian pemimpin ketiga mobil tanpa benturan. Berikutnya integrasi skenario ini di Lab, pengujian kamera dan pemeriksaan paket.

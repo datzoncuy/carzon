@@ -398,6 +398,11 @@ func refresh(dt):
 	var opponent=race.cpu if blend==1.0 else cpu_pose.sample(race.cpu,blend)
 	if enemy.visible: enemy.sync(opponent,camera.translation,cfg.quality,driver=="GLES3")
 	if cfg.daytime>=2:
+		var beacon=valley.beacon
+		beacon.follow(race,v,opponent,dt,not garage)
+		valley.asphalt.set_shader_param("focus_point",beacon.aim)
+		cars[cfg.car].paint.set_shader_param("beacon",1.0-smoothstep(1.2,6.5,beacon.aim.distance_to(v.pos)))
+		if enemy.visible: enemy.paint.set_shader_param("beacon",1.0-smoothstep(1.2,6.5,beacon.aim.distance_to(opponent.pos)))
 		valley.asphalt.set_shader_param("car_a",Plane(v.pos.x,v.pos.z,f.x,f.z))
 		var direction=opponent.forward()
 		valley.asphalt.set_shader_param("car_b",Plane(opponent.pos.x,opponent.pos.z,direction.x,direction.z) if enemy.visible else Plane(0,0,0,0))

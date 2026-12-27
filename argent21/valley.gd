@@ -26,6 +26,7 @@ var sunlight=DirectionalLight.new()
 var environment=Environment.new()
 var casters=[]
 var gl3=false
+var beacon=preload("res://lighthouse.gd").new()
 var hour=1
 var tint=Vector3.ONE
 var sun_dir=Vector3.UP
@@ -109,6 +110,7 @@ func _ready():
 
 # Index materials once. Presets change the lighting inputs, not a screen overlay.
 func _collect(node):
+	if node==beacon: return
 	if node is MeshInstance:
 		var mat=node.mesh.surface_get_material(0)
 		if mat is SpatialMaterial and mat!=bulbs and mat!=shade and mat!=needles:
@@ -118,6 +120,8 @@ func _collect(node):
 
 func set_time(index):
 	hour=index
+	beacon.light(hour)
+	lake.set_shader_param("lantern",beacon.origin)
 	tint=[Vector3(1.1,.928,.817),Vector3(1,.997,.994),Vector3(1.055,.714,.535),Vector3(.266,.376,.552)][index]
 	var fog=[Color("f6dcc2"),Color("b2cddb"),Color("e4a07c"),Color("203955")][index]
 	environment.ambient_light_color=[Color("ffe7d2"),Color("deebff"),Color("edb597"),Color("a3c4ff")][index]
@@ -373,6 +377,17 @@ func _landmarks():
 		var p=R.at(t,side)
 		p.y=0.28 if side>0 else _ledge(t,6).y-1.4
 		var w=3.5+rng.randf()*2.2
+		if i==12:
+			add_child(beacon)
+			beacon.build(p,alpine)
+			var talus=B.new()
+			for band in [0,1]:
+				for n in range(39):
+					var radial=Vector3.BACK.rotated(UP,n*TAU/39+.076*band)
+					var boulder=beacon.base+radial*(9.58-band*2.47+.6*sin(n*2.16))+UP*(.97*band-.45)
+					_rock(talus,boulder,1.66+.64*cos(n*5.175+band))
+			talus.emit(self,stone)
+			continue
 		if side>0:
 			alpine.pontoon(p,w,i,windows)
 			for j in range(-3,4):
@@ -485,6 +500,7 @@ func _crest(t,j):
 func update_lod(eye,tier):
 	sky.translation=Vector3(eye.x,eye.y-0.5,eye.z)
 	if eye.distance_squared_to(last_lod)<2.25 and quality==tier: return
+	beacon.lod(eye,tier)
 	alpine.update_lod(eye,tier)
 	last_lod=eye
 	quality=tier
