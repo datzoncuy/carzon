@@ -2,13 +2,13 @@ name: Android ARM64
 on:
   workflow_dispatch:
   push:
-    branches: [main, phase-3.0-argent]
+    branches: [main, phase-3.1-lighting-performance]
     paths:
       - 'argent21/**'
       - 'cloud/**'
       - 'tools/check_alpine.py'
       - '.github/workflows/android.yml'
-      - 'docs/ASSETS_P30.csv'
+      - 'docs/ASSETS_P31.csv'
 permissions:
   contents: read
 jobs:
@@ -36,6 +36,6 @@ jobs:
           retention-days: 1
           compression-level: 0
           path: |
-            build/CARZON-P30-*-arm64-qa.apk
-            build/CARZON-P30-*-arm64-qa.apk.sha256
+            build/CARZON-P31-*-arm64-qa.apk
+            build/CARZON-P31-*-arm64-qa.apk.sha256
             build/p21/r04/apk-textures.csv

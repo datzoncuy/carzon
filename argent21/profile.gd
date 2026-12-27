@@ -1,5 +1,5 @@
 extends Reference
-const FILE="user://argent-v1.cfg"
+var path="user://argent-v1.cfg"
 var car=0
 var quality=2
 var daytime=1
@@ -9,7 +9,7 @@ var best=[0.0,0.0,0.0]
 
 func load_settings():
 	var cfg=ConfigFile.new()
-	if cfg.load(FILE)!=OK and cfg.load(FILE+".bak")!=OK: return
+	if cfg.load(path)!=OK and cfg.load(path+".bak")!=OK: return
 	read_values(cfg)
 
 func read_values(cfg):
@@ -30,9 +30,9 @@ func store():
 	cfg.set_value("v1","muted",muted)
 	cfg.set_value("v1","adaptive",adaptive)
 	for i in range(best.size()): cfg.set_value("v1","best"+str(i),best[i])
-	if cfg.save(FILE+".new")!=OK: return false
+	if cfg.save(path+".new")!=OK: return false
 	var dir=Directory.new()
-	if dir.file_exists(FILE):
-		if dir.file_exists(FILE+".bak"): dir.remove(FILE+".bak")
-		if dir.rename(FILE,FILE+".bak")!=OK: return false
-	return dir.rename(FILE+".new",FILE)==OK
+	if dir.file_exists(path):
+		if dir.file_exists(path+".bak"): dir.remove(path+".bak")
+		if dir.rename(path,path+".bak")!=OK: return false
+	return dir.rename(path+".new",path)==OK

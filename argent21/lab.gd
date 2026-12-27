@@ -1,7 +1,7 @@
 extends Reference
 const UI=preload("res://lab_ui.gd")
-const MODES=["Quick Benchmark","Graphics Comparison","Stress Test","Endurance Test","Physics & Gameplay","Visual Inspection"]
-const TIMES=[[20,40,60],[30,60,90],[60,120,180],[300,600,1200,1800],[60,90,120],[15,30,60]]
+const MODES=["Quick Benchmark","Graphics Comparison","Stress Test","Endurance Test","Physics & Gameplay","Visual Inspection","Lighthouse"]
+const TIMES=[[20,40,60],[30,60,90],[60,120,180],[300,600,1200,1800],[60,90,120],[15,30,60],[45,60]]
 const NA="unavailable"
 var g
 var store=preload("res://lab_store.gd").new()
@@ -26,6 +26,11 @@ var total=1
 var seconds=0
 var preview=false
 const CHECKS=["STANDAR","ADAPTIF","AA MATI","FXAA","PSS MIN","MANUAL","MANUAL ADAPTIF","MSAA 2X","TANPA INTERPOLASI"]
+const VIEWS=["JALAN","CP 02 • DERMAGA","CP 06 • MERCUSUAR"]
+var vista=0
+var daytime=1
+var passed=false
+var overview=false
 var choice=0
 var manual=false
 var previous_frame=0
@@ -71,6 +76,7 @@ func open():
 		if g.testing: store.prefix="user://test-history-"
 		store.load_history()
 		ready=true
+	daytime=g.cfg.daytime
 	tier=g.cfg.quality
 	car=g.cfg.car
 	page=-1
@@ -95,6 +101,8 @@ func command(key):
 		"history":
 			if not store.history.empty(): page=(page+1)%store.history.size()
 			else: note="Belum ada laporan"
+		"hour": daytime=(daytime+1)%4
+		"vista": vista=(vista+1)%VIEWS.size()
 		"car": car=(car+1)%g.cars.size()
 		"check":
 			choice=(choice+1)%CHECKS.size()
@@ -125,7 +133,8 @@ func start():
 	seconds=TIMES[selection][duration_index]
 	total=5 if selection==1 else 1
 	g.queue=[0,1,2,3,4] if total==5 else [tier]
-	g.saved=[g.cfg.quality,g.cfg.car,g.cfg.adaptive]
+	g.saved=[g.cfg.quality,g.cfg.car,g.cfg.adaptive,g.cfg.daytime]
+	g.set_time(daytime)
 	if selection!=0: choice=0
 	manual=choice in [5,6]
 	g.cfg.adaptive=choice in [1,6]
@@ -135,8 +144,9 @@ func start():
 	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.4.1-p31 (9)",
 		"os":OS.get_name(),"api":bridge.sdk() if bridge else NA,"engine":Engine.get_version_info().string,
 		"gpu":VisualServer.get_video_adapter_name(),"muted":g.cfg.muted,"adaptive":g.cfg.adaptive,"manual":manual,"diagnostic":CHECKS[choice],"cores":OS.get_processor_count(),"screen":str(g.screen),"renderer":g.driver,
+		"daytime":g.HOURS[daytime],"view":VIEWS[vista] if selection==5 else "CHASE",
 		"car":g.hud.MODELS[car],"scenario":MODES[selection],"requested_s":seconds,"warmup_s":5,
-		"route":"Lake Argent / 60 Hz / "+("manual" if manual else "test_inputs v1"),"status":"PARTIAL","rows":[],"partial":{},
+		"route":"Lake Argent / 60 Hz / "+("manual" if manual else ("test_inputs + yield at 4.37 rad" if selection==6 else "test_inputs v1")),"status":"PARTIAL","rows":[],"partial":{},
 		"method":"Monotonic process intervals. FPS=n/s, min/max reciprocal extrema, nearest rank p95/p99, low1 reciprocal mean slowest ceil(1%). Stalls >50ms. See adaptive and resolution_log. Manual input does not measure physical touch latency. Battery is not CPU/GPU. PSS KiB separate from engine bytes. Includes sampling overhead.",
 		"advice":"Belum ada hasil valid","screenshot":false}
 	if not store.add(report):
@@ -168,6 +178,8 @@ func begin_row():
 	previous_frame=0
 	sampled=false
 	persisted=false
+	passed=false
+	overview=false
 	var size=g.world.size
 	row={"profile":g.hud.LEVELS[g.cfg.quality],"render":str(size),"scale":size.y/g.screen.y,
 		"cap":Engine.target_fps,"fxaa":g.world.fxaa,"msaa":g.world.msaa,"adaptive_changes":0,
@@ -177,6 +189,10 @@ func begin_row():
 		"sensor_age_max_ms":NA,"sensor_replies":0,"resize_events":[],"resize_max_ms":0.0,
 		"post_resize_stalls":0,"interpolation":g.interpolation,"ticks_zero":0,"ticks_multiple":0,
 		"vsync_requested":OS.vsync_enabled,"glow":g.valley.environment.glow_enabled,
+		"lighting":{"sun":str(g.valley.sunlight.rotation_degrees),"directional":g.valley.sunlight.visible,
+		"shadows":g.valley.sunlight.shadow_enabled,"range_m":g.valley.sunlight.directional_shadow_max_distance,
+		"fog":g.valley.environment.fog_enabled,"headlights":daytime>=2,"beacon":g.valley.beacon.active},
+		"tracking":{"player":0,"cpu":0,"off":0,"handoffs":0,"exits":0,"last":-1,"errors":0,"events":[]},
 		"stall_trace":[],"post_sensor_stalls":0,"post_store_stalls":0,
 		"resets":0,"sensors":[],"physics":{},"thermal_max":NA,"battery_max_c":NA,
 		"engine_peak_bytes":NA,"pss_peak_kib":NA,"n":0,"seconds":0.0,"ai_gates":0}
@@ -212,6 +228,58 @@ func probe():
 	r.step(Vector3.ZERO)
 	return {"speed_2s":speed,"brake_ticks":brakes,"rail_hits":rail,"contacts":r.touches,
 		"fixture_ok":speed>10 and brakes>30 and brakes<150 and rail>0 and r.touches==1}
+
+# Only the Lighthouse exercise modifies throttle. The timing gates and AI
+# receive normal race inputs and are never moved to force an overtake.
+func lighthouse_inputs(r,axes):
+	if r.ticks==0: passed=false
+	if r.current[0]>4.37 and not passed:
+		if not r.leading(): passed=true
+		else:
+			axes.x=0
+			axes.y=.88
+	return axes
+
+func track_beacon():
+	var r=g.race
+	var t=row.tracking
+	var actual=g.valley.beacon.target
+	var lead=0 if r.leading() else 1
+	var inside=r.current[lead]>=4.18 and r.current[lead]<=5.53 and r.times[1]==0 and not r.invalid
+	if actual!=(lead if inside and daytime>=2 else -1): t.errors+=1
+	if actual==-1: t.off+=1
+	elif actual==0: t.player+=1
+	else: t.cpu+=1
+	if actual!=t.last:
+		if t.last>=0:
+			if actual==-1: t.exits+=1
+			else: t.handoffs+=1
+		t.last=actual
+		if t.events.size()<32: t.events.append([g.laps,r.ticks,actual,r.current[0],r.current[1]])
+	if selection!=6: return
+	var need_view=r.current[0]>3.98 and r.current[0]<5.6
+	if need_view: tower_view()
+	elif overview: g.snap_camera=true
+	overview=need_view
+
+func tower_view():
+	# Fly above the racing ribbon. The forest rises just inside the curve.
+	var r=g.race
+	var pos=g.cars[g.cfg.car].translation
+	var tower=g.valley.beacon.origin
+	var station=clamp(wrapf(g.R.angle(pos),0,TAU)-.100,3.65,5.55)
+	var cam=g.camera
+	cam.translation=g.R.at(station,-6.7,37.0)
+	var rider=g.cars[r.cpu.variant].translation if not r.leading() and r.times[1]==0 else pos
+	var center=pos.linear_interpolate(rider,.54).linear_interpolate(tower,.34)
+	cam.look_at(center,Vector3.UP)
+	cam.fov=64
+
+func inspection_view():
+	if vista==0: return
+	g.camera.translation=Vector3(-5,13,-111) if vista==1 else Vector3(-30,14,100)
+	g.camera.look_at(Vector3(-27,2.5,-115) if vista==1 else Vector3(5,10,129),Vector3.UP)
+	g.camera.fov=43 if vista==1 else 37
 
 func before_step():
 	var r=g.race
@@ -322,6 +390,7 @@ func tick():
 		report.screenshot=img.save_png(store.filename(report,"png"))==OK
 		g.shot=true
 		g.lock_pose=false
+		g.snap_camera=true
 		preview=false
 	if now>=next_poll and (waiting or now>=next_sensor or (not closing and elapsed>=seconds+4)):
 		var start=OS.get_ticks_usec()
@@ -354,6 +423,12 @@ func tick():
 	else:
 		var status="COMPLETE"
 		if selection==4 and not (row.physics.fixture_ok and row.physics.get("reset_ok",false) and row.laps>0 and row.ai_gates>0): status="PHYSICS FAILED"
+		if selection==6:
+			var t=row.tracking
+			var ok=t.errors==0 and row.laps>0
+			if daytime>=2: ok=ok and t.player>0 and t.cpu>0 and t.handoffs>0 and t.exits>0
+			else: ok=ok and t.player==0 and t.cpu==0 and t.off>0
+			if not ok: status="TRACK INCOMPLETE"
 		if selection==5 and not report.screenshot: status="PNG FAILED"
 		finish(status)
 
@@ -361,7 +436,7 @@ static func qualifies(r,target):
 	return r.fps>=target-.5 and r.p95_ms<=1080.0/target and r.p99_ms<=1320.0/target and r.low1_fps>=target*5.0/6.0 and r.stalls==0 and r.min_scale>=.50
 
 func advice():
-	if choice!=0 or report.status!="COMPLETE" or selection in [4,5]: return "Tidak dinilai"
+	if choice!=0 or report.status!="COMPLETE" or selection in [4,5,6]: return "Tidak dinilai"
 	var pick="Coba profil lebih rendah atau ulangi setelah dingin"
 	for r in report.rows:
 		var target=min(60,r.cap)
@@ -390,6 +465,7 @@ func finish(status):
 	g.qa=""
 	g.cfg.car=g.saved[1]
 	g.cfg.adaptive=g.saved[2]
+	g.set_time(g.saved[3])
 	g.set_quality(g.saved[0])
 	g.open_garage()
 	g.change("lab")

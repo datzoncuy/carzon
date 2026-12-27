@@ -7,6 +7,9 @@ export CARZON_HOME="${CARZON_HOME:-$PWD/.tools}"
 godot="$CARZON_HOME/Godot_v3.6.3-stable_x11.64"
 mkdir -p build/p21/r04
 python3 cloud/verify.py
+mkdir -p build/sensor-test
+javac -d build/sensor-test cloud/android/{SensorWorker,WorkerTest}.java
+timeout 15 java -cp build/sensor-test org.carzon.lab.WorkerTest
 run() { timeout 240s xvfb-run -a -s '-screen 0 1440x900x24' "$godot" --no-window --audio-driver Dummy --path "$PWD/argent21" "$@"; }
 if [[ "${1:-}" != --test-only ]]; then
 : "${JAVA_HOME:?JDK 17 required}"
@@ -37,6 +40,7 @@ for api in GLES2 GLES3; do
   check "P21 TEST FAILURES 0" --video-driver "$api" --script res://tests/check.gd
   grep -F "CARZON_P21 READY $api " build/last-test.txt
   check "P30 FAILURES 0" --resolution 1280x720 --video-driver "$api" --script res://tests/p30.gd
+  check "P31 FAILURES 0" --resolution 1280x720 --video-driver "$api" --script res://tests/p31.gd
 done
 check "HANDLING FAILURES 0" --video-driver GLES3 --script res://tests/handling.gd
 check "errors 0" --video-driver GLES3 --script res://tests/viewport.gd
@@ -45,15 +49,15 @@ check "LAB FAILURES 0" --video-driver GLES3 --script res://tests/lab.gd
 python3 cloud/check_report.py
 if [[ "${1:-}" == --test-only ]]; then exit 0; fi
 for api in GLES2 GLES3; do
-  preset=Android; package=org.carzon.argentqa2
-  if [[ $api == GLES3 ]]; then preset=Compare; package=org.carzon.argentqa3; fi
-  target="$PWD/build/CARZON-P30-$api-arm64-qa.apk"
+  preset=Android; package=org.carzon.beamqa2
+  if [[ $api == GLES3 ]]; then preset=Compare; package=org.carzon.beamqa3; fi
+  target="$PWD/build/CARZON-P31-$api-arm64-qa.apk"
   test ! -e "$target"
   run --export-debug "$preset" "$target"
   "$tools/apksigner" verify --verbose --print-certs "$target"
   "$tools/zipalign" -c -P 16 4 "$target"
   "$tools/aapt2" dump badging "$target" > "build/$api.manifest"
-  grep -F "package: name='$package' versionCode='8' versionName='0.4.0-p30'" "build/$api.manifest"
+  grep -F "package: name='$package' versionCode='9' versionName='0.4.1-p31'" "build/$api.manifest"
   grep -Ex "(minSdkVersion|sdkVersion):'21'" "build/$api.manifest"
   grep -Fx "targetSdkVersion:'36'" "build/$api.manifest"
   grep -E "^native-code: 'arm64-v8a' *$" "build/$api.manifest"

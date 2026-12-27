@@ -318,7 +318,9 @@ func _physics_process(_dt):
 	player_pose.remember(race.player)
 	cpu_pose.remember(race.cpu)
 	if qa=="lab": lab.before_step()
-	race.step(race.player.test_inputs() if auto_drive else hud.axes())
+	var axes=race.player.test_inputs() if auto_drive else hud.axes()
+	if qa=="lab" and lab.selection==6: axes=lab.lighthouse_inputs(race,axes)
+	race.step(axes)
 	if race.invalid:
 		if qa=="lab":
 			lab.finish("INVALID ROUTE")
@@ -406,6 +408,9 @@ func refresh(dt):
 		valley.asphalt.set_shader_param("car_a",Plane(v.pos.x,v.pos.z,f.x,f.z))
 		var direction=opponent.forward()
 		valley.asphalt.set_shader_param("car_b",Plane(opponent.pos.x,opponent.pos.z,direction.x,direction.z) if enemy.visible else Plane(0,0,0,0))
+	if qa=="lab" and state=="play" and lab.row.has("tracking") and not lab.report.partial.empty():
+		lab.track_beacon()
+		if lock_pose and lab.selection==5: lab.inspection_view()
 	valley.update_lod(camera.translation,cfg.quality)
 	markers.select(race.gates[0]+1)
 
