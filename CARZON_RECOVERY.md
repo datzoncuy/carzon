@@ -1,0 +1,53 @@
+# CARZON • Pemulihan 2.1
+
+## 26 Desember 2026 • 17.27
+
+Baca AGENTS.md, docs/PHASE_21.md dan arahan pemilik. Repo main belum ada commit. 16 berkas Master Pack cocok SHA-256. Jangan mengubah probe/, drive/, slice/, build lama, atau visibility. Salinan kondisi awal di build/p21/source-01.zip (C451A28D28119631300CEED37863DECBDD94049A082FEC811CE854EED25177AA). Sumber aktif argent21/ dan tools/build-alpine.ps1. Godot 3.6.3, ARM64. Dua APK 01 tersedia.
+
+GLES3-profiles.json lengkap pada revisi 01 dengan lima PNG dari tick 150. High 51,10 FPS dan Ultra 39,76 FPS memberi dasar penyesuaian. GLES3-pressure.json lama berisi kesalahan cat, tidak valid. Belum ada sesi ketahanan, pengukuran revisi final, video atau ledger 2.1. Pemilik mengonfirmasi aplikasi lain sudah ditutup dan CARZON Alpine GL3 dibuka pada 17.26. Sebelum uji beri tahu pemilik, konfirmasi hanya fokus paket CARZON, hentikan saat fokus berpindah. Jangan akses aplikasi lain.
+
+Rencana berikutnya perbaiki aspal gelap, siluet pohon, transisi lereng dan biaya grafis. Bekukan versi sumber, uji dua aplikasi, buat bukti dan laporan. Tidak ada izin publikasi, migrasi atau Phase 3.
+
+## 17.35 • Kandidat 02
+
+0.3.3-p21 (4), Godot 3.6.3 ARM64, APK 29.659.594 byte per varian. Lihat build/CARZON-P21-*-arm64-debug-02.apk.sha256. Perbaikan jalan dan cahaya, terrain tepi air, palet, spion dan grille, FXAA GLES3, MSAA Ultra, pembagian beban baru, pencatatan viewport khusus CARZON. Verifikasi melalui tools/check_alpine.py 02 lulus. Bukti ETC per berkas di build/p21/r02/apk-textures.csv. Ledger docs/ASSETS_P21.csv memuat 50 hash. Tes integrasi dua renderer, handling.gd dan viewport.gd lulus. Sesi sebelumnya berhenti sebelum pembaruan APK, karena ADB offline lalu pemeriksaan fokus gagal. Owner sedang menyiapkan HP. Jangan akses ADB sampai siap. Keluaran revisi 02 selalu di build/p21/r02. Video desktop pelengkap Ultra sedang dirender di build/p21/frames. Belum ada bukti Android 02.
+
+Uji berikutnya setelah izin siap, pasang pembaruan tanpa menghapus data, verifikasi hash, lap F GLES2 dan uji GLES3 T untuk kelima tier (36+5 detik masing-masing), Y mode beban High dan Ultra (15+5 detik), B soak (600+5 detik tetap), V rekaman viewport aplikasi dengan Elara. Jangan mulai P3.
+
+## 17.44 • Revisi 03 dan batas perangkat
+
+Setelah pemilik menyampaikan HP tersambung, pemeriksaan USB semula offline. Sambung ulang transport USB berhasil. Model Infinix HOT 60 Pro cocok, tetapi pemeriksaan fokus org.carzon.alpine3 gagal. Otomatisasi berhenti tanpa instalasi atau input. Sudah meminta pemilik membuka kembali CARZON layar penuh. Tunggu konfirmasi sebelum ADB berikutnya. Jangan memeriksa aplikasi lain.
+
+Pada revisi 02 sudah ada video offline desktop Ultra 43,633 detik (1309 bingkai), Elara GT 32,65 detik, audio dari telemetri. Tinjauan gambar menemukan batas panorama, susunan hutan terlalu teratur dan gril terang. Pada revisi 03, valley.gd, coach.gd, main.gd dan preset diperbarui. Aman mempertahankan 01 dan 02. Dua APK 03 versi 0.3.4-p21 (5) 29.659.594 byte lulus ekspor, tes permainan dua renderer, tanda tangan v1–v3, hash dan pemeriksaan arsip. Ledger baru docs/ASSETS_P21_R03.csv 50 entri. Laporan tekstur build/p21/r03/apk-textures.csv. Uji pose offline ditambahkan ke argent21/tests/compare.gd.
+
+Target pengujian sekarang 03, langsung dari 01 yang masih ada di HP jika hash cocok. Gunakan user://r3-profiles.json, r3-profiles0.png hingga 4, r3-pressure.json, r3-soak.json dan drive2103.frames serta drive2103.csv. Semua keluaran lokal ke build/p21/r03. Rekaman Android hanya viewport CARZON. Laporan 01 tidak mewakili revisi 03.
+
+## 17.52 • Pengujian fisik dan koreksi berikutnya
+
+Pemilik mengonfirmasi CARZON Alpine GL3. ADB telah pulih, hash kedua paket 01 cocok, pemasangan dan hash kedua 03 sukses. Bukti GLES2 di build/p21/r03/GLES2-*.png, skip ditolak, Vanta R selesai 33,267 detik. Sesi internal T GLES3 berakhir DONE, lima kamera tick 150. Beberapa pemeriksaan eksternal tidak memperoleh fokus, sehingga pemantauan berhenti. Fokus diverifikasi ulang sebelum mengakses CARZON. Aplikasi sendiri tidak membatalkan sesi profil. Jangan mengakses aplikasi lain. Temuan di gambar HP, jalan jauh lebih gelap mulai Medium daripada pada desktop. 03 tidak dipilih sebagai final.
+
+Revisi 04 (0.3.5-p21 code 6) mengoreksi konversi ruang warna tarmac.shader, transparansi kaca, relief latar dan penamaan foto serta video. Verifikasi ZIP, hash, 12 ETC, dua APK, uji integrasi lokal lulus. Sumber build/p21/source-04.zip SHA-256 baeeb8f230dfa3f9283059de802ff77dbaa202a734165cb4920637904f930bc8 (tanpa spasi). Ledger docs/ASSETS_P21_R04.csv. Penting, nama JSON di dalam aplikasi pada 03 maupun 04 tetap files/r2-profiles.json, r2-pressure.json dan r2-soak.json. Gambar 03 bernama r3-profiles0.png dst dan 04 r4-profiles0.png dst. Arsipkan setiap hasil ke subdirektori revisi yang sesuai sebelum pengukuran berikutnya. Video 04 drive2104.frames dan drive2104.csv. Uji berikutnya pasang 04, ulang profil, bandingkan aspal pada HP, uji Y, B dan V, uji input, dokumentasi dan laporan.
+
+## 18.01 • Bukti R04 sudah ada, B berjalan
+
+Dua APK R04 di HP cocok dengan hash. J dan F GLES2 sukses. Satu salinan GLES2-race.png R04 tidak lolos dekode, jangan gunakan, ambil pengganti dengan nama baru. GLES3 T dan Y selesai. Lima PNG di build/p21/r04/GLES3-0.png hingga 4 valid pada 2400 × 1080. FPS 30,00 / 30,00 / 60,00 / 59,44 / 48,90. Setelah perbaikan shader, nilai abu-abu High pada petak aspal naik dari 20,4 ke 83,6. Kamera terkunci. Tekanan Y mencapai 59,94 dan 49,23 FPS. Sesi B High mulai sekitar 17.58.31 waktu lokal, selesai diperkirakan 18.08.36. Periksa DONE dan JSON sebelum memulai ulang. Bila terputus verifikasi fokus terlebih dahulu, file hasil B adalah files/r2-soak.json di org.carzon.alpine3. Sesi aplikasi batal saat kehilangan fokus.
+
+Berikutnya V Elara GT High, uji langsung input, kembalikan Elara GT Ultra seperti saat mulai. Lengkapi profil GLES2 jika perangkat memungkinkan. Bukti data 03 dan 04 dipisah. Jangan menimpa. QA lokal 04 kembali lulus 320 benturan, empat rasio, perubahan adaptif, pembatalan fokus dan kamera 2400 × 1080 dua renderer. Keputusan penerimaan visual tetap ada pada pemilik.
+
+## 18.09 • Ketahanan R04 selesai
+
+GLES3 High 1700 × 765 skala tetap, 35.621 interval selama 600,006575 detik efektif, 59,367683 FPS, median 16,821 ms, p95 18,367 ms, terburuk 41,632 ms, tanpa interval di atas 50 ms. 18 putaran, kontak dan hit 0, soak DONE. Berkas di build/p21/r04/GLES3-soak.json dan validation-soak.txt. Puncak suhu baterai yang tersampel 41,6 °C, status termal 1. Pengukuran sudah tuntas, jangan ulangi. Perekaman V Elara High dimulai sesudahnya. Jika aplikasi sudah membuat rekaman, jangan memulai V kedua kali. Sisa uji sentuh, GLES2 semua profil serta pemeriksaan berkas dan paket akhir.
+
+## 27 Desember 2026 • Finalisasi R04 • STANDBY
+
+Checkpoint ini menggantikan daftar pekerjaan tersisa di atas. Perangkat terakhir dikembalikan ke garasi GL3 Elara GT Ultra. Sesi 26 Desember menyelesaikan video 748 frame, uji sentuh, profil GLES2 dan pengganti gambar rusak. Bukti di build/p21/r04. Tidak ada lagi uji HP yang tertunda untuk paket ini. Jangan mengakses ADB lagi tanpa penjelasan kebutuhan dan izin baru. Finalisasi 27 Desember dilakukan tanpa ADB, build, benchmark atau perekaman ulang.
+
+Paket lokal build/CARZON-P21-review-04.zip berukuran 194.248.694 byte dengan SHA-256 01db9932dec7cb9dd5ad5bb35395b9928ed074d504bfd71373deda368c106b92. Berkas .zip.sha256 terpisah. Verifikasi ZIP lulus untuk 74 hash dan satu manifest. Termasuk 36 gambar, 25 dari R04. Salinan awal GLES2-race.png rusak tetap terpisah dan tidak disertakan. Gunakan GLES2-drive.png. Kode aktif cocok dengan seluruh 82 berkas source-04.zip. Ledger 50 entri. Semua hasil profil, tekanan dan ketahanan sesuai log. Tidak ada tindakan Git publikasi.
+
+Laporan akhir dan pembaruan roadmap di docs/PHASE_21_FINAL.md. Buka build/p21/review-04.html untuk perbandingan. A03, A09 dan A11 masih memiliki batas bukti sesuai laporan. Visual belum disetujui. Tidak ada izin untuk migrasi, rilis, commit, push atau Phase 3. Pertahankan Master Pack, bukti dan semua revisi sebelumnya.
+
+## Infrastruktur cloud v1 • A
+Audit selesai. Made tetap utuh. Inventaris privat 5.897 berkas, 8.858.697.836 byte. Lihat CLOUD_STORAGE_AUDIT.md. Area kerja CARZON-Cloud-v1 terpisah. Berikutnya buat dan uji ekstraksi backup, periksa staging publik, publikasikan baseline dan jalankan CI. Batalkan penggunaan staging jika integritas berbeda. Tidak ada pengembangan Phase 3 atau izin ADB.
+
+## Infrastruktur cloud v1 • B
+Backup privat backup/CARZON-P21-preserved.zip, SHA-256 b4402fa1687f00834ca54d5c74dd9a59c15b69c69439ef80ad2d7417ded9b14b, mencakup 229 berkas asli dan manifest, dua APK referensi, dokumen dan kode lama. Ekstraksi ulang dan hash lulus. Snapshot R04 dan ZIP tinjauan tervalidasi. Belum ada push. Jangan menyalin folder cache atau kunci ke staging.

@@ -1,0 +1,22 @@
+{
+  "pack_version": "1.0",
+  "status": "planning only; no game, no code implementation",
+  "files": {
+    ".agents/skills/carzon-production/SKILL.md": "91e7282437a3414b8dfc2b7af94f5583bc51760b767d8bea788e4c4a64ffc1a1",
+    "AGENTS.md": "2e88f2b3c9c95d3efcee61034318e7244dbca42e0c3c069e5be408c8b0ba112d",
+    "GOALS.md": "48ecf73d16aa0cd38008672fb91692f1e2154a19699c12251d190a21073f1da7",
+    "PLANS.md": "a3ea3db181f94f874b94bd71ffbf407588964dbba6bb84bfe48821c02b74f970",
+    "PROMPTS.md": "f617f6924ec0f00df9f0cb01c044b0b4bd1a307f79a58d0bebc093ab747b6683",
+    "START_HERE.md": "37343377a25d8b8f7f781a0f38139b113a1674401e357be4ad6a393918f3d541",
+    "docs/AI_DEVELOPMENT.md": "f86a648db07492e33cf8c9377cea717a5d07830e2afefb0a91565ca69f9851a9",
+    "docs/ASSET_POLICY.md": "387e9775f652d5442d5c98eb92f02ed9f7d18023277c325c7c8de2c0f521ffa2",
+    "docs/GAME_DESIGN.md": "9e3f5d102d26f3e2468be47570740d682b3bf450ac9651a6f1167f5097746fc3",
+    "docs/QA_RELEASE.md": "122050baa671bb08cf1061e3c7864be8e75c7d50b287ed6a5e50fe7b1623652a",
+    "docs/TECHNICAL_AND_ANDROID.md": "bab5b3e5f5e6d5bf6d3d5cc4d2707c40d4b8272622607449212f301c6d37b7e7",
+    "docs/VISUAL_WORLD_AUDIO.md": "1dc8186aef219df59953ef4cf4b992e353abefd4ee14fb6082b0ba02ffcfd5e1",
+    "templates/ASSET_LEDGER.csv": "68790a81deb3ec2dbd04bd8d9e1067c21b738ba41b995c6bc8b0c123cc16eab8",
+    "templates/DEVICE_TEST.md": "3fc00ad7bc109bac1139a8b01acb7ac79508d7469203f2b0eda53bdd2c5fbf08",
+    "templates/ENGINE_DECISION.md": "00a7f0a5c7c307d5598b0e0d12f7c98f07b38b75adc929c9e67107af366c402f",
+    "templates/PHASE_REPORT.md": "e0001325a01ca45475e4d93335bf5e8c302b45eb80f7057130d95aa4f558eddc"
+  }
+}

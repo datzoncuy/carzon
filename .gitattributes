@@ -1,0 +1,9 @@
+# Keep imported metadata, audited assets, source snapshots and v1 manifest byte-identical.
+* -text
+*.sh text eol=lf
+.github/workflows/*.yml text eol=lf
+*.jpg binary
+*.png binary
+*.raw binary
+*.ttf binary
+*.zip binary

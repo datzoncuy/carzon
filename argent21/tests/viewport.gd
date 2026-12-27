@@ -1,0 +1,56 @@
+extends SceneTree
+# Run separately from packaging so Windows can choose a different root size.
+var errors=0
+func _init():
+	call_deferred("verify")
+
+func expect(condition,reason):
+	if not condition:
+		print("FAIL ",reason)
+		errors+=1
+
+func verify():
+	var app=preload("res://main.tscn").instance()
+	app.testing=true
+	get_root().add_child(app)
+	app.set_physics_process(false)
+	app.set_process(false)
+	var size=get_root().size
+	for i in range(5):
+		app.set_quality(i)
+		expect(abs(app.world.size.aspect()-size.aspect())<0.005,"aspect")
+	var bounds=Rect2(Vector2.ZERO,size)
+	for page in ["garage","options","play","pause","results"]:
+		if page=="play": app.start_race(true)
+		if page=="results":
+			app.race.times=[40.0,41.5]
+			app.race.gates=[8,8]
+		app.change(page)
+		yield(self,"idle_frame")
+		yield(self,"idle_frame")
+		yield(VisualServer,"frame_post_draw")
+		var h=app.hud
+		expect(h.zones.size()>=2,page)
+		for key in h.zones:
+			var r=h.zones[key]
+			var region=Rect2(h.rect_position+r.position*h.k,r.size*h.k)
+			expect(bounds.encloses(region),page+" bounds "+key)
+			for other in h.zones:
+				if other!=key: expect(not r.intersects(h.zones[other]),"touch overlap "+key)
+		if page in ["garage","play"]:
+			var dest="res://../build/p21/test-%dx%d-%s.png" % [size.x,size.y,page]
+			var img=get_root().get_texture().get_data()
+			img.flip_y()
+			if not File.new().file_exists(dest): expect(img.save_png(dest)==OK,"PNG")
+	app.set_quality(2)
+	app.start_race(true)
+	for i in range(360): app._process(1.0/30)
+	expect(app.zoom<=0.71,"scale-down")
+	var lo=app.zoom
+	for i in range(1440): app._process(1.0/60)
+	expect(app.zoom>=0.99,"scale-up")
+	app.begin_test("compare",[2])
+	app._notification(MainLoop.NOTIFICATION_WM_FOCUS_OUT)
+	expect(app.qa=="" and app.state=="garage" and not app.metrics.active,"cancel on focus loss")
+	print("VIEWPORT ",size," adaptive ",lo," -> ",app.zoom," errors ",errors)
+	quit(1 if errors else 0)

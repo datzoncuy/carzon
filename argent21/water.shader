@@ -1,0 +1,45 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform sampler2D ripples;
+uniform sampler2D viewmap;
+uniform float detail = 1.0;
+uniform bool rich = false;
+varying vec3 point;
+
+void vertex() {
+	point = VERTEX;
+	VERTEX.y += 0.07*sin(VERTEX.x*0.54+TIME) + 0.04*sin(VERTEX.z*0.8-TIME*1.4);
+}
+
+void fragment() {
+	vec2 p = point.xz * 0.028;
+	float a=texture(ripples,p+vec2(TIME*0.011,TIME*0.023)).r - 0.5;
+	float b=texture(ripples,p.yx*1.72-vec2(TIME*0.014,TIME*0.038)).r - 0.5;
+	if (rich) {
+		a += 0.37*(texture(ripples,p*4.3+TIME*0.042).r-0.5);
+		b += 0.42*(texture(ripples,p.yx*5.2-TIME*0.021).r-0.5);
+	}
+	vec3 ray=normalize(point-CAMERA_MATRIX[3].xyz);
+	vec3 n=normalize(vec3(a*0.27,1.0,b*0.45));
+	vec3 r=reflect(ray,n);
+	float v=atan(r.x,-r.z)*0.15915494+0.5;
+	vec3 sky=texture(viewmap,vec2(v,clamp(0.5-asin(clamp(r.y,-1.0,1.0))*0.31831,0.04,0.63))).rgb;
+	float fresnel=pow(clamp(1.0+ray.y,0.0,1.0),4.0);
+	float glint=pow(max(0.0,dot(r,normalize(vec3(-0.25,0.34,-1.0)))),210.0);
+	vec3 col=mix(vec3(0.018,0.35,0.39),vec3(0.055,0.195,0.248),fresnel);
+	col=mix(col,sky,0.12+fresnel*0.57*detail)+a*0.08+b*0.07+glint*vec3(1.0,0.88,0.59);
+	col+=smoothstep(0.40,0.67,a+b)*0.32*detail;
+	float t=atan(-point.z,point.x);
+	float shore=114.0+14.0*cos(2.0*t)+6.0*sin(3.0*t)-3.0*sin(6.0*t);
+	float surf=length(point.xz)-shore-8.0-(14.0+7.0*sin(2.0*t+1.2)+2.2*sin(4.0*t-1.6))*0.322;
+	float shallow=1.0-smoothstep(1.0,34.0,max(0.0,surf));
+	col=mix(col,vec3(.13,.54,.49)+.23*a,.48*shallow);
+	if(rich){
+		float sparkle=pow(max(0.0,dot(r,normalize(vec3(.67,.39,-.61)))),110.0);
+		col+=vec3(.89,.78,.52)*sparkle*.68;
+		col+=.18*smoothstep(.45,.64,a+b)*shallow;
+	}
+	col=mix(col,vec3(0.73,0.92,0.9),(1.0-smoothstep(0.25,2.4,abs(surf+a*2.0+sin(TIME+3.0*b)*0.5)))*0.66);
+	col=mix(col,vec3(0.51,0.66,0.71),smoothstep(95.0,360.0,distance(point,CAMERA_MATRIX[3].xyz)));
+	ALBEDO=OUTPUT_IS_SRGB ? col : pow(max(col,vec3(0.0)),vec3(2.2));
+}

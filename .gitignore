@@ -1,0 +1,47 @@
+# Local products and tool state
+/build/
+/.local/
+.import/
+.godot/
+.mono/
+**/android/build/
+*.apk
+*.apk.idsig
+*.aab
+*.pck
+*.tpz
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+*.log
+__pycache__/
+*.pyc
+# Intermediate colour/noise channels used only for material studies
+drive/art/grain.png
+drive/art/grain.png.import
+.env
+.env.*
+local.properties
+export_credentials.cfg
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+CARZON_MASTER_PRODUCTION_PACK*.zip
+
+# Cloud build products and local credentials
+/.tools/
+/.godot-ci/
+/dist/
+*.pfx
+*.crt
+*.der
+adbkey*
+*.idsig
+*.zip
+*.frames
+*.mp4
+*.wav
+*.env
