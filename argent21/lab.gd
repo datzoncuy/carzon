@@ -16,6 +16,8 @@ var row={}
 var next_sensor=0
 var next_save=0
 var next_memory=0
+var last_n=0
+var last_us=0
 var last_ai=0
 var elapsed=0.0
 var note=""
@@ -79,7 +81,8 @@ func start():
 	g.auto_drive=true
 	g.qa="lab"
 	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.3.6-p22 (7)",
-		"os":OS.get_name(),"cores":OS.get_processor_count(),"screen":str(g.screen),"renderer":g.driver,
+		"os":OS.get_name(),"api":bridge.sdk() if bridge else NA,"engine":Engine.get_version_info().string,
+		"gpu":VisualServer.get_video_adapter_name(),"muted":g.cfg.muted,"adaptive":false,"cores":OS.get_processor_count(),"screen":str(g.screen),"renderer":g.driver,
 		"car":g.hud.MODELS[car],"scenario":MODES[selection],"requested_s":seconds,"warmup_s":5,
 		"route":"Lake Argent / 60 Hz / test_inputs v1","status":"PARTIAL","rows":[],"partial":{},
 		"method":"Monotonic process intervals. FPS=n/s, min/max reciprocal extrema, nearest rank p95/p99, low1 reciprocal mean slowest ceil(1%). Stalls >50ms. Fixed resolution. Internal controls only. Battery is not CPU/GPU. PSS KiB separate from engine bytes. Includes sampling overhead.",
@@ -103,6 +106,8 @@ func begin_row():
 	report.partial=row
 	last_ai=0
 	next_memory=0
+	last_n=0
+	last_us=0
 	elapsed=0
 	next_sensor=0
 	next_save=15000000
@@ -157,7 +162,11 @@ func sensors(now,full):
 		var mem=OS.get_static_memory_usage()
 		if mem>0: peak("engine_peak_bytes",mem)
 		if pss>0: peak("pss_peak_kib",pss)
-		row.sensors.append({"t_s":(now-g.metrics.started)/1000000.0,"thermal":thermal if thermal>=0 else NA,
+		var delta_us=g.metrics.elapsed-last_us
+		var delta_n=g.metrics.samples.size()-last_n
+		last_us=g.metrics.elapsed
+		last_n=g.metrics.samples.size()
+		row.sensors.append({"window_s":delta_us/1000000.0,"window_fps":delta_n*1000000.0/delta_us if delta_us>0 else NA,"t_s":(now-g.metrics.started)/1000000.0,"thermal":thermal if thermal>=0 else NA,
 			"battery_c":battery/10.0 if battery!=-999 else NA,"engine_bytes":mem if mem>0 else NA,"pss_kib":pss if pss>0 else NA})
 	return unsafe
 
@@ -226,7 +235,11 @@ func advice():
 
 func finish(status):
 	if g.qa!="lab": return
-	if not report.partial.empty(): snapshot()
+	if not report.partial.empty():
+		snapshot()
+		if g.metrics.samples.size()>0:
+			var partial=g.metrics.summarize(g.metrics.samples.duplicate(),g.metrics.elapsed,g.metrics.slow)
+			for k in partial: row[k]=partial[k]
 	g.metrics.interrupt(status)
 	report.status=status
 	report.advice=advice()

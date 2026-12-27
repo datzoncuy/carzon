@@ -61,7 +61,7 @@ func export_report(d,ext):
 	var f=File.new()
 	if f.open(path,File.WRITE)!=OK: return ""
 	if ext=="csv":
-		var fields=PoolStringArray(["version","id","os","renderer","car","scenario","status","requested_s","screen","method","advice"])
+		var fields=PoolStringArray(["version","id","os","api","engine","gpu","muted","adaptive","renderer","car","scenario","status","requested_s","screen","method","advice"])
 		var keys=PoolStringArray(["profile","render","scale","cap","seconds","n","fps","fps_min","fps_max","low1_fps","min_ms","median_ms","p95_ms","p99_ms","max_ms","over_16_67","over_33_33","stalls","over_100","laps","checkpoints","ai_gates","hits","contacts","resets","pss_peak_kib","engine_peak_bytes","battery_max_c","thermal_max","adaptive_changes","sensors","physics"])
 		var head=PoolStringArray(fields)
 		head.append_array(keys)

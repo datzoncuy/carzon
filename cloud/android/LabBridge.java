@@ -22,8 +22,9 @@ public final class LabBridge extends Godot.SingletonBase {
     }
     private LabBridge(Activity a) {
         activity = a;
-        registerClass("CarzonLab", new String[]{"thermal", "battery", "pss", "shareText", "saveFile"});
+        registerClass("CarzonLab", new String[]{"sdk", "thermal", "battery", "pss", "shareText", "saveFile"});
     }
+    public int sdk() { return Build.VERSION.SDK_INT; }
     public int thermal() {
         try {
             if (Build.VERSION.SDK_INT >= 29)

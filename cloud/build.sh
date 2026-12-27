@@ -39,6 +39,7 @@ for api in GLES2 GLES3; do
 done
 check "HANDLING FAILURES 0" --video-driver GLES3 --script res://tests/handling.gd
 check "errors 0" --video-driver GLES3 --script res://tests/viewport.gd
+check "LAB PATH FAILURES 0" --resolution 1024x768 --video-driver GLES2 --script res://tests/lab_paths.gd
 check "LAB FAILURES 0" --video-driver GLES3 --script res://tests/lab.gd
 python3 cloud/check_report.py
 if [[ "${1:-}" == --test-only ]]; then exit 0; fi

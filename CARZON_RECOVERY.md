@@ -76,3 +76,6 @@ Rencana: modul Android tanpa izin tambahan, QA ID terpisah, Lab pada HUD, gunaka
 
 ## Phase 2.2 • checkpoint 02
 Setelah 1fd4bb1 di phase-2.2-lab: HUD, lab*.gd, metrics, tests/lab, preset QA, modul Android dan pemeriksaan build ditambahkan. Uji awal Elara GT finis setelah reset. Perbaikan perbandingan tipe pada sensor sudah diterapkan. Verifikasi ulang cloud dan APK sedang berlangsung. Sumber pemulihan R04 tidak berubah di main. Jangan rilis atau merge.
+
+## Phase 2.2 • checkpoint 03
+Commit 2c31a27, run 52122800342: ekspor dan tanda tangan lolos, artefak ditahan karena checksum project.godot berubah. Reproduksi di salinan cold import menunjukkan hanya urutan [android]. Gunakan urutan kanonis Godot, jangan lewati pemeriksaan. Tambahkan uji lifecycle GLES2, sampling window dan identitas runtime. Uji fixture lokal LAB PATH FAILURES 0. Tunggu CI berikut dan pemeriksaan perangkat.
