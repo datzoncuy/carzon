@@ -90,3 +90,6 @@ HP pemilik, Infinix HOT 60 Pro GLES3 P22 High 40 detik: 59,07 FPS, P95 18,503 ms
 
 ### B • kendaraan
 Setelah b6bea93, Nivra S terhubung ke race, save, suara, garasi dan Lab, 3 model dengan dua LOD, bodywork, kaca dan roda baru. Uji handling tiga model lulus termasuk reset CP3. Kamera pembanding bisa dirender. Berikutnya Lake Argent, Lab dan pembaruan ledger sebelum CI. Jangan gunakan hash P22 untuk perubahan P30.
+
+### C • Lake Argent
+Setelah d563508, pegunungan, atmosfer, air, dahan, galeri, gondola, dermaga, gerbang dan aspal berubah. Pemeriksaan 19 render High memperlihatkan dua masalah awal berupa goresan langit dan bidang salju, sudah diperhalus. Lintasan kedua ditunda sampai beban grafis diuji di HP. Berikutnya uji Ultra dan APK.
