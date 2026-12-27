@@ -51,3 +51,6 @@ Audit selesai. Made tetap utuh. Inventaris privat 5.897 berkas, 8.858.697.836 by
 
 ## Infrastruktur cloud v1 • B
 Backup privat backup/CARZON-P21-preserved.zip, SHA-256 b4402fa1687f00834ca54d5c74dd9a59c15b69c69439ef80ad2d7417ded9b14b, mencakup 229 berkas asli dan manifest, dua APK referensi, dokumen dan kode lama. Ekstraksi ulang dan hash lulus. Snapshot R04 dan ZIP tinjauan tervalidasi. Belum ada push. Jangan menyalin folder cache atau kunci ke staging.
+
+## Infrastruktur cloud v1 • C dan persiapan E
+GitHub PUBLIC main menerima baseline cfcc0323a8f4d4235234103a63895750ae7fc3cc, tree argent21 7305ad091828088545eeb52865e628703d6442b4. Tidak ada perubahan pada 77 berkas game. Clone ulang untuk verifikasi. Setup Linux melalui bash cloud/setup.sh --android dan bash cloud/build.sh di runner sementara. Jalankan python3 cloud/verify.py untuk memeriksa 16 hash pack dan ledger. Status CI dan verifikasi Drive belum final. Semua kunci lama tetap lokal.
