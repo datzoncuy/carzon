@@ -73,3 +73,6 @@ Status PARTIAL. Uji lingkungan Codex Cloud langsung oleh pemilik masih PENDING. 
 Branch phase-2.2-lab, titik pulih main b36a949bde001f93024ddc4954eaf410e5b6f467.
 Baseline test-only lulus pada Godot 3.6.3 + Xvfb lokal. Gunakan source .tools/env.sh di workspace ini.
 Rencana: modul Android tanpa izin tambahan, QA ID terpisah, Lab pada HUD, gunakan ulang race, metrics dan test_inputs. Gate: dua renderer, uji gangguan, histori, ekspor, APK bertanda tangan sementara. Risiko: lifecycle, panas, kompatibilitas modul. HP dan persetujuan pemilik masih PENDING. Pulihkan dengan checkout baseline terpisah.
+
+## Phase 2.2 • checkpoint 02
+Setelah 1fd4bb1 di phase-2.2-lab: HUD, lab*.gd, metrics, tests/lab, preset QA, modul Android dan pemeriksaan build ditambahkan. Uji awal Elara GT finis setelah reset. Perbaikan perbandingan tipe pada sensor sudah diterapkan. Verifikasi ulang cloud dan APK sedang berlangsung. Sumber pemulihan R04 tidak berubah di main. Jangan rilis atau merge.

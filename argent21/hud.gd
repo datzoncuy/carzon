@@ -69,6 +69,9 @@ func logo():
 func _draw():
 	if not g: return
 	zones.clear()
+	if g.state=="lab" or g.qa=="lab":
+		g.lab.draw(self)
+		return
 	match g.state:
 		"garage": garage()
 		"results": results()
@@ -91,6 +94,7 @@ func garage():
 	draw_polygon(PoolVector2Array([Vector2(left,-margin),Vector2(right,-margin),Vector2(right,600+margin),Vector2(left,600+margin)]),PoolColorArray([deep,clear,clear,deep]))
 	draw_polygon(PoolVector2Array([Vector2(0,445),Vector2(width,445),Vector2(width,600+margin),Vector2(0,600+margin)]),PoolColorArray([clear,clear,deep,deep]))
 	logo()
+	button("lab",width-m-385,27,205,52,"PERFORMANCE LAB")
 	button("options",width-m-172,27,172,52,"PENGATURAN")
 	var id=g.cfg.car
 	txt(m,125,"GARASI     /     0%d   —   02" % (id+1),16,TEAL)
@@ -190,7 +194,7 @@ func play():
 
 func touch(id,position,pressed,drag=false):
 	held.erase(id)
-	if not pressed or g.qa!="" or g.recording: return
+	if not pressed or not g.qa in ["","lab"] or g.recording: return
 	var p=(position-rect_position)/k
 	for key in zones:
 		if not zones[key].has_point(p): continue

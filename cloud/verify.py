@@ -9,12 +9,16 @@ def verify(path, sha):
 pack=json.loads((base/'MANIFEST.json').read_text())['files']
 for path,sha in pack.items():
     verify('docs/AGENTS_PACK_V1.original.md' if path=='AGENTS.md' else path,sha)
-with (base/'docs/ASSETS_P21_R04.csv').open(encoding='utf-8-sig') as f:
+with (base/'docs/ASSETS_P22.csv').open(encoding='utf-8-sig') as f:
     assets=list(csv.DictReader(f))
 for entry in assets:
     verify(entry['repository_path'],entry['revision_or_hash'])
-for line in (base/'cloud/baseline.sha256').read_text().splitlines():
-    sha,name=line.split('  ',1)
+digests={}
+for manifest in ('baseline','phase22'):
+    for line in (base/('cloud/'+manifest+'.sha256')).read_text().splitlines():
+        sha,name=line.split('  ',1)
+        digests[name]=sha
+for name,sha in digests.items():
     verify(name,sha)
 for f in (base/'argent21').rglob('*'):
     if f.suffix in ('.gd','.tscn','.godot'):

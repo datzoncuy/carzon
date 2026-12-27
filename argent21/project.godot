@@ -34,3 +34,7 @@ quality/filters/anisotropic_filter_level=8
 environment/default_clear_color=Color( 0.4, 0.65, 0.87, 1 )
 quality/depth/hdr=false
 quality/driver/driver_name.mobile="GLES2"
+
+[android]
+
+modules="org.carzon.lab.LabBridge"

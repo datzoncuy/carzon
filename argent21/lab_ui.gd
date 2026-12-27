@@ -1,0 +1,62 @@
+extends Reference
+
+static func render(l,h):
+	var g=l.g
+	var x=h.m
+	var w=h.width-2*x
+	if g.qa=="lab":
+		var left=max(0,l.seconds+5-l.elapsed)
+		var eta=left+g.queue.size()*(l.seconds+5)
+		var progress=1.0-eta/float(l.total*(l.seconds+5))
+		h.panel(x,30,w-174,70,h.FOG)
+		h.txt(x+22,59,l.MODES[l.selection].to_upper()+"    /    "+l.row.profile,23,h.MILK,true)
+		h.txt(x+22,84,"%s    %s    /    %s    /    %d FPS" % [g.driver,l.row.render,"PEMANASAN" if l.elapsed<5 else "AUTO",Engine.get_frames_per_second()],16,h.TEAL)
+		h.button("stop",x+w-164,30,164,70,"HENTIKAN",true)
+		h.panel(x,492,w,74,h.FOG)
+		h.txt(x+22,527,"%d / %d    •    %s    /    CP %d    /    LAP %d" % [l.total-g.queue.size(),l.total,h.MODELS[l.car],g.race.gates[0],g.laps],20,h.MILK,true)
+		h.txt(x+w-25,527,"%d%%    /    ~%d dtk" % [progress*100,ceil(eta)],19,h.TEAL,false,2)
+		h.box(x+20,544,w-44,5,h.SOFT)
+		h.box(x+20,544,(w-44)*progress,5,h.TEAL)
+		return
+	h.box(-100,-300,h.width+200,1200,Color(0.012,0.035,0.065,0.84))
+	h.logo()
+	h.button("exit",x+w-148,23,148,52,"KEMBALI")
+	h.button("history",x+w-328,23,172,52,"RIWAYAT  /  %02d"%l.store.history.size() if l.page<0 else "LAINNYA  %d / %d"%[l.page+1,l.store.history.size()])
+	if l.page<0:
+		h.txt(x,139,"PERFORMANCE LAB",56,h.MILK,true)
+		h.txt(x+w,131,"%s   /   %s   /   %d × %d   /   %d CORE"%[OS.get_name(),g.driver,g.screen.x,g.screen.y,OS.get_processor_count()],17,h.MUTE,false,2)
+		var a=floor(w*0.48)
+		var b=x+a+28
+		var c=w-a-28
+		for i in range(6):
+			h.button("mode"+str(i),x,165+i*56,a,51,"0%d     %s"%[i+1,l.MODES[i].to_upper()],i==l.selection)
+		h.box(b,165,c,330,Color(0.035,0.08,0.13,0.94))
+		h.box(b,165,c,3,h.TEAL)
+		h.txt(b+20,195,"KETUK UNTUK MENGUBAH",14,h.MUTE)
+		var s=l.TIMES[l.selection][l.duration_index]
+		h.button("car",b+15,209,c-30,52,"MOBIL     /     "+h.MODELS[l.car]+"    ›")
+		h.button("tier",b+15,268,c-30,52,"SEMUA PROFIL" if l.selection==1 else "GRAFIS     /     "+h.LEVELS[l.tier]+"    ›")
+		h.button("time",b+15,327,c-30,52,"DURASI     /     %d DETIK    ›"%s)
+		h.txt(b+20,413,"Pemanasan 5 dtk   /   Total ~%d dtk"%[(s+5)*(5 if l.selection==1 else 1)],16,h.MUTE)
+		h.button("run",b+15,429,c-30,55,"MULAI UJI    ›",true,true)
+		h.txt(x,537,["Balap otomatis dengan batas FPS profil.","Lima profil, mobil dan rute sama, resolusi tetap per profil.","Beban balap dengan kamera berganti dan batas 120 FPS.","Cek kestabilan jangka panjang. Awasi panas perangkat.","Uji rem, tabrakan, reset, lawan dan finis.","Simpan PNG otomatis dari kamera pada tick 150."][l.selection],18,h.MILK)
+		h.txt(x,570,l.note if l.note!="" else "Hentikan jika HP panas. Jangan pindah aplikasi saat pengujian.",16,h.FIRE)
+	else:
+		var d=l.store.history[l.page]
+		h.txt(x,132,d.scenario.to_upper(),43,h.MILK,true)
+		h.txt(x+w,130,d.status,25,h.TEAL if d.status=="COMPLETE" else h.FIRE,true,2)
+		h.txt(x,167,d.version+"    /    "+d.renderer+"    /    "+d.car+"    /    #"+d.id,16,h.MUTE)
+		var columns=["PROFIL","RENDER","FPS","1% LOW","P95 ms","P99 ms","LAP"]
+		var offsets=[0.02,0.19,0.40,0.51,0.65,0.79,0.93]
+		h.box(x,187,w,38,h.SOFT)
+		for j in range(7): h.txt(x+w*offsets[j],212,columns[j],15,h.TEAL)
+		for i in range(d.rows.size()):
+			var r=d.rows[i]
+			var fields=[r.profile,r.render,"%.1f"%r.fps,"%.1f"%r.low1_fps,"%.1f"%r.p95_ms,"%.1f"%r.p99_ms,str(int(r.laps))]
+			for j in range(7): h.txt(x+w*offsets[j],252+i*36,fields[j],17,h.MILK)
+		if not d.partial.empty(): h.txt(x+16,252+d.rows.size()*36,"Parsial   /   %s   /   %.1f detik   /   %d interval"%[d.partial.profile,d.partial.seconds,d.partial.n],17,h.FIRE)
+		h.txt(x,445,"Saran    /    "+d.advice,18,h.TEAL)
+		h.txt(x,477,l.store.warning if l.store.warning!="" else (l.note if l.note!="" else "Salin ringkasan atau pilih format untuk laporan lengkap."),16,h.MUTE)
+		var actions=["copy","share","txt","json","csv","png"]
+		for i in range(6 if d.screenshot else 5):
+			h.button(actions[i],x+i*w/6,499,w/6-5,61,["SALIN","BAGIKAN","TXT","JSON","CSV","PNG"][i],i==0)

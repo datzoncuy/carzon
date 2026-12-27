@@ -7,7 +7,7 @@ parser.add_argument("revision")
 arg=parser.parse_args()
 out=root/"build"/"p21"/("r"+arg.revision)
 out.mkdir(exist_ok=True,parents=True)
-ledger="ASSETS_P21.csv" if arg.revision=="02" else f"ASSETS_P21_R{arg.revision}.csv"
+ledger="ASSETS_P22.csv"
 with (root/"docs"/ledger).open(encoding="utf-8-sig") as stream:
     rows=list(csv.DictReader(stream))
 for row in rows:
@@ -16,12 +16,16 @@ for row in rows:
 print("Source ledger hashes verified",len(rows))
 records=[]
 for driver in ("GLES2","GLES3"):
-    apk=root/"build"/f"CARZON-P21-{driver}-arm64-debug-{arg.revision}.apk"
+    apk=root/"build"/f"CARZON-P22-{driver}-arm64-qa.apk"
     sha=hashlib.sha256(apk.read_bytes()).hexdigest()
     assert sha==Path(str(apk)+'.sha256').read_text().split()[0]
     with zipfile.ZipFile(apk) as z:
         assert z.testzip() is None
         files=z.namelist()
+        assert any(b'org/carzon/lab/LabBridge;' in z.read(n) for n in files if n.endswith('.dex'))
+        assert b'org.carzon.lab.LabBridge' in z.read('assets/project.binary')
+        for script in ['lab','lab_ui','lab_store','metrics']:
+            assert 'assets/'+script+'.gdc' in files,script
         assert not any(p.endswith(('.pem','.key','.keystore','.jks','.p12','.env')) or p.startswith('assets/tests/') for p in files)
         for name in ('elara','vanta','wind','gravel','bump','motor'):
             assert z.read('assets/art/'+name+'.raw')==(root/'argent21/art'/(name+'.raw')).read_bytes()
@@ -49,7 +53,7 @@ for driver in ("GLES2","GLES3"):
         print(driver,sha,apk.stat().st_size)
 for driver in ('GLES2','GLES3'):
     assert len([r for r in records if r[0]==driver])==15
-with (out/'apk-textures.csv').open('x',newline='') as f:
+with (out/'apk-textures.csv').open('w',newline='') as f:
     w=csv.writer(f)
     w.writerow(("driver","asset","width","height","container","flags","format","bytes"))
     w.writerows(records)

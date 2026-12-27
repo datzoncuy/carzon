@@ -8,6 +8,7 @@ var markers=preload("res://markers.gd").new()
 var hud=preload("res://hud.gd").new()
 var sounds=preload("res://sounds.gd").new()
 var metrics=preload("res://metrics.gd").new()
+var lab=preload("res://lab.gd").new()
 var camera=Camera.new()
 var world=Viewport.new()
 var output=TextureRect.new()
@@ -72,6 +73,7 @@ func _ready():
 	output.expand=true
 	output.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(output)
+	lab.g=self
 	hud.g=self
 	add_child(hud)
 	add_child(sounds)
@@ -169,6 +171,12 @@ func save():
 		dropped=true
 
 func command(key):
+	if key=="lab":
+		lab.open()
+		return
+	if state=="lab" or qa=="lab":
+		lab.command(key)
+		return
 	if qa!="" or recording: return
 	if key in ["pause","reset"]: print("CARZON_P21 DRIVE ",race.player.speed," ",race.player.steer," hits ",race.player.hits," gates ",race.gates," penalty ",race.penalty)
 	if key.begins_with("q"):
@@ -217,6 +225,7 @@ func _notification(what):
 	if what==MainLoop.NOTIFICATION_WM_GO_BACK_REQUEST:
 		if recording: finish_film(true)
 		elif qa!="": stop_test(true)
+		elif state=="lab": lab.command("exit")
 		elif state in ["pause","options"]: command("back")
 		elif state=="garage": get_tree().quit()
 		elif state=="results": open_garage()
@@ -269,6 +278,7 @@ func _physics_process(_dt):
 	timer-=1
 	if timer<=0: message=""
 	var old=race.gates[0]
+	if qa=="lab": lab.before_step()
 	race.step(race.player.test_inputs() if auto_drive else hud.axes())
 	if race.invalid:
 		if qa!="":
@@ -300,7 +310,7 @@ func _physics_process(_dt):
 
 func refresh(dt):
 	var v=race.player
-	var garage=state in ["garage","options"]
+	var garage=state in ["garage","options","lab"]
 	var f=v.forward()
 	var right=Vector3(-f.z,0,f.x)
 	var up=Vector3.UP
@@ -347,11 +357,14 @@ func _process(dt):
 		if film_index in [231,415,505,648]: mode=1-mode
 		for _i in range(3): _physics_process(1.0/60)
 	cut=max(0,cut-dt)
-	if screen!=get_viewport().size: resize()
+	if screen!=get_viewport().size:
+		if qa=="lab": lab.finish("RESIZED")
+		resize()
 	if state in ["garage","play","count"]: refresh(dt)
 	if state=="play": update_dust(dt)
 	sounds.sync(race.player,cfg.muted or not state in ["play","count"])
-	if qa!="": sample()
+	if qa=="lab": lab.tick()
+	elif qa!="": sample()
 	elif state=="play" and cfg.adaptive and not recording:
 		window+=dt
 		frames+=1
@@ -401,6 +414,9 @@ func test_fraction():
 	return float(metrics.elapsed)/metrics.duration
 
 func stop_test(interrupted):
+	if qa=="lab":
+		lab.finish("INTERRUPTED" if not focus else "CANCELLED")
+		return
 	if interrupted: metrics.interrupt("Interrupted")
 	print("CARZON_P21 ",qa," ",("CANCEL" if interrupted else "DONE"))
 	qa=""

@@ -19,6 +19,7 @@ mkdir -p "$sdk/build-tools"
 for d in platform-tools platforms; do ln -s "$ANDROID_SDK_ROOT/$d" "$sdk/$d"; done
 ln -s "$tools" "$sdk/build-tools/36.1.0"
 export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
+bash cloud/android/bridge.sh
 python3 cloud/configure.py
 fi
 version="$(run --version || true)"
@@ -38,17 +39,19 @@ for api in GLES2 GLES3; do
 done
 check "HANDLING FAILURES 0" --video-driver GLES3 --script res://tests/handling.gd
 check "errors 0" --video-driver GLES3 --script res://tests/viewport.gd
+check "LAB FAILURES 0" --video-driver GLES3 --script res://tests/lab.gd
+python3 cloud/check_report.py
 if [[ "${1:-}" == --test-only ]]; then exit 0; fi
 for api in GLES2 GLES3; do
-  preset=Android; package=org.carzon.alpine
-  if [[ $api == GLES3 ]]; then preset=Compare; package=org.carzon.alpine3; fi
-  target="$PWD/build/CARZON-P21-$api-arm64-debug-04.apk"
+  preset=Android; package=org.carzon.lab2
+  if [[ $api == GLES3 ]]; then preset=Compare; package=org.carzon.lab3; fi
+  target="$PWD/build/CARZON-P22-$api-arm64-qa.apk"
   test ! -e "$target"
   run --export-debug "$preset" "$target"
   "$tools/apksigner" verify --verbose --print-certs "$target"
   "$tools/zipalign" -c -P 16 4 "$target"
   "$tools/aapt2" dump badging "$target" > "build/$api.manifest"
-  grep -F "package: name='$package' versionCode='6' versionName='0.3.5-p21'" "build/$api.manifest"
+  grep -F "package: name='$package' versionCode='7' versionName='0.3.6-p22'" "build/$api.manifest"
   grep -Ex "(minSdkVersion|sdkVersion):'21'" "build/$api.manifest"
   grep -Fx "targetSdkVersion:'36'" "build/$api.manifest"
   grep -E "^native-code: 'arm64-v8a' *$" "build/$api.manifest"
