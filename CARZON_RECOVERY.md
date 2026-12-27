@@ -122,3 +122,11 @@ Setelah 828c21d, menara i=12 merah putih, fondasi, detail dekat, cahaya sore dan
 
 ### E • gate kandidat Android
 Setelah da13c33. Lab mode Lighthouse, pilihan waktu, tiga kamera Visual Inspection, telemetry terperinci dan kontrol diagnosis. Replay Nivra 224 frame memperlihatkan pemain → AI → sapuan, nol kesalahan target. Tes P31 GLES3 lulus. Perbaiki penanda runner agar suite P30 dan P31 keduanya wajib berjalan. Kandidat 0.4.1-p31 (9), org.carzon.beamqa3 dan org.carzon.beamqa2. Ledger v31 sebanyak 76 entri. Berikutnya cek hasil CI dan APK, kumpulkan laporan dan review HP.
+
+### F • PHASE 3.1 — READY FOR OWNER VISUAL & DEVICE REVIEW
+
+Branch phase-3.1-lighting-performance dari b2317cb. Main b36a949 dan Phase 3.0 tetap. Checkpoint 270aeae kamera → 5ba40a4 sensor dan interpolasi → 828c21d waktu dan dermaga → da13c33 mercusuar → c9818788fbb8cefbe1893e557b9c2f6fd21b3eb2 kandidat APK dan Lab. Setelah itu hanya dokumentasi. Draft https://github.com/datzoncuy/carzon/pull/2 ke phase-3.0-argent. Tidak ada merge atau rilis.
+
+Run https://github.com/datzoncuy/carzon/actions/runs/52183552323 PASS. Artefak 18006255677 retensi satu hari, paket terverifikasi di build/CARZON-P31-GLES3-arm64-qa.apk dan build/CARZON-P31-GLES2-arm64-qa.apk. Bukti di build/p31, termasuk Review.html, Mercusuar.mp4, leader.csv, ekspor dan log. Arsip dan checksum di build. Sumber dan aset pada branch, ledger docs/ASSETS_P31.csv. Lihat docs/P31_REGRESSION.md untuk hash APK, pengujian dan keterbatasan, docs/P31_INVESTIGATION.md untuk angka Infinix P30 serta metode P31, docs/P31_OWNER.md untuk pengujian.
+
+Berikutnya menunggu visual, laporan Lighthouse, Quick High dan Ultra termasuk variasi MSAA, adaptif dan interpolasi dari HP. PENDING untuk sensor Android nyata, target 30/60 FPS, input, thermal, penyimpanan dan persetujuan pemilik. Jangan memulai fase baru. Jangan hapus aplikasi atau data. Rollback melalui checkout terpisah b2317cb tanpa menulis ulang Git.
