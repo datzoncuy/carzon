@@ -79,3 +79,7 @@ Setelah 1fd4bb1 di phase-2.2-lab: HUD, lab*.gd, metrics, tests/lab, preset QA, m
 
 ## Phase 2.2 • checkpoint 03
 Commit 2c31a27, run 52122800342: ekspor dan tanda tangan lolos, artefak ditahan karena checksum project.godot berubah. Reproduksi di salinan cold import menunjukkan hanya urutan [android]. Gunakan urutan kanonis Godot, jangan lewati pemeriksaan. Tambahkan uji lifecycle GLES2, sampling window dan identitas runtime. Uji fixture lokal LAB PATH FAILURES 0. Tunggu CI berikut dan pemeriksaan perangkat.
+
+## Phase 2.2 • checkpoint 04 — READY FOR OWNER DEVICE TEST
+Sumber APK 07fd027ae5b5ac2bb7cbe9160d2ce358db9ee9bf. Branch phase-2.2-lab. CI https://github.com/datzoncuy/carzon/actions/runs/52123332503 PASS, artefak 17981591968 (retensi satu hari), verifikasi lokal kedua APK PASS. Lihat docs/P22_REGRESSION.md untuk checksum, cakupan dan batasan. Full Graphics Comparison cloud 5 × 30 detik selesai. docs/P22_OWNER.md memuat langkah HP dan docs/P22_TECHNICAL.md memuat metode. Direktori build lokal berisi APK, demo, gambar, laporan dan verifikasi. Arsip sumber tidak menyertakan produk build atau kunci.
+Berikutnya tunggu hasil pengujian HP dan keputusan pemilik. Jangan merge, menerbitkan rilis, menghapus aplikasi lama atau memulai Phase 3. Titik rollback main b36a949. Bila perlu reproduksi gunakan runner terpisah dengan signing sementara baru, yang dapat berbeda dari pasangan QA ini.
