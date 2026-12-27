@@ -4,6 +4,9 @@ uniform sampler2D ripples;
 uniform sampler2D viewmap;
 uniform float detail = 1.0;
 uniform bool rich = false;
+uniform vec3 tint=vec3(1.);
+uniform float hour=1.;
+uniform vec3 lantern=vec3(0.);
 varying vec3 point;
 
 void vertex() {
@@ -45,5 +48,16 @@ void fragment() {
 	}
 	col=mix(col,vec3(0.73,0.92,0.9),(1.0-smoothstep(0.25,2.4,abs(surf+a*2.0+sin(TIME+3.0*b)*0.5)))*0.66);
 	col=mix(col,vec3(0.51,0.66,0.71),smoothstep(95.0,360.0,distance(point,CAMERA_MATRIX[3].xyz)));
+	float foam_edge=abs(length(point.xz-lantern.xz)-10.7+1.8*a+1.6*b);
+	col+=vec3(.47,.64,.62)*(1.-smoothstep(.18,1.44,foam_edge))*smoothstep(-.35,.4,a+b);
+	col*=tint;
+	if(hour>1.5){
+		vec2 view=normalize(point.xz-CAMERA_MATRIX[3].xz);
+		vec2 to_light=lantern.xz-point.xz;
+		float along=dot(to_light,view);
+		float trail=abs(dot(to_light,vec2(view.y,-view.x))+a*3.);
+		float streak=(1.-smoothstep(.1,2.6,trail))*smoothstep(-3.,3.,along)*(1.-smoothstep(1.,46.,along));
+		col+=vec3(1.,.64,.26)*streak*smoothstep(.06,.46,b+a*.56);
+	}
 	ALBEDO=OUTPUT_IS_SRGB ? col : pow(max(col,vec3(0.0)),vec3(2.2));
 }

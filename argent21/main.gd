@@ -49,6 +49,25 @@ var end_frames=0
 var previous_cue=0.0
 var focus=true
 var capture_started=0
+const Pose=preload("res://visual_pose.gd")
+const HEIGHTS=[540,630,675,765,900]
+const CAPS=[30,30,60,60,60]
+var player_pose=Pose.new()
+var cpu_pose=Pose.new()
+var snap_camera=true
+const HOURS=["PAGI","SIANG","SORE","MALAM"]
+var previous_mode=-1
+var stable_windows=0
+var slow_frames=0
+var cooldown=0.0
+var interpolation=true
+var blend=1.0
+
+func cut_motion():
+	player_pose.ready=false
+	cpu_pose.ready=false
+	snap_camera=true
+
 
 
 func _ready():
@@ -78,18 +97,30 @@ func _ready():
 	add_child(hud)
 	add_child(sounds)
 	pool_dust()
+	set_time(cfg.daytime)
 	set_quality(cfg.quality)
 	open_garage()
 	print("CARZON_P21 READY ",driver," ",screen," ",world.size)
 
+func set_time(hour):
+	cfg.daytime=int(clamp(hour,0,3))
+	valley.set_time(cfg.daytime)
+	valley.configure(driver,cfg.quality)
+	markers.cloth.set_shader_param("tint",valley.tint)
+	for model in cars: model.set_time(cfg.daytime,valley.tint,valley.sun_dir)
+	hud.update()
+
 func set_quality(level):
 	cfg.quality=int(clamp(level,0,4))
-	Engine.target_fps=[30,30,60,60,60][cfg.quality]
+	Engine.target_fps=CAPS[cfg.quality]
 	zoom=1.0
 	frames=0
 	window=0
-	world.msaa=Viewport.MSAA_2X if level==4 else Viewport.MSAA_DISABLED
-	world.fxaa=level!=4 and driver=="GLES3"
+	stable_windows=0
+	slow_frames=0
+	cooldown=0.0
+	world.msaa=Viewport.MSAA_2X if level==4 and driver=="GLES2" else Viewport.MSAA_DISABLED
+	world.fxaa=driver=="GLES3"
 	output.texture.flags=Texture.FLAG_FILTER
 	markers.quality(level)
 	valley.configure(driver,cfg.quality)
@@ -97,8 +128,9 @@ func set_quality(level):
 
 func resize():
 	screen=get_viewport().size
-	var h=round(min(screen.y,[540,630,675,765,900][cfg.quality]*zoom))
-	world.size=Vector2(round(h*screen.x/max(1,screen.y)),h)
+	var h=round(min(screen.y,HEIGHTS[cfg.quality]*zoom))
+	var desired=Vector2(round(h*screen.x/max(1,screen.y)),h)
+	if desired!=world.size: world.size=desired
 	output.rect_size=screen
 	hud.layout()
 
@@ -135,6 +167,7 @@ func update_dust(dt):
 
 
 func change(next):
+	cut_motion()
 	state=next
 	hud.held.clear()
 	hud.zones.clear()
@@ -184,6 +217,9 @@ func command(key):
 		save()
 		return
 	match key:
+		"hour":
+			set_time((cfg.daytime+1)%4)
+			save()
 		"model0","model1","model2":
 			cfg.car=int(key.right(5))
 			open_garage()
@@ -208,6 +244,7 @@ func command(key):
 		"reset":
 			if state=="play":
 				race.restore(0)
+				cut_motion()
 				message="RESET    +2 dtk"
 				timer=75
 				refresh(1.0)
@@ -278,8 +315,12 @@ func _physics_process(_dt):
 	timer-=1
 	if timer<=0: message=""
 	var old=race.gates[0]
+	player_pose.remember(race.player)
+	cpu_pose.remember(race.cpu)
 	if qa=="lab": lab.before_step()
-	race.step(race.player.test_inputs() if auto_drive else hud.axes())
+	var axes=race.player.test_inputs() if auto_drive else hud.axes()
+	if qa=="lab" and lab.selection==6: axes=lab.lighthouse_inputs(race,axes)
+	race.step(axes)
 	if race.invalid:
 		if qa=="lab":
 			lab.finish("INVALID ROUTE")
@@ -288,6 +329,7 @@ func _physics_process(_dt):
 			stop_test(true)
 			return
 		race.restore(0)
+		cut_motion()
 		race.invalid=false
 		timer=80
 		message="KEMBALI KE GERBANG    +2 dtk"
@@ -312,8 +354,12 @@ func _physics_process(_dt):
 			message="CP 0%d    /    %s" % [race.gates[0],race.clock(race.split)]
 
 func refresh(dt):
-	var v=race.player
-	var garage=state in ["garage","options","lab"]
+	var garage=state=="garage" or state=="options" or state=="lab"
+	var snap=lock_pose or snap_camera or mode!=previous_mode or garage or dt>=.5
+	previous_mode=mode
+	snap_camera=false
+	blend=1.0 if snap or not interpolation or recording else clamp(Engine.get_physics_interpolation_fraction(),0,1)
+	var v=race.player if blend==1.0 else player_pose.sample(race.player,blend)
 	var f=v.forward()
 	var right=Vector3(-f.z,0,f.x)
 	var up=Vector3.UP
@@ -343,15 +389,28 @@ func refresh(dt):
 		if screen.aspect()<1.65:
 			fov=rad2deg(2.0*atan(tan(deg2rad(fov*0.5))*1.65/screen.aspect()))
 		eye+=right*v.impact*0.059*sin(race.ticks*2.15)
-	camera.translation=eye if garage or lock_pose else camera.translation.linear_interpolate(eye,1.0-exp(-dt*18.0))
+	camera.translation=eye if snap else camera.translation.linear_interpolate(eye,1.0-exp(-dt*18.0))
 	camera.look_at(target,up)
-	camera.fov=fov if lock_pose else lerp(camera.fov,fov,min(1,dt*9))
+	camera.fov=fov if snap else lerp(camera.fov,fov,1.0-exp(-dt*9.0))
 	cars[cfg.car].visible=true
 	cars[cfg.car].sync(v,camera.translation,cfg.quality,driver=="GLES3")
 	var enemy=cars[race.cpu.variant]
 	cars[3-cfg.car-race.cpu.variant].visible=false
 	enemy.visible=not garage and race.times[1]==0
-	if enemy.visible: enemy.sync(race.cpu,camera.translation,cfg.quality,driver=="GLES3")
+	var opponent=race.cpu if blend==1.0 else cpu_pose.sample(race.cpu,blend)
+	if enemy.visible: enemy.sync(opponent,camera.translation,cfg.quality,driver=="GLES3")
+	if cfg.daytime>=2:
+		var beacon=valley.beacon
+		beacon.follow(race,v,opponent,dt,not garage)
+		valley.asphalt.set_shader_param("focus_point",beacon.aim)
+		cars[cfg.car].paint.set_shader_param("beacon",1.0-smoothstep(1.2,6.5,beacon.aim.distance_to(v.pos)))
+		if enemy.visible: enemy.paint.set_shader_param("beacon",1.0-smoothstep(1.2,6.5,beacon.aim.distance_to(opponent.pos)))
+		valley.asphalt.set_shader_param("car_a",Plane(v.pos.x,v.pos.z,f.x,f.z))
+		var direction=opponent.forward()
+		valley.asphalt.set_shader_param("car_b",Plane(opponent.pos.x,opponent.pos.z,direction.x,direction.z) if enemy.visible else Plane(0,0,0,0))
+	if qa=="lab" and state=="play" and lab.row.has("tracking") and not lab.report.partial.empty():
+		lab.track_beacon()
+		if lock_pose and lab.selection==5: lab.inspection_view()
 	valley.update_lod(camera.translation,cfg.quality)
 	markers.select(race.gates[0]+1)
 
@@ -370,20 +429,35 @@ func _process(dt):
 	if qa=="lab": lab.tick()
 	elif qa!="": sample()
 	if state=="play" and cfg.adaptive and not recording:
-		window+=dt
-		frames+=1
-		if window>=3:
-			var ratio=frames/window/Engine.target_fps
-			var old=zoom
-			if ratio<0.84: zoom=max(0.84 if cfg.quality<=1 else 0.7,zoom-0.1)
-			elif ratio>0.98: zoom=min(1.0,zoom+0.05)
-			if zoom!=old:
-				resize()
-				if qa=="lab": lab.resized()
-			window=0
-			frames=0
+		adapt(dt)
 	hud.update()
 	if recording: record_frame()
+
+# 2 s windows. Decline only under sustained pressure, never on a lone long frame.
+# Require three clean windows to recover. Resolution is fixed unless opted in.
+func adapt(dt):
+	window+=dt
+	frames+=1
+	cooldown=max(0.0,cooldown-dt)
+	if dt*Engine.target_fps>1.12: slow_frames+=1
+	if window<1.999: return
+	var ratio=frames/window/Engine.target_fps
+	var pressure=slow_frames>frames*.20 and ratio<.951
+	stable_windows=stable_windows+1 if ratio>.989 and slow_frames<=frames*.03 else 0
+	var old=zoom
+	if cooldown<.001:
+		if pressure: zoom=max(.84 if cfg.quality<=1 else .70,zoom-(.15 if ratio<.8 else .075))
+		elif stable_windows>=3: zoom=min(1.0,zoom+.075)
+	if abs(zoom-old)>.001:
+		cooldown=4.0 if pressure else 6.0
+		stable_windows=0
+		if round(min(screen.y,HEIGHTS[cfg.quality]*zoom))!=world.size.y:
+			var started=OS.get_ticks_usec()
+			resize()
+			if qa=="lab": lab.resized(pressure,ratio,started)
+	window=0.0
+	frames=0
+	slow_frames=0
 
 func capture(label):
 	yield(VisualServer,"frame_post_draw")

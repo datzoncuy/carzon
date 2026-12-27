@@ -107,3 +107,26 @@ Branch phase-3.0-argent dari 5ba366911104407bf1a4607e83ed6e5b7eeaea73. Main b36a
 Run https://github.com/datzoncuy/carzon/actions/runs/52128309703 PASS. Artefak 17983568740 berumur satu hari. build/CARZON-P30-GLES3-arm64-qa.apk dan build/CARZON-P30-GLES2-arm64-qa.apk telah diunduh dan diperiksa. Checksum, ID, batas pengujian, pesan impor, cara reproduksi dan hasil lengkap di docs/P30_REGRESSION.md. Desain, metode dan catatan Ultra di docs/P30_DESIGN.md. Ledger docs/ASSETS_P30.csv. Panduan docs/P30_OWNER.md. Bukti lokal di build/p30, termasuk Review.html, Nivra.mp4, before, after, gles2 dan diagnostics. Arsip sumber serta bukti di build, tanpa kunci.
 
 Berikutnya minta hasil High dan pasangan Ultra dengan konfigurasi dicatat, gambar Nivra S, hasil pengujian instalasi dan komentar visual. Periksa P95, P99, low1, skala, AA, temperatur, interval sesudah probe dan beban gameplay. Jangan simpulkan sebab sebelum membandingkan kondisi HP. Status fisik PENDING. Belum ada persetujuan produksi atau lintasan kedua. Pertahankan APK lama dan data pengguna. Untuk rollback gunakan checkout terpisah pada 5ba3669 tanpa menulis ulang riwayat.
+
+## Phase 3.1 • A • rencana
+Branch phase-3.1-lighting-performance dari b2317cb, input build sebelumnya sama dengan dc6b56e. Lima Quick 40 detik GLES3 Nivra pada Infinix menunjukkan dua stall sesudah sensor per sesi, biaya terlama 67,297–83,810 ms, tanpa stall pascasimpan. Selisih auto/manual kecil. Uji pemindahan sensor, pacing dan interpolasi tanpa mengubah physics, empat waktu, akses CP2, mercusuar CP6 dan pencahayaan jalan. Gate dua renderer, perbandingan kamera, validasi ekspor dan APK QA terpisah. Risiko performa malam serta API sensor. Gunakan checkout terpisah b2317cb untuk rollback. Tanpa merge atau rilis.
+
+### B • pacing dan sensor
+Setelah 270aeae. Worker Java satu permintaan, snapshot bertanda waktu, identitas anti-data kedaluwarsa, timeout, proteksi termal dan statistik baru. Uji WorkerTest dengan PSS diblokir 80 ms membuktikan polling tetap berjalan di JVM. Interpolasi visual tanpa perubahan vehicle.gd dan race.gd. Scaler berbasis jendela dan cooldown, FXAA GLES3 Ultra dengan uji pembanding MSAA/glow dan interpolasi. Tes diagnosis GLES3 lulus. Berikutnya pencahayaan, landmark, ekspor terperinci dan uji akhir. Ledger dan CI diperbarui sebelum push.
+
+### C • waktu dan rumah CP02
+Setelah 5ba40a4, empat waktu di garasi dan save, shader jalan, panorama, air, pepohonan, kaca dan cat. Akses rumah i=4 dengan anak tangga kayu sampai ke bahu di luar pagar, lampu dan tambatan perahu. Pemeriksaan awal GLES2 malam memperlihatkan satu pohon di ujung akses yang dipindah. Berikutnya menara i=12, tracking, UI Lab dan gate sensor.
+
+### D • mercusuar CP06
+Setelah 828c21d, menara i=12 merah putih, fondasi, detail dekat, cahaya sore dan malam mengikuti race.leading() di sektor progres 4,18–5,53 radian. Uji awal pengereman otomatis memperlihatkan pergantian pemimpin ketiga mobil tanpa benturan. Berikutnya integrasi skenario ini di Lab, pengujian kamera dan pemeriksaan paket.
+
+### E • gate kandidat Android
+Setelah da13c33. Lab mode Lighthouse, pilihan waktu, tiga kamera Visual Inspection, telemetry terperinci dan kontrol diagnosis. Replay Nivra 224 frame memperlihatkan pemain → AI → sapuan, nol kesalahan target. Tes P31 GLES3 lulus. Perbaiki penanda runner agar suite P30 dan P31 keduanya wajib berjalan. Kandidat 0.4.1-p31 (9), org.carzon.beamqa3 dan org.carzon.beamqa2. Ledger v31 sebanyak 76 entri. Berikutnya cek hasil CI dan APK, kumpulkan laporan dan review HP.
+
+### F • PHASE 3.1 — READY FOR OWNER VISUAL & DEVICE REVIEW
+
+Branch phase-3.1-lighting-performance dari b2317cb. Main b36a949 dan Phase 3.0 tetap. Checkpoint 270aeae kamera → 5ba40a4 sensor dan interpolasi → 828c21d waktu dan dermaga → da13c33 mercusuar → c9818788fbb8cefbe1893e557b9c2f6fd21b3eb2 kandidat APK dan Lab. Setelah itu hanya dokumentasi. Draft https://github.com/datzoncuy/carzon/pull/2 ke phase-3.0-argent. Tidak ada merge atau rilis.
+
+Run https://github.com/datzoncuy/carzon/actions/runs/52183552323 PASS. Artefak 18006255677 retensi satu hari, paket terverifikasi di build/CARZON-P31-GLES3-arm64-qa.apk dan build/CARZON-P31-GLES2-arm64-qa.apk. Bukti di build/p31, termasuk Review.html, Mercusuar.mp4, leader.csv, ekspor dan log. Arsip dan checksum di build. Sumber dan aset pada branch, ledger docs/ASSETS_P31.csv. Lihat docs/P31_REGRESSION.md untuk hash APK, pengujian dan keterbatasan, docs/P31_INVESTIGATION.md untuk angka Infinix P30 serta metode P31, docs/P31_OWNER.md untuk pengujian.
+
+Berikutnya menunggu visual, laporan Lighthouse, Quick High dan Ultra termasuk variasi MSAA, adaptif dan interpolasi dari HP. PENDING untuk sensor Android nyata, target 30/60 FPS, input, thermal, penyimpanan dan persetujuan pemilik. Jangan memulai fase baru. Jangan hapus aplikasi atau data. Rollback melalui checkout terpisah b2317cb tanpa menulis ulang Git.

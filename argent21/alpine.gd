@@ -103,7 +103,7 @@ func gallery():
 	fine.append([R.at(2.74,0),beams.emit(self,B.flat()),138])
 	return b.emit(self,B.flat())
 
-func pontoon(p,w,i):
+func pontoon(p,w,i,lit):
 	var b=lakeside
 	var side=1 if i%3 else -1
 	var pier=p+X*(w+1.1)*side
@@ -126,6 +126,7 @@ func pontoon(p,w,i):
 		b.quad(a,c,bow,boat,INK)
 		arm(b,a,c,.054,TRIM)
 		arm(b,c,bow,.052,TRIM)
+	if i==4: stairway(p,dock,boat,lit)
 	b.box(boat-Z*.52,Vector3(.75,.049,.15),TIMBER)
 	for k in range(5):
 		var a=R.at(.32+i*.37+k*.035,40+sin(k)*1.2)
@@ -181,4 +182,64 @@ func _process(dt):
 
 func update_lod(eye,tier):
 	for item in fine:
-		item[1].visible=tier>0 and eye.distance_squared_to(item[0])<item[2]*item[2]
+		item[1].visible=tier>0 and eye.distance_squared_to(item[0])<pow(item[2]+(6 if item[1].visible else 0),2)
+
+# The CP02 cabin faces +Z. Solve for the existing bank instead of guessing
+# a free-floating endpoint. Deck dimensions are in world metres.
+var footway=[]
+var shore=Vector3.ZERO
+var landing=Vector3.ZERO
+
+func stairway(cabin,dock,boat,lit):
+	var b=lakeside
+	var planks=B.new()
+	var wood=B.flat(preload("res://art/timber.png"))
+	var timber=Color("bb895b")
+	var iron=Color("324554")
+	var fleck=Color("d6bc96")
+	landing=cabin+Z*4.52+UP*.43
+	var t=1.8
+	for _i in range(7):
+		t+=(R.at(t,7.72).x-landing.x)*.0092
+	shore=R.at(t,7.72,-.055)
+	var count=32
+	var rise=(shore.y-landing.y)/count
+	var stride=(shore.z-landing.z)/count
+	for j in range(count+1):
+		var p=landing+Vector3(0,j*rise,j*stride)
+		footway.append(p)
+		var a=p-Z*(stride*.5)
+		var c=p+Z*(stride*.5)
+		var color=timber.lightened(.11*sin(j*3.7)+.12)
+		planks.quad(a-X*1.07,a+X*1.07,c+X*1.07,c-X*1.07,color,Vector2(0,j*.17),Vector2(2,j*.17+.16))
+		b.box(p-UP*(rise*.5+.03),Vector3(1.065,rise*.5+.026,stride*.5),color.darkened(.23))
+		b.box(a-UP*.016,Vector3(1.08,.019,.022),fleck)
+		if j%4!=0: continue
+		for s in [-1,1]:
+			var top=p+X*.98*s
+			var length=top.y+1.53 if j<count else 1.36
+			b.box(top+UP*(1.02-length*.5),Vector3(.074,length*.5,.074),TIMBER)
+			b.box(top+UP*1.03,Vector3(.112,.062,.112),iron)
+			if j%12==0 or j==count:
+				lit.box(top+UP*1.22,Vector3(.105,.132,.105),Color("ffe9ae"))
+				b.box(top+UP*1.37,Vector3(.15,.034,.15),iron)
+			if j==0: continue
+			var base=footway[j-4]+X*.98*s
+			for h in [.48,.98,-.17]:
+				arm(b,base+UP*h,top+UP*h,.038 if h>0 else .108,timber if h>0 else TIMBER)
+			if j<count:
+				arm(b,base-UP*min(base.y,1.54),top-UP*.11,.056,TIMBER)
+	planks.emit(self,wood)
+	# Landing on the shoulder, behind the uninterrupted race barrier.
+	var start=R.at(t,6.15,-.026)
+	for j in range(6):
+		var pt=shore.linear_interpolate(start,j*.2)
+		b.box(pt-UP*.056,Vector3(.968,.072,.18),Color("a68d6f"))
+	# Add piles under the existing deck and tie the original dinghy to cleats.
+	for s in [-1,1]:
+		for z in [-6,0,6]:
+			b.box(cabin+X*s*2.84+Z*z-UP*.42,Vector3(.127,.68,.127),TIMBER)
+		var cleat=dock+X*.88+Z*(2+s*1.67)+UP*.22
+		b.box(cleat,Vector3(.102,.088,.083),iron)
+		b.box(cleat+UP*.087,Vector3(.12,.036,.192),TRIM)
+		arm(b,cleat+UP*.09,boat-X*.63+Z*(s*1.3)+UP*.06,.024,fleck)

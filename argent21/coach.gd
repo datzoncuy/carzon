@@ -20,6 +20,9 @@ var shell
 var dark
 var windows
 var lights
+var headlights
+var projector=B.flat()
+var dark_hour=false
 var wheels=[]
 var detail
 var shade
@@ -44,6 +47,7 @@ func build(which):
 		dark=B.new()
 		windows=B.new()
 		lights=B.new()
+		headlights=B.new()
 		_loft()
 		_fascia()
 		if full: coachwork()
@@ -52,6 +56,7 @@ func build(which):
 		windows.emit(detail,glass)
 		dark.emit(detail,solid)
 		lights.emit(detail,lens)
+		headlights.emit(detail,projector)
 		var wheelset=[]
 		for z in [-1.34,1.34]:
 			for side in [-1,1]:
@@ -200,11 +205,11 @@ func _fascia():
 				var p=_face(true,s*x,(lip+.193)*.5,.05)
 				dark.box(p,Vector3(.006,(lip-.247)*.5,.004),chrome if type==1 else CARBON)
 		ribbon(dark,true,s,.298,.792,lamp,lamp-.026,.055,.129,.052,BLACK)
-		ribbon(dark,true,s,.305,.794,lamp+.047,lamp+.087,.014,.02,.072,Color("e7faff"))
+		ribbon(headlights,true,s,.305,.794,lamp+.047,lamp+.087,.014,.02,.072,Color("e7faff"))
 		for j in range(3):
 			var x=.454+.099*j
-			ribbon(dark,true,s,x,x+.068,lamp+.009,lamp+.012,.023,.036,.071,Color("b3dfff"))
-		ribbon(dark,true,s,.764,.797,lamp+.071,lamp-.006,.018,.018,.082,Color("ffffff"))
+			ribbon(headlights,true,s,x,x+.068,lamp+.009,lamp+.012,.023,.036,.071,Color("b3dfff"))
+		ribbon(headlights,true,s,.764,.797,lamp+.071,lamp-.006,.018,.018,.082,Color("ffffff"))
 		if type==1:
 			ribbon(dark,true,s,0,w+.01,lip,lip-.022,.015,.015,.066,chrome)
 		if type==1:
@@ -212,6 +217,8 @@ func _fascia():
 			ribbon(dark,true,s,.536,.557,.206,.487,.057,.012,.064,chrome)
 		if type==2:
 			ribbon(dark,true,s,0,.335,lamp+.002,lamp,.079,.052,.053,CARBON)
+		# Slim high-level running light across the tailgate.
+		if type==2: ribbon(lights,false,s,0,.51,h+.098,h+.098,.031,.031,.078,red)
 		# Rear diffuser, mesh grille and inset reflector.
 		ribbon(dark,false,s,0,.813,.146,.149,.195,.231,.053,Color("111a25"))
 		ribbon(dark,false,s,.253,.751,.316,.363,.016,.026,.071,Color("444d5c"))
@@ -442,8 +449,18 @@ func _tire(node,s):
 		b.quad(nut-UP*.01,nut+Z*.01,nut+UP*.01,nut-Z*.01,BLACK)
 	b.emit(node,solid)
 
+const DISTANCE=[13,17,26,36,52]
+func set_time(hour,tone,sun):
+	dark_hour=hour>=2
+	paint.set_shader_param("beacon",0.0)
+	paint.set_shader_param("sun",sun)
+	paint.set_shader_param("tint",tone)
+	glass.set_shader_param("tint",tone)
+	solid.albedo_color=Color(tone.x,tone.y,tone.z)
+	projector.albedo_color=Color(1.6,1.55,1.3) if dark_hour else Color.white
+
 func sync(v,eye,tier,advanced):
-	full=eye.distance_to(v.pos)<[13,17,26,36,52][tier]+(2.0 if full else -1.0)
+	full=eye.distance_to(v.pos)<DISTANCE[tier]+(2.0 if full else -1.0)
 	variants[0].visible=full
 	variants[1].visible=not full
 	if tier!=last_quality:
@@ -460,4 +477,4 @@ func sync(v,eye,tier,advanced):
 		var p=body.to_global(w.translation)
 		w.translation.y+=R.floor_at(p)+0.35-p.y
 		w.rotation=Vector3(-v.wheel_radians,v.steer*v.lock_angle() if i<2 else 0.0,0)
-	lens.albedo_color=Color.white if v.brake else Color("dc635c")
+	lens.albedo_color=Color(1.6,4.2,3.4) if v.brake else (Color(1.18,1.05,.89) if dark_hour else Color("d85b4c"))
