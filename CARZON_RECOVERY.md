@@ -99,3 +99,11 @@ Setelah 920a302, Quick menambah variasi terkontrol resolusi, AA, PSS dan kontrol
 
 ### E • ketepatan laporan
 Kandidat b8cff61 digantikan untuk membedakan label rute manual dan otomatis serta menghitung kedua operasi bila sensor dan simpan terjadi dalam frame yang sama. Penghitung tersebut tidak boleh dijumlahkan. Tes lokal GLES3 P30 termasuk pemeriksaan baru lulus. Gunakan hanya APK dari run setelah koreksi ini.
+
+### F • READY FOR OWNER VISUAL & DEVICE REVIEW
+
+Branch phase-3.0-argent dari 5ba366911104407bf1a4607e83ed6e5b7eeaea73. Main b36a949 tetap. Urutan pemulihan b6bea93 kamera → d563508 kendaraan → 920a302 lingkungan → b8cff61 diagnosis dan QA → dc6b56eb5f79c44973afa8767e892aec4bd69db1 koreksi laporan dan sumber APK. Commit dokumentasi berikutnya hanya menambah laporan dan checkpoint. PR draft https://github.com/datzoncuy/carzon/pull/1 ke phase-2.2-lab. Tidak ada merge atau rilis.
+
+Run https://github.com/datzoncuy/carzon/actions/runs/52128309703 PASS. Artefak 17983568740 berumur satu hari. build/CARZON-P30-GLES3-arm64-qa.apk dan build/CARZON-P30-GLES2-arm64-qa.apk telah diunduh dan diperiksa. Checksum, ID, batas pengujian, pesan impor, cara reproduksi dan hasil lengkap di docs/P30_REGRESSION.md. Desain, metode dan catatan Ultra di docs/P30_DESIGN.md. Ledger docs/ASSETS_P30.csv. Panduan docs/P30_OWNER.md. Bukti lokal di build/p30, termasuk Review.html, Nivra.mp4, before, after, gles2 dan diagnostics. Arsip sumber serta bukti di build, tanpa kunci.
+
+Berikutnya minta hasil High dan pasangan Ultra dengan konfigurasi dicatat, gambar Nivra S, hasil pengujian instalasi dan komentar visual. Periksa P95, P99, low1, skala, AA, temperatur, interval sesudah probe dan beban gameplay. Jangan simpulkan sebab sebelum membandingkan kondisi HP. Status fisik PENDING. Belum ada persetujuan produksi atau lintasan kedua. Pertahankan APK lama dan data pengguna. Untuk rollback gunakan checkout terpisah pada 5ba3669 tanpa menulis ulang riwayat.
