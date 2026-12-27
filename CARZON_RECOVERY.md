@@ -54,3 +54,17 @@ Backup privat backup/CARZON-P21-preserved.zip, SHA-256 b4402fa1687f00834ca54d5c7
 
 ## Infrastruktur cloud v1 • C dan persiapan E
 GitHub PUBLIC main menerima baseline cfcc0323a8f4d4235234103a63895750ae7fc3cc, tree argent21 7305ad091828088545eeb52865e628703d6442b4. Tidak ada perubahan pada 77 berkas game. Clone ulang untuk verifikasi. Setup Linux melalui bash cloud/setup.sh --android dan bash cloud/build.sh di runner sementara. Jalankan python3 cloud/verify.py untuk memeriksa 16 hash pack dan ledger. Status CI dan verifikasi Drive belum final. Semua kunci lama tetap lokal.
+
+## Infrastruktur cloud v1 • D dan E
+Drive pemilik, CARZON, sepuluh subfolder tanpa perubahan berbagi. Metadata 12 berkas utama + dua dokumen pemulihan cocok dengan SHA-256 lokal. Gabungkan dua bagian arsip tinjauan dalam urutan .001 lalu .002. Petunjuk dan hash di CHECKSUMS. Semua aset wajib tersedia langsung dalam Git. GitHub Actions mulai pada cbe5a1843523d03902594d486cc6464e69637755. Periksa tab Actions, jangan mengulang bila sudah sukses. Berikutnya verifikasi artefak, clone bersih dan handover.
+
+## Infrastruktur cloud v1 • F, hasil runner
+GitHub Actions run 52115302579 lulus pada cbe5a1843523d03902594d486cc6464e69637755. ZIP artefak 17979170011 telah diunduh dan diverifikasi dengan SHA-256 6b6bdbf349a494a22cc10b37a28ae8165023e3148d87b22c5c0a5f89a050bf37. Masing-masing 153/153 entri di luar META-INF cocok per byte dengan APK referensi. Pesan set_path saat impor rumput tidak mengubah hasil ekspor. Kedua pengujian game, handling dan viewport lulus di llvmpipe. Sertifikat uji baru, jangan memasang di atas versi acuan. Berikutnya periksa hasil Windows, dokumentasi, salinan Drive dan tree remote akhir. Uji langsung Codex Cloud masih menunggu pemilik.
+
+## Infrastruktur cloud v1 • F Windows dan G serah terima
+
+Clone HTTPS cbe5a18, 23,61 MiB pack. Ekspor Windows di editor portabel baru lulus untuk kedua preset. Kedua APK CI dan kedua APK Windows masing-masing cocok 153/153 entri dengan R04 di luar metadata tanda tangan. ZIP CI disalin ke Drive privat, RELEASE_ARCHIVES/CARZON-CI-52115302579.zip. Validasi ulang Made menghasilkan 5.897 berkas yang sama hingga SHA-256 dan waktu modifikasi. Tidak ada akses HP. Detail dan checksum di docs/CLOUD_MIGRATION.md.
+
+Untuk pemulihan, gunakan git rev-parse HEAD dan git ls-tree HEAD argent21 pada main. Cocokkan tree 7305ad091828088545eeb52865e628703d6442b4. Jalankan python3 cloud/verify.py. Verifikasi offline artefak dengan python3 tools/verify_r04_payload.py diikuti lokasi ZIP CI. Salinan privat lokal di CARZON-Cloud-v1/backup, di luar Made. Hash Git akhir tercatat terpisah di MIGRATION_STATUS.md pemilik agar tidak merujuk commit sendiri.
+
+Status PARTIAL. Uji lingkungan Codex Cloud langsung oleh pemilik masih PENDING. Ikuti CODEX_CLOUD_HANDOVER.md dan docs/CLOUD_BUILD_RUNBOOK.md. Tidak perlu mengulang CI sukses atau benchmark HP untuk verifikasi tugas cloud. Sampai ada persetujuan berikutnya, jangan mengakses ADB, commit, push, rilis, mengubah signing produksi atau memulai Phase 3.
