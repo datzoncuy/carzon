@@ -12,7 +12,7 @@ var lab=preload("res://lab.gd").new()
 var camera=Camera.new()
 var world=Viewport.new()
 var output=TextureRect.new()
-var cars=[Coach.new(),Coach.new()]
+var cars=[Coach.new(),Coach.new(),Coach.new()]
 var driver=""
 var screen=Vector2.ZERO
 var state="garage"
@@ -62,7 +62,7 @@ func _ready():
 	add_child(world)
 	world.add_child(valley)
 	world.add_child(markers)
-	for i in range(2):
+	for i in range(cars.size()):
 		world.add_child(cars[i])
 		cars[i].build(i)
 	world.add_child(camera)
@@ -184,7 +184,7 @@ func command(key):
 		save()
 		return
 	match key:
-		"model0","model1":
+		"model0","model1","model2":
 			cfg.car=int(key.right(5))
 			open_garage()
 			save()
@@ -345,7 +345,8 @@ func refresh(dt):
 	camera.fov=fov if lock_pose else lerp(camera.fov,fov,min(1,dt*9))
 	cars[cfg.car].visible=true
 	cars[cfg.car].sync(v,camera.translation,cfg.quality,driver=="GLES3")
-	var enemy=cars[1-cfg.car]
+	var enemy=cars[race.cpu.variant]
+	cars[3-cfg.car-race.cpu.variant].visible=false
 	enemy.visible=not garage and race.times[1]==0
 	if enemy.visible: enemy.sync(race.cpu,camera.translation,cfg.quality,driver=="GLES3")
 	valley.update_lod(camera.translation,cfg.quality)

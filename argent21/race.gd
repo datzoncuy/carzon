@@ -21,7 +21,7 @@ var ai_stuck=0
 
 func begin(model):
 	player.variant=model
-	cpu.variant=1-model
+	cpu.variant=[1,0,1][model]
 	player.lane=1.65
 	cpu.lane=-1.65
 	for v in [player,cpu]:

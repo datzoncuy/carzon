@@ -50,7 +50,7 @@ func command(key):
 		"history":
 			if not store.history.empty(): page=(page+1)%store.history.size()
 			else: note="Belum ada laporan"
-		"car": car=1-car
+		"car": car=(car+1)%g.cars.size()
 		"tier": tier=(tier+1)%5
 		"time": duration_index=(duration_index+1)%TIMES[selection].size()
 		"run": start()

@@ -8,7 +8,7 @@ const TEAL=Color("4affe0")
 const FIRE=Color("ff8256")
 const FOG=Color(0.025,0.05,0.09,0.82)
 const SOFT=Color(0.55,0.74,0.87,0.19)
-const MODELS=["VANTA R","ELARA GT"]
+const MODELS=["VANTA R","ELARA GT","NIVRA S"]
 const LEVELS=["LEGACY","LOW","MEDIUM","HIGH","ULTRA"]
 var g
 var fonts={}
@@ -97,22 +97,22 @@ func garage():
 	button("lab",width-m-385,27,205,52,"PERFORMANCE LAB")
 	button("options",width-m-172,27,172,52,"PENGATURAN")
 	var id=g.cfg.car
-	txt(m,125,"GARASI     /     0%d   —   02" % (id+1),16,TEAL)
+	txt(m,125,"GARASI     /     0%d   —   03" % (id+1),16,TEAL)
 	txt(m,209,MODELS[id],86,MILK,true)
-	txt(m,243,"KUPE  /  Respons lincah" if id==0 else "GRAND TOURER  /  Torsi tinggi",18)
+	txt(m,243,["KUPE  /  Respons lincah","GRAND TOURER  /  Torsi tinggi","HATCH RALI  /  Grip tinggi"][id],18)
 	for i in range(3):
 		var y=290+i*35
 		txt(m,y,["TENAGA","KEMUDI","GRIP"][i],14,MUTE)
-		var fraction=[[0.75,0.94,0.91],[0.95,0.75,0.83]][id][i]
+		var fraction=[[0.75,0.94,0.91],[0.95,0.75,0.83],[0.68,1.0,0.97]][id][i]
 		for j in range(16):
 			panel(m+97+j*11,y-10,10,8,(TEAL if id==0 else FIRE) if j/16.0<fraction else SOFT,2)
 	txt(m,407,"REKOR PRIBADI",14,MUTE)
 	txt(m,453,g.race.clock(g.cfg.best[id]) if g.cfg.best[id]>0 else "--:--.---",43,MILK,true)
-	button("model0",m,490,145,66,MODELS[0],id==0,true)
-	button("model1",m+155,490,145,66,MODELS[1],id==1,true)
+	for i in range(3): button("model"+str(i),m+i*134,490,127,66,MODELS[i],id==i,true)
 	button("start",width-m-245,483,245,76,"MULAI BALAP    ›",true,true)
-	txt(width-m-264,515,"739 M    /    1 PUTARAN",17,MILK,false,2)
-	txt(width-m-264,538,"7 CHECKPOINT  +  FINIS",14,MUTE,false,2)
+	if width>=1010:
+		txt(width-m-264,515,"739 M    /    1 PUTARAN",17,MILK,false,2)
+		txt(width-m-264,538,"7 CHECKPOINT  +  FINIS",14,MUTE,false,2)
 
 func options():
 	box(-width,-600,width*3,1800,Color(0.01,0.02,0.04,0.6))

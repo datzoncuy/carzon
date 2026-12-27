@@ -24,13 +24,13 @@ var wheels=[]
 var detail
 var shade
 var full=true
-var calipers=[]
+var last_quality=-1
 var extent=2.22
 
 func build(which):
 	type=which
-	color=[Color("f3581d"),Color("147880")][type]
-	extent=[2.18,2.36][type]
+	color=[Color("f13e12"),Color("086881"),Color("f3cb13")][type]
+	extent=[2.221,2.343,2.066][type]
 	add_child(body)
 	paint.shader=preload("res://coach.shader")
 	paint.set_shader_param("landscape",SKY)
@@ -64,6 +64,12 @@ func build(which):
 		variants.append(detail)
 		detail.visible=full
 	var shadow=B.new()
+	for side in [-1,1]:
+		for end in [-1,1]:
+			var p=Vector3(side*.886,.009,end*1.34)
+			var dx=X*.34
+			var dz=Z*.52
+			shadow.quad(p-dx-dz,p+dx-dz,p+dx+dz,p-dx+dz,Color.white)
 	shadow.quad(Vector3(-1.62,0,-3.28),Vector3(1.62,0,-3.28),Vector3(1.62,0,3.28),Vector3(-1.62,0,3.28),Color.white)
 	var mat=B.flat(preload("res://art/shade.png"))
 	mat.flags_transparent=true
@@ -74,33 +80,38 @@ func _curve(a,b,z):
 	var f=clamp((z-a)/(b-a),0.0,1.0)
 	return f*f*(3-2*f)
 
-# Longitudinal crown and shoulder with a continuously varying glasshouse.
+# Profiles share wheel centres, not rooflines. Each section runs sill-to-spine.
 func sections(z,side):
 	var a=abs(z)
-	var end=pow(a/extent,8)
-	var fender=exp(-pow((a-1.34)/0.54,2))
-	var belt=0.744+fender*0.128+0.031*z+type*(0.055+0.029*z)
-	var width=(0.91+fender*0.087+0.02*type-0.112*end)
-	var opening=0.404*0.404-pow(a-1.34,2)
-	var lower=0.345+sqrt(opening) if opening>0 else 0.155+0.028*end
-	var cabin=_curve(-1.28+0.29*type,-0.12+type*0.32,z)*(1-_curve(0.18+0.53*type,1.6+0.25*type,z))
-	var roof=0.802+0.058*type+0.025*z+0.035*fender+([0.466,0.527][type])*cabin-end*(0.168-0.04*type)
-	if type==1:
-		cabin=_curve(-0.94,0.18,z)*(1-_curve(1.14,2.11,z))
-		roof=0.89+0.047*z+0.037*fender+0.545*cabin-0.13*end
-	else:
-		roof-=0.052*cabin
-	var crown=belt-0.126*end
-	var waist=0.63+type*.065+0.131*(1-cabin)
-	var line=[Vector2(width*0.845,lower),Vector2(width*0.973,lower),Vector2(width,lerp(lower,crown,0.20)),Vector2(width*0.984,lerp(lower,crown,0.5)),Vector2(width*1.002,lerp(lower,crown,0.79)),Vector2(width,crown-0.044),Vector2(width*0.985,crown-0.005),Vector2(width*0.951,crown+0.025),Vector2(width*0.884,crown+0.044),Vector2(width*0.848,lerp(crown,roof,0.13)+0.042),Vector2(waist+0.045,lerp(crown,roof,0.86)),Vector2(waist,roof-0.035),Vector2(waist*0.905,roof-0.012),Vector2(waist*0.61,roof+0.014),Vector2(waist*0.31,roof+0.027),Vector2(0,roof+0.031)]
+	var end=pow(a/extent,6)
+	var fender=exp(-pow((a-1.34)/.49,2))
+	var opening=.386*.386-pow(a-1.34,2)
+	var lower=.34+sqrt(opening) if opening>0 else .148+.042*end
+	var width=[.926,.946,.908][type]+.074*fender-.105*end
+	var crown=[.751,.806,.876][type]+.038*z+.105*fender-.092*end
+	var cabin=_curve([-1.32,-1.09,-1.39][type],[-.09,.21,-.22][type],z)
+	cabin*=1-_curve([.32,.79,1.31][type],[1.55,2.12,2.06][type],z)
+	var deck=[.764,.841,.867][type]+.043*z+.024*fender-.097*end
+	var roof=lerp(deck,[1.235,1.342,1.485][type]-.044*z*z,cabin)
+	var waist=lerp(.738,[.613,.639,.686][type],cabin)
+	var flare=.053*fender
+	var line=[
+		Vector2(width*.82,lower),Vector2(width*.978,lower),
+		Vector2(width,lerp(lower,crown,.105)),Vector2(width-.048+flare*.63,lerp(lower,crown,.36)),
+		Vector2(width-.013,lerp(lower,crown,.71)),Vector2(width+.006,crown-.062),
+		Vector2(width,crown-.017),Vector2(width-.024,crown+.014),
+		Vector2(width-.078,crown+.039),Vector2(width-.123,crown+.041+.018*cabin),
+		Vector2(waist+.04,lerp(crown,roof,.81)),Vector2(waist,roof-.043),
+		Vector2(waist*.906,roof-.012),Vector2(waist*.61,roof+.016),
+		Vector2(waist*.31,roof+.027),Vector2(0,roof+.032)]
 	var result=[]
 	for xy in line:
-		var bevel=pow(a/extent,10)*pow(abs(xy.x),4)*(0.225 if z<0 else 0.14)
+		var bevel=pow(a/extent,9)*pow(xy.x,3)*(.264 if z<0 else .185)
 		result.append(Vector3(side*xy.x,xy.y,z-sign(z)*bevel))
 	return result
 
 func _loft():
-	var n=140 if full else 40
+	var n=124 if full else 44
 	for side in [-1,1]:
 		var rings=[]
 		for j in range(n+1): rings.append(sections(-extent+2*extent*j/n,side))
@@ -115,174 +126,237 @@ func _loft():
 			normals.append(row)
 		for j in range(n):
 			var z=rings[j][0].z+extent/n
+			var front=[-1.07,-.84,-1.14][type]
+			var rear=[1.12,1.56,1.66][type]
+			var pillar=[.48,.54,.39][type]
 			for k in range(15):
-				var glazed=(k==9 and z>-1.02+0.29*type and z<1.08+0.64*type and abs(z-0.43-0.34*type)>0.055)
-				glazed=glazed or (k>=12 and ((z> -1.12+0.29*type and z< -0.235+0.32*type) or (z>0.40+0.88*type and z<1.48+0.54*type)))
-				var mesh=windows if glazed else shell
+				var sideglass=k==9 and z>front and z<rear
+				var top=k>=12 and ((z>front-.09 and z<[-.18,.12,-.29][type]) or (z>[.46,.88,1.38][type] and z<[1.38,1.89,1.95][type]))
+				var trim=sideglass and abs(z-pillar)<.062
+				var mesh=windows if (sideglass or top) and not trim else shell
 				var tint=color
-				if k==0 or (k>=11 and z> -0.25+0.32*type and z<0.45+0.49*type and type==0): tint=CARBON
-				if k==2: tint=tint.darkened(0.16)
-				if k==5: tint=tint.lightened(0.11)
+				if k==0 or trim or (k>=11 and type!=1 and z>-.35 and z<1.55): tint=CARBON
+				if k==2: tint=tint.darkened(.27)
+				if k==5: tint=tint.lightened(.084)
 				for l in [0,1,2,0,2,3]:
 					var u=j+int(l==1 or l==2)
 					var v=k+int(l>=2)
 					mesh.vertex(rings[u][v],Vector2.ZERO,tint,normals[u][v])
+			if full and z>front and z<rear:
+				for k in [9,10]:
+					var p=rings[j][k]+X*side*.008
+					var q=rings[j+1][k]+X*side*.008
+					dark.quad(p,q,q+UP*.017,p+UP*.017,STEEL if type==1 else BLACK)
+			if full and z<front-.15:
+				var p=rings[j][12]+UP*.006
+				var q=rings[j+1][12]+UP*.006
+				dark.quad(p,q,q+X*side*.008,p+X*side*.008,Color("2f2830"))
 		for j in [0,n]:
 			var points=rings[j]
 			for k in range(15):
 				var p=points[k]
 				var q=points[k+1]
-				var center=Vector3(0,0.35,sign(p.z)*extent)
-				shell.panel(p,q,center,center,color)
-			shell.panel(points[0],Vector3(0,0.16,points[0].z),Vector3(0,0.35,points[0].z),points[0],CARBON)
+				var center=Vector3(0,.35,sign(p.z)*extent)
+				for v in [p,q,center]:
+					shell.vertex(v,Vector2.ZERO,color,Vector3(v.x*.31,(v.y-.42)*.41,sign(p.z)).normalized())
+			shell.panel(points[0],Vector3(0,.145,points[0].z),Vector3(0,.35,points[0].z),points[0],CARBON)
+
+# Wrap a pair of trim strips around the nose/tail along a segmented fascia.
+func _face(front,x,y,depth):
+	var arc=pow(abs(x),3)*(.255 if front else .183)
+	return Vector3(x,y,(-1 if front else 1)*(extent+depth-arc))
+
+func ribbon(batch,front,s,x1,x2,y1,y2,w1,w2,d,c):
+	var steps=6 if full else 2
+	for i in range(steps):
+		var lo=i/float(steps)
+		var hi=(i+1)/float(steps)
+		var a=_face(front,s*lerp(x1,x2,lo),lerp(y1,y2,lo),d)
+		var b=_face(front,s*lerp(x1,x2,hi),lerp(y1,y2,hi),d)
+		batch.panel(a,b,b+UP*lerp(w1,w2,hi),a+UP*lerp(w1,w2,lo),c)
 
 func _fascia():
-	var back=Z*(extent+0.006)
-	var front=-back
-	var h=0.614+0.138*type
-	dark.box(back+UP*h,Vector3(0.783,0.094,0.016),BLACK)
-	dark.box(back+UP*0.287,Vector3(0.785,0.122,0.028),CARBON)
-	var intake=0.444 if type==0 else 0.494
-	dark.quad(front-X*(intake+0.06)+UP*0.166,front+X*(intake+0.06)+UP*0.166,front+X*intake+UP*0.449,front-X*intake+UP*0.449,BLACK)
-	dark.box(front+UP*0.151,Vector3(0.60,0.018,0.062),CARBON)
+	dark.box(Vector3(0,.146,0),Vector3(.815,.023,extent-.097),BLACK)
+	var chrome=Color("99aabb")
+	var red=Color("ff331f")
+	var h=[.575,.666,.729][type]
+	var lamp=[.486,.559,.606][type]
 	for s in [-1,1]:
-		var corner=front+X*s*0.59+UP*0.151
-		dark.quad(corner-Z*0.06,corner+Z*0.09,corner+X*s*0.234+Z*0.211,corner+X*s*0.232+Z*0.063,CARBON)
-		var vent=front+X*s*0.638+UP*0.22
-		dark.quad(vent-X*s*0.096,vent+X*s*0.132+Z*0.061,vent+X*s*0.151+UP*0.176+Z*0.061,vent-X*s*0.036+UP*0.176,BLACK)
-		for row in range(3):
-			var l=vent+UP*(0.041+row*0.047)-Z*0.006
-			dark.quad(l,l+UP*0.008,l+X*s*0.12+Z*0.042+UP*0.008,l+X*s*0.12+Z*0.042,Color("556373"))
-	dark.box(Vector3(0,0.14,0),Vector3(0.824,0.026,extent),BLACK)
-	if type==0:
-		for j in range(7):
-			dark.box(front+UP*(0.201+j*0.035)-Z*0.006,Vector3(intake-0.006*j,0.004,0.004),Color("394352"))
-	else:
-		# Staggered dark fins, a narrow chrome reveal and a recessed centre badge.
-		for j in range(-8,9):
-			var t=j/8.0
-			var p=front+UP*0.309-Z*0.013+X*t*0.456
-			dark.box(p,Vector3(0.006,0.125-abs(t)*0.025,0.005),Color("354556"))
-			if full: dark.box(p-X*0.005-Z*0.006,Vector3(0.0018,0.097,0.002),Color("748492"))
-		for s in [-1,1]:
-			var a=front+UP*0.422-Z*0.024
-			var b=front+UP*0.461+X*s*0.501-Z*0.023
-			var c=front+UP*0.237+X*s*0.534-Z*0.018
-			dark.quad(a,b,b+UP*0.012,a+UP*0.012,STEEL)
-			dark.quad(b,c,c+X*s*0.009,b+X*s*0.009,Color("6e7c85"))
-			dark.quad(a+UP*0.012,b+UP*0.012,b+UP*0.032,a+UP*0.032,CARBON)
-		dark.box(front+UP*0.36-Z*0.026,Vector3(0.084,0.063,0.012),BLACK)
-		for j in range(3):
-			var p=front+UP*0.325+X*(0.042*j-0.067)-Z*.04
-			dark.quad(p,p+X*.023,p+UP*.069+X*.053,p+UP*.069+X*.03,STEEL)
-	for i in range(-5,6,1+type):
-		dark.box(back+Vector3(i*0.079,0.205,0.055),Vector3(0.008,0.066,0.062),Color("282e3b"))
-	for j in range(3 if full else 0):
-		var p=back+Vector3(-0.066+j*0.043,h-0.032,0.032)
-		dark.quad(p,p+X*0.027,p+X*0.059+UP*0.066,p+X*0.032+UP*0.066,STEEL)
-	if type==1:
-		lights.box(back+UP*(h+0.053)+Z*0.028,Vector3(0.705,0.014,0.007),Color("ff3623"))
-		shell.box(back+UP*0.828-Z*0.113,Vector3(0.795,0.014,0.066),color)
-	else:
-		dark.box(Vector3(0,1.013,1.916),Vector3(0.924,0.016,0.103),BLACK)
-		dark.box(Vector3(0,1.032,2.008),Vector3(0.911,0.009,0.02),Color("434856"))
-		for i in range(4):
-			var z=0.905+i*0.121
-			dark.box(sections(z,1)[15]+UP*0.009,Vector3(0.528,0.013,0.042),CARBON)
-	for s in [-1,1]:
-		if type==0:
-			dark.box(Vector3(0.51*s,0.936,1.93),Vector3(0.016,0.096,0.056),CARBON)
-			dark.box(Vector3(0.923*s,1.018,1.918),Vector3(0.012,0.056,0.12),BLACK)
-		var p=front+Vector3(0.556*s,0.524+type*0.068,-0.011)
-		var blade=X*s*0.216+UP*(0.048-type*0.019)+Z*0.036
-		var edge=p+blade
-		var inner=p-X*s*0.22
-		dark.quad(inner-UP*0.038,edge-UP*0.059,edge+UP*0.054,inner+UP*0.053,CARBON)
-		for j in range(3):
-			var x=inner.linear_interpolate(edge,0.23+j*0.276)-Z*0.013
-			dark.box(x,Vector3(0.038,0.022,0.007),Color("cae2ff"))
-		var strip=UP*0.034-Z*0.013
-		dark.quad(inner+strip,edge+strip,edge+strip+UP*0.016,inner+strip+UP*0.016,Color("fcffff"))
-		dark.quad(edge+strip,edge+strip+UP*0.016,edge+strip+UP*0.054+Z*0.215,edge+strip+UP*0.044+Z*0.215,Color("f5ffff"))
-		for j in range(2):
-			if type==0:
-				var origin=back+Vector3(0.596*s,h+0.044-j*0.079,0.025)
-				lights.box(origin,Vector3(0.163,0.016,0.009),Color("ff3220"))
-				lights.box(origin+Z*0.01,Vector3(0.157,0.005,0.002),Color("ffc682"))
-			else:
-				_ring(lights,back+Vector3(s*(0.496+j*0.166),h-0.009,0.039),0.074,0.052,Color("ff3229"))
-		_ring(dark,back+Vector3(s*0.624,0.292,0.048),0.092,0.065,STEEL)
+		# Deep intake with inner radiator, sill and daylight signature.
+		var w=[.49,.534,.545][type]
+		var lip=[.38,.48,.506][type]
+		ribbon(dark,true,s,0,w,.183,.203,lip-.183,lip-.233,.04,BLACK)
+		ribbon(dark,true,s,0,w,.15,.169,.033,.039,.079,CARBON)
+		ribbon(dark,true,s,w,.842,.169,.133,.037,.027,.074,Color("222936"))
+		ribbon(dark,true,s,.568,.783,.225,.213,lamp-.28,lamp-.275,.049,BLACK)
 		if full:
-			dark.box(Vector3(s*0.922,0.17,0),Vector3(0.054,0.041,0.91),CARBON)
-			dark.box(Vector3(s*0.851,0.925+0.05*type,-0.69+type*0.3),Vector3(0.169,0.018,0.046),BLACK)
-			var mirror=Vector3(s*1.008,0.952+type*0.05,-0.69+type*0.3)
-			shell.box(mirror,Vector3(0.103,0.041,0.067),color)
-			dark.box(mirror-UP*.037,Vector3(.099,.016,.069),CARBON)
-			dark.box(mirror-Z*.068,Vector3(.074,.006,.003),Color("ffe8b6"))
-			dark.box(mirror+Z*0.072,Vector3(0.091,0.033,0.006),Color("a3b9be"))
-			dark.box(Vector3(0.925*s,0.68+type*.086,0.236),Vector3(0.012,0.013,0.069),BLACK)
-			for i in range(3):
-				dark.box(Vector3(s*0.951,0.379+0.042*i,0.63),Vector3(0.017,0.01,0.14),BLACK)
+			for j in range(6):
+				var p=.213+j*(lip-.245)/6
+				ribbon(dark,true,s,0,w-.025,p,p,.006,.006,.046,Color("374452"))
+			for j in range(3):
+				ribbon(dark,true,s,.591,.77,.242+.05*j,.227+.051*j,.013,.016,.065,Color("536271"))
+			for j in range(1,9):
+				var x=w*j/9
+				var p=_face(true,s*x,(lip+.193)*.5,.05)
+				dark.box(p,Vector3(.006,(lip-.247)*.5,.004),chrome if type==1 else CARBON)
+		ribbon(dark,true,s,.298,.792,lamp,lamp-.026,.055,.129,.052,BLACK)
+		ribbon(dark,true,s,.305,.794,lamp+.047,lamp+.087,.014,.02,.072,Color("e7faff"))
+		for j in range(3):
+			var x=.454+.099*j
+			ribbon(dark,true,s,x,x+.068,lamp+.009,lamp+.012,.023,.036,.071,Color("b3dfff"))
+		ribbon(dark,true,s,.764,.797,lamp+.071,lamp-.006,.018,.018,.082,Color("ffffff"))
+		if type==1:
+			ribbon(dark,true,s,0,w+.01,lip,lip-.022,.015,.015,.066,chrome)
+		if type==1:
+			ribbon(dark,true,s,0,w,.178,.192,.019,.019,.082,chrome)
+			ribbon(dark,true,s,.536,.557,.206,.487,.057,.012,.064,chrome)
+		if type==2:
+			ribbon(dark,true,s,0,.335,lamp+.002,lamp,.079,.052,.053,CARBON)
+		# Rear diffuser, mesh grille and inset reflector.
+		ribbon(dark,false,s,0,.813,.146,.149,.195,.231,.053,Color("111a25"))
+		ribbon(dark,false,s,.253,.751,.316,.363,.016,.026,.071,Color("444d5c"))
+		ribbon(dark,false,s,.57,.75,.391,.415,.016,.02,.064,Color("a62119"))
+		ribbon(dark,false,s,0,.805,h-.064,h-.096,.12,.177,.052,BLACK)
+		if type==0:
+			for j in range(2):
+				ribbon(lights,false,s,.26,.78,h+.023-j*.059,h+.047-j*.105,.022,.032,.067,red)
+			ribbon(lights,false,s,.721,.78,h-.054,h+.047,.023,.024,.072,red)
+		elif type==1:
+			for j in range(2):
+				var p=_face(false,s*(.489+j*.159),h-.012,.094)
+				_ring(lights,p,.068,.047,red)
+				_ring(dark,p-Z*.003,.044,.04,Color("ff9156"))
+			ribbon(lights,false,s,0,.404,h+.019,h+.018,.012,.018,.075,red)
+		else:
+			for j in range(3):
+				var x=.53+.084*j
+				ribbon(lights,false,s,x,x+.052,h-.071,h+.05,.055,.03,.074,red)
+		if full:
+			for j in range(3):
+				var p=_face(false,s*(.277+j*.085 if type==2 else .055+j*.102),.147,.056)
+				dark.quad(p,p+Z*.064,p+Z*.06+UP*.028,p+UP*.113,Color("353e4c"))
+			ribbon(dark,false,s,0,.80,.146,.149,.015,.024,.081,Color("3d4552"))
+			for j in range(3):
+				ribbon(dark,false,s,.217,.482,.38+j*.018,.405+j*.017,.006,.006,.043,CARBON)
+		var tip=_face(false,s*(.132 if type==2 else .624),.249,.112)
+		_ring(dark,tip,.079,.061,chrome)
+		_ring(dark,tip+Z*.001,.061,.052,Color("50453d"))
+		if not full: continue
+		# Rocker, panel joins and swept mirror pods.
+		var p=Vector3(.957*s,.159,0)
+		dark.box(p,Vector3(.037,.034,.937),CARBON)
+		var a=p-Z*.89+X*.041*s
+		var b=p+Z*.878+X*.041*s
+		shell.panel(a,b,b+UP*.138,a+UP*.031,color)
+		dark.quad(a+X*s*.006,b+X*s*.006,b+UP*.014+X*s*.006,a+UP*.014+X*s*.006,STEEL if type==1 else BLACK)
+		var m=Vector3(s*1.01, [.907,.958,1.038][type],[-.722,-.526,-.805][type])
+		dark.quad(m-X*s*.25-UP*.061,m-X*s*.25,m+UP*.02,m-UP*.015,CARBON)
+		for i in range(12):
+			var v=TAU*i/12
+			var u=TAU*(i+1)/12
+			var first=Vector3(cos(v)*.121,sin(v)*.055,0)
+			var second=Vector3(cos(u)*.121,sin(u)*.055,0)
+			shell.panel(m+first,m+second,m+second*.57-Z*.088,m+first*.57-Z*.088,color)
+			dark.quad(m+first,m+second,m+second*.81+Z*.025,m+first*.81+Z*.025,CARBON)
+			dark.quad(m+first*.81+Z*.025,m+second*.81+Z*.025,m+Z*.025,m+Z*.025,chrome)
+			dark.quad(m+first*.57-Z*.088,m+second*.57-Z*.088,m-Z*.098,m-Z*.098,CARBON)
+		var grip=sections(.45,s)[5]+X*s*.007
+		dark.box(grip,Vector3(.012,.013,.085),CARBON)
+		dark.box(grip+UP*.01+X*s*.009,Vector3(.006,.006,.066),chrome)
+	# Original triple-slash emblem and cut-in registration panel.
+	for front in [true,false]:
+		var p=_face(front,0,lamp+.016 if front else h-.009,.079)
+		for j in range(3):
+			var q=p+X*(.044*j-.068)-UP*.028
+			dark.quad(q,q+X*.023,q+X*.05+UP*.057,q+X*.027+UP*.057,STEEL)
+	var tag=_face(false,0,.413,.062)
+	dark.box(tag,Vector3(.188,.052,.009),BLACK)
+	for j in range(5):
+		var q=tag+X*(j*.051-.12)-UP*.028+Z*.01
+		dark.quad(q,q+X*.024,q+X*.051+UP*.054,q+X*.027+UP*.054,Color("74e2d2"))
+	_aero()
+
+func _aero():
+	if type==1:
+		for s in [-1,1]:
+			ribbon(shell,false,s,0,.759,.852,.806,.022,.012,.023,color)
+			ribbon(dark,false,s,0,.76,.844,.798,.009,.012,.029,CARBON)
+			if full:
+				for i in range(12):
+					var z=.09+i*.109
+					var v=sections(z,s)[11]+UP*.009
+					var w=sections(z+.109,s)[11]+UP*.009
+					dark.quad(v,w,w+X*s*.014,v+X*s*.014,STEEL)
+		return
+	var rally=type==2
+	var base=Vector3(0,1.501 if rally else 1.053,1.491 if rally else 1.936)
+	var span=.772 if rally else .964
+	for s in [-1,1]:
+		var root=base+X*s*span*(.81 if rally else .59)+Z*.062
+		dark.box(root-UP*.102,Vector3(.021,.133,.066),BLACK)
+		var end=base+X*s*span+Z*.126+UP*.038
+		var axis=Z*.109+UP*.021
+		dark.quad(base-axis,end-axis,end+axis,base+axis,CARBON)
+		dark.quad(base+axis,end+axis,end+axis+UP*.023,base+axis+UP*.023,Color("3a4659"))
+		dark.quad(end-axis-UP*.067,end+axis-UP*.049,end+axis+UP*.069,end-axis+UP*.032,BLACK)
+		if rally and s==1:
+			lights.box(base+Z*.122,Vector3(.214,.013,.009),Color("ff3421"))
+		elif full and not rally:
+			for i in range(4):
+				var z=.859+i*.131
+				var q=sections(z,s)[15]+UP*.011
+				dark.box(q+X*s*.249,Vector3(.249,.012,.031),CARBON)
 
 func coachwork():
-	var rear=Z*(extent+.05)
 	for s in [-1,1]:
-		var seam=Color("24191a") if type==0 else Color("08252c")
-		# Door cuts follow the same cross sections as the body.
-		for edge in [-.825,.81]:
+		for edge in [-.85,.782]:
 			var a=sections(edge,s)
-			var b=sections(edge+.011,s)
+			var b=sections(edge+.009,s)
 			for k in range(1,9):
-				var push=X*s*.005
-				dark.quad(a[k]+push,b[k]+push,b[k+1]+push,a[k+1]+push,seam)
-		var prev=sections(-.825,s)
-		for j in range(1,39):
-			var curr=sections(-.825+j*1.635/38,s)
-			for k in [2,8]:
-				var delta=(UP*.008 if k==8 else X*.006*s)
-				var a=prev[k]+delta
-				var b=curr[k]+delta
-				dark.quad(a,b,b+UP*.011,a+UP*.011,STEEL if type==1 and k==8 else seam)
-			prev=curr
+				var push=X*s*.006
+				dark.quad(a[k]+push,b[k]+push,b[k+1]+push,a[k+1]+push,Color("241e21"))
 		for z in [-1.34,1.34]:
-			var center=Vector3(s*1.011,.35,z)
-			dark.box(center+Vector3(-s*.002,.027,.129),Vector3(.005,.078,.032),Color("b22116"))
+			var center=Vector3(s*1.005,.34,z)
 			for i in range(36):
 				var a=Z.rotated(-X,PI*i/36)
 				var b=Z.rotated(-X,PI*(i+1)/36)
-				var lip=center-X*s*.018
-				dark.quad(lip+a*.394,lip+b*.394,lip+b*.408,lip+a*.408,CARBON)
-		for j in range(3):
-			var bar=rear+Vector3(s*.52,.444+j*.014,0)
-			dark.box(bar,Vector3(.144,.004,.01),Color("782d26"))
-		var tip=rear+Vector3(s*.625,.291,.013)
-		dark.box(tip-Z*.032,Vector3(.087,.073,.008),BLACK)
-		_ring(dark,tip,.083,.076,Color("586274"))
-		for j in range(5):
-			dark.box(rear+Vector3(s*(.23+j*.042),.32,.005),Vector3(.011,.045,.01),Color("28303b"))
-		if type==1:
-			dark.box(Vector3(.63*s,1.497,.705),Vector3(.025,.022,.53),STEEL)
-			dark.box(Vector3(.66*s,1.465,.705),Vector3(.026,.032,.53),BLACK)
-			dark.box(rear+Vector3(.61*s,.58,0),Vector3(.158,.01,.009),STEEL)
-			dark.box(Vector3(0,1.471,1.35),Vector3(.711,.028,.095),BLACK)
-		else:
+				var p=sections(z+a.z*.39,s)[1]
+				var q=sections(z+b.z*.39,s)[1]
+				p=Vector3(p.x+s*.034,center.y+max(0,a.y*.389),z+a.z*.389)
+				q=Vector3(q.x+s*.034,center.y+max(0,b.y*.389),z+b.z*.389)
+				var rim=.038 if type==2 else .017
+				dark.quad(p,q,q+b*rim,p+a*rim,CARBON)
+				dark.quad(p,q,q-X*s*.069,p-X*s*.069,BLACK)
+		if type==2:
+			var q=sections(.25,s)[15]+UP*.016
+			dark.quad(q-Z*.177,q+Z*.183,q+Z*.183+X*s*.213,q-Z*.177+X*s*.213+UP*.055,CARBON)
+			dark.quad(q-Z*.177,q-Z*.177+UP*.062,q-Z*.177+X*s*.213+UP*.055,q-Z*.177+X*s*.213,BLACK)
+			var lamp=_face(true,s*.331,.424,.114)
+			_ring(dark,lamp,.124,.097,CARBON)
+			_ring(dark,lamp-Z*.017,.095,.077,Color("fef6ca"))
+			_ring(dark,lamp-Z*.024,.074,.034,Color("818b93"))
+			for j in range(20):
+				var z=-2.05+j*.042
+				var a=sections(z,s)[14]+UP*.01
+				var b=sections(z+.042,s)[14]+UP*.01
+				dark.quad(a,b,b+X*s*.136-UP*.007,a+X*s*.136-UP*.007,Color("28292c"))
+			for j in range(3):
+				var a=Vector3(s*.944,.243,-.78+.168*j)
+				dark.quad(a,a+Z*.088,a+Z*.31+UP*.376,a+Z*.22+UP*.376,CARBON)
+		if type==0:
 			for j in range(4):
-				var cut=Vector3(.41*s,.794+j*.008,-1.63+j*.058)
-				dark.box(cut,Vector3(.121,.008,.017),BLACK)
-	# Recessed rear panel and trim, dash displays, bolstered seats.
-	var tag=rear+UP*(.495+type*.066)
-	dark.box(tag,Vector3(.167,.047,.007),BLACK)
-	for k in [-1,1]: dark.box(tag+X*k*.179,Vector3(.006,.043,.005),STEEL)
-	for j in range(3):
-		var a=tag+Vector3(-.066+j*.047,-.028,.01)
-		dark.quad(a,a+X*.028,a+X*.053+UP*.056,a+X*.025+UP*.056,Color("7cd9cf"))
-	var dash=Vector3(0,.86+type*.061,-.49+type*.23)
-	dark.box(dash,Vector3(.119,.072,.017),BLACK)
-	dark.box(dash+Z*.021,Vector3(.099,.053,.006),Color("419eac"))
-	dark.box(dash-X*.352+Z*.07,Vector3(.071,.038,.043),CARBON)
-	for s in [-1,1]:
-		dark.box(Vector3(.36*s,.68,.12+type*.23),Vector3(.208,.073,.23),Color("412923"))
-		dark.box(Vector3(.33*s,.7,-.91+type*.23),Vector3(.28,.015,.035),BLACK)
+				var z=-1.762+j*.067
+				var p=sections(z,s)[13]+UP*.009
+				dark.box(p,Vector3(.107,.009,.019),CARBON)
+			for j in range(3):
+				var a=Vector3(s*.934,.32+.073*j,.369)
+				dark.quad(a,a+Z*.403+X*s*.025+UP*.084,a+Z*.401+X*s*.025+UP*.139,a+UP*.012,BLACK)
+	# Instrument binnacle, console, rear shelf, seats and steering.
+	var dash=Vector3(0,.84+type*.045,-.427)
+	dark.box(dash,Vector3(.117,.071,.025),BLACK)
+	dark.box(dash+Z*.029,Vector3(.099,.053,.004),Color("367790"))
+	dark.box(dash-X*.353,Vector3(.148,.05,.089),CARBON)
+	dark.box(Vector3(0,.802,.91),Vector3(.695,.035,.266),BLACK)
 
 func _ring(batch,p,radius,inside,c):
 	for i in range(20):
@@ -300,56 +374,82 @@ func _cabin():
 				var next=Z.rotated(-X,(i+1)*PI/18)*0.409
 				dark.quad(base,base+arc,base+next,base,BLACK)
 				dark.quad(base+arc,base+next,base+next+X*s*0.188,base+arc+X*s*0.188,BLACK)
-	dark.box(Vector3(0,0.716,0),Vector3(0.74,0.055,1.18),CARBON)
-	if not full: return
-	var shift=type*0.23
+	dark.box(Vector3(0,0.677,0),Vector3(0.72,0.055,1.18),CARBON)
 	for s in [-1,1]:
-		var base=Vector3(s*0.352,0.834+type*.113,0.27+shift)
-		dark.box(base,Vector3(0.204,0.22,0.079),Color("382c29"))
-		dark.box(base+UP*0.227,Vector3(0.133,0.085,0.067),BLACK)
+		for z in [-1.34,1.34]:
+			dark.box(Vector3(.992*s,.39,z+.131),Vector3(.005,.074,.044),Color("ce391a"))
+		var p=Vector3(.39*s,.845+type*.056,.188)
+		for r in [-1,1]:
+			dark.box(p+X*.15*r,Vector3(.04,.166,.063),CARBON)
+		dark.box(p-Z*.031,Vector3(.158,.145,.033),Color("262932"))
+	if not full: return
+	var shift=[.0,.168,.07][type]
+	for s in [-1,1]:
+		var base=Vector3(s*0.352,0.809+type*.066,0.237+shift)
+		dark.box(base,Vector3(0.187,0.182,0.079),Color("382c29"))
+		dark.box(base+UP*0.209,Vector3(0.113,0.073,0.061),BLACK)
 		for dx in [-0.138,0.138]: dark.box(base+X*dx-Z*0.09,Vector3(0.011,0.185,0.022),color)
 	_ring(dark,Vector3(-0.352,0.925,-0.46+shift),0.148,0.122,BLACK)
 	dark.box(Vector3(0,0.815,-0.67+shift),Vector3(0.68,0.067,0.12),CARBON)
 
+# Layered wheel with a recessed rotor and bevelled split spokes. Drive shaft along X.
 func _tire(node,s):
 	var b=B.new()
 	var n=48 if full else 16
 	var axis=X*s
-	var p=axis*0.128
+	var rim=[Color("b7c8d0"),Color("dba967"),Color("eeeeea")][type]
+	var ring=[.348,.35,.342,.317,.282,.254,.248,.238,.227,.223,.19,.08,.04]
+	var offset=[-.11,.082,.111,.123,.121,.119,.128,.128,.122,.098,.099,.098,.12]
+	var tone=[BLACK,Color("16171a"),Color("23242a"),Color("19191b"),Color("141416"),BLACK,rim,rim.darkened(.32),BLACK,CARBON,Color("626269"),Color("474948")]
 	for i in range(n):
 		var a=UP.rotated(X,i*TAU/n)
 		var c=UP.rotated(X,(i+1)*TAU/n)
-		var shade=0.11+0.1*a.y
-		b.quad(a*0.35+p*0.82,c*0.35+p*0.82,c*0.35-p,a*0.35-p,BLACK.lightened(0.035+0.035*(i%2)))
-		b.quad(a*0.35+p*0.82,c*0.35+p*0.82,c*0.328+p,a*0.328+p,CARBON.darkened(shade))
-		b.quad(a*0.328+p,c*0.328+p,c*0.255+p,a*0.255+p,Color("181a20"))
-		b.quad(a*0.255+p,c*0.255+p,c*0.236+p,a*0.236+p,STEEL.darkened(shade))
-		b.quad(a*0.236+p,c*0.236+p,p,p,Color("252930"))
-		if full:
-			var rotor=p+axis*0.003
-			b.quad(rotor+a*0.186,rotor+c*0.186,rotor+c*0.089,rotor+a*0.089,Color("656569").darkened(shade))
-			var lip=p+axis*0.001
-			b.quad(lip+a*0.297,lip+c*0.297,lip+c*0.292,lip+a*0.292,Color("383b42"))
-		if i%( (6 if type==0 else 4) if full else 2)==0:
-			var q=p+axis*0.012
-			var u=a.rotated(X,0.20+type*0.18)
-			b.quad(q+a*0.035,q+c*0.035,q+u*0.25,q+u.rotated(X,-0.114)*0.25,STEEL if type==0 else Color("f3ba78"))
-		if full and type==0 and i%6==0:
-			var foot=p+axis*.01
-			b.quad(foot+a*.045,foot+c*.045,foot+a.rotated(X,-.18)*.242,foot+a.rotated(X,-.24)*.242,Color("686e73"))
-		if full and i%2==0:
-			var bolt=p+axis*.008+a*.161
-			b.quad(bolt-UP*.007,bolt+Z*.007,bolt+UP*.007,bolt-Z*.007,BLACK)
-		var hub=p+axis*0.016
-		b.quad(hub+a*0.047,hub+c*0.047,hub,hub,CARBON)
+		for j in range(ring.size()-1):
+			var p=axis*offset[j]
+			var q=axis*offset[j+1]
+			b.quad(a*ring[j]+p,c*ring[j]+p,c*ring[j+1]+q,a*ring[j+1]+q,tone[j].darkened(.12*(i%2) if j<2 else .0))
+		var hub=axis*.144
+		b.quad(hub+a*.049,hub+c*.049,hub,hub,CARBON)
+		if not full: continue
+		for rad in [.159,.172]:
+			var drill=axis*.101+a*rad
+			b.quad(drill-UP*.005,drill+Z*.005,drill+UP*.005,drill-Z*.005,BLACK)
+		var lip=axis*.125
+		b.quad(a*.303+lip,c*.303+lip,c*.301+lip,a*.301+lip,Color("35373c"))
+		if i%3==0:
+			var p=axis*.121
+			var u=a.rotated(X,.06)
+			b.quad(a*.346+p*.79,u*.346+p*.79,u*.35-p*.67,a*.35-p*.67,Color("15171c"))
+	var spokes=[5,9,6][type]
+	for i in range(spokes):
+		var a=UP.rotated(X,TAU*i/spokes)
+		var tangent=axis.cross(a)
+		var foot=axis*.133+a*.028
+		var knee=axis*.141+a*.122+tangent*(.012 if type==1 else .0)
+		var width=[.034,.021,.029][type]
+		var toe=tangent*width
+		b.quad(foot-toe*.72,foot+toe*.72,knee+toe,knee-toe,rim.darkened(.23))
+		for j in [-1,1]:
+			var tip=a.rotated(axis,j*[.235,.124,.075][type])*.239+axis*.126
+			var start=knee+toe*j
+			var d=tangent*j*width*.52
+			b.quad(knee,start,tip+d,tip-d,rim.darkened(.07 if j==1 else .32))
+			b.quad(start,start-axis*.025,tip+d-axis*.019,tip+d,Color("383d41"))
+			if full:
+				b.quad(knee+axis*.003,start+axis*.003,tip+d+axis*.003,tip+axis*.003,rim)
+				b.quad(start,tip+d,tip+d-tangent*j*.005,start-tangent*j*.005,STEEL)
+		var nut=a*.058+axis*.146
+		b.quad(nut-UP*.01,nut+Z*.01,nut+UP*.01,nut-Z*.01,BLACK)
 	b.emit(node,solid)
 
 func sync(v,eye,tier,advanced):
 	full=eye.distance_to(v.pos)<[13,17,26,36,52][tier]+(2.0 if full else -1.0)
 	variants[0].visible=full
 	variants[1].visible=not full
-	paint.set_shader_param("polish",[0.30,0.52,0.74,0.89,1.0][tier])
-	paint.set_shader_param("advanced",advanced and tier>=2)
+	if tier!=last_quality:
+		last_quality=tier
+		paint.set_shader_param("polish",[0.38,0.56,0.74,0.89,1.0][tier])
+		paint.set_shader_param("advanced",advanced and tier>=2)
 	translation=v.pos
 	rotation.y=v.yaw
 	body.rotation=Vector3(v.pitch,0,v.roll)

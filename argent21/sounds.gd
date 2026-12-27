@@ -26,7 +26,7 @@ func _ready():
 		layer.volume_db=-60
 		if key!="bump": layer.play()
 		layers.append(layer)
-	for name in ["vanta","elara"]:
+	for name in ["vanta","elara","nivra"]:
 		var f=File.new()
 		f.open("res://art/"+name+".raw",File.READ)
 		f.seek(44)
@@ -56,6 +56,9 @@ func sync(v,silent):
 	if layers.size()!=4: return
 	if selected!=v.variant:
 		selected=v.variant
+		last_gear=v.gear()
+		last_hit=v.hits
+		shift=0.0
 		layers[0].stream=engines[selected]
 		layers[0].play()
 	for sound in layers: sound.stream_paused=silent
@@ -63,8 +66,9 @@ func sync(v,silent):
 	if last_gear!=v.gear():
 		last_gear=v.gear()
 		shift=1.0
-	shift=move_toward(shift,0,0.10)
-	layers[0].pitch_scale=lerp(layers[0].pitch_scale,clamp(v.rpm()/[2460.0,3050.0][v.variant],0.43,2.74)*(1.0-shift*0.11),0.13)
+	var dt=min(0.08,get_process_delta_time())
+	shift=move_toward(shift,0,6.0*dt)
+	layers[0].pitch_scale=lerp(layers[0].pitch_scale,clamp(v.rpm()/[2460.0,3050.0,2700.0][v.variant],0.43,2.74)*(1.0-shift*0.11),1.0-exp(-8.3*dt))
 	layers[0].volume_db=-22+v.throttle*8+min(abs(v.speed),32)*0.072-shift*8
 	layers[1].volume_db=-40+min(24,abs(v.speed)*0.92)
 	layers[2].volume_db=-52+36*v.slip

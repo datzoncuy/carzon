@@ -87,3 +87,6 @@ Berikutnya tunggu hasil pengujian HP dan keputusan pemilik. Jangan merge, menerb
 ## Phase 3.0 • A • arah produksi
 Izin pemilik menggantikan batas Phase 2.2 sebelumnya. Branch phase-3.0-argent dari 5ba3669, main b36a949 tetap. Rekam 16 pose GLES3 High 1440×810 dengan P30_BASE=1 dan tests/review.gd sebelum perubahan. Selesaikan kendaraan, dunia, diagnosis Ultra, lalu QA dual renderer. Risiko batas GPU Ultra dan tampilan vegetasi. Gate mencakup kamera sama, fisika tiga mobil, validasi aset, APK ARM64 terpisah dan review HP. Rollback melalui checkout terpisah 5ba3669.
 HP pemilik, Infinix HOT 60 Pro GLES3 P22 High 40 detik: 59,07 FPS, P95 18,503 ms, P99 19,403 ms, low1 39,40 FPS, baterai 40,8 °C dan termal 1. Comparison tetap 29,98 / 29,93 / 59,72 / 58,97 / 47,84. Rasa manual sekitar 60 di Ultra belum merupakan hasil pengukuran.
+
+### B • kendaraan
+Setelah b6bea93, Nivra S terhubung ke race, save, suara, garasi dan Lab, 3 model dengan dua LOD, bodywork, kaca dan roda baru. Uji handling tiga model lulus termasuk reset CP3. Kamera pembanding bisa dirender. Berikutnya Lake Argent, Lab dan pembaruan ledger sebelum CI. Jangan gunakan hash P22 untuk perubahan P30.

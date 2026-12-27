@@ -68,7 +68,7 @@ func run():
 	r.begin(0)
 	for i in range(360): r.step(Vector3(1,0,0))
 	check(r.player.hits>0 and abs(r.player.Road.lateral(r.player.pos))<5.6,"rail")
-	for n in range(2):
+	for n in range(3):
 		app.cfg.car=n
 		app.start_race(true)
 		app.auto_drive=true
