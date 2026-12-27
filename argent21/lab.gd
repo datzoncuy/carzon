@@ -29,7 +29,8 @@ const CHECKS=["STANDAR","ADAPTIF","AA MATI","FXAA","PSS MIN","MANUAL","MANUAL AD
 var choice=0
 var manual=false
 var previous_frame=0
-var last_job=""
+var sampled=false
+var persisted=false
 
 func resized():
 	if row.render==str(g.world.size): return
@@ -44,7 +45,9 @@ func log_job(name,start):
 	var ms=(OS.get_ticks_usec()-start)/1000.0
 	row[name+"_ms"]+=ms
 	row[name+"_max_ms"]=max(row[name+"_max_ms"],ms)
-	if g.metrics.previous>0: last_job=name
+	if g.metrics.previous>0:
+		if name=="sensor": sampled=true
+		if name=="store": persisted=true
 
 
 func open():
@@ -117,7 +120,7 @@ func start():
 		"os":OS.get_name(),"api":bridge.sdk() if bridge else NA,"engine":Engine.get_version_info().string,
 		"gpu":VisualServer.get_video_adapter_name(),"muted":g.cfg.muted,"adaptive":g.cfg.adaptive,"manual":manual,"diagnostic":CHECKS[choice],"cores":OS.get_processor_count(),"screen":str(g.screen),"renderer":g.driver,
 		"car":g.hud.MODELS[car],"scenario":MODES[selection],"requested_s":seconds,"warmup_s":5,
-		"route":"Lake Argent / 60 Hz / test_inputs v1","status":"PARTIAL","rows":[],"partial":{},
+		"route":"Lake Argent / 60 Hz / "+("manual" if manual else "test_inputs v1"),"status":"PARTIAL","rows":[],"partial":{},
 		"method":"Monotonic process intervals. FPS=n/s, min/max reciprocal extrema, nearest rank p95/p99, low1 reciprocal mean slowest ceil(1%). Stalls >50ms. See adaptive and resolution_log. Manual input does not measure physical touch latency. Battery is not CPU/GPU. PSS KiB separate from engine bytes. Includes sampling overhead.",
 		"advice":"Belum ada hasil valid","screenshot":false}
 	if not store.add(report):
@@ -135,7 +138,8 @@ func begin_row():
 		g.world.msaa=Viewport.MSAA_DISABLED
 		g.world.fxaa=choice==3
 	previous_frame=0
-	last_job=""
+	sampled=false
+	persisted=false
 	var size=g.world.size
 	row={"profile":g.hud.LEVELS[g.cfg.quality],"render":str(size),"scale":size.y/g.screen.y,
 		"cap":Engine.target_fps,"fxaa":g.world.fxaa,"msaa":g.world.msaa,"adaptive_changes":0,
@@ -222,9 +226,12 @@ func snapshot():
 func tick():
 	var now=OS.get_ticks_usec()
 	elapsed=(now-g.metrics.started)/1000000.0
-	if last_job!="" and now-previous_frame>50000:
-		row["post_"+last_job+"_stalls"]+=1
-	last_job=""
+	# Both jobs can share one slow interval. These counters are not additive.
+	if now-previous_frame>50000:
+		if sampled: row.post_sensor_stalls+=1
+		if persisted: row.post_store_stalls+=1
+	sampled=false
+	persisted=false
 	previous_frame=now
 	if g.lock_pose:
 		if not preview:

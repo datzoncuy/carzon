@@ -96,3 +96,6 @@ Setelah d563508, pegunungan, atmosfer, air, dahan, galeri, gondola, dermaga, ger
 
 ### D • diagnosis dan kandidat QA
 Setelah 920a302, Quick menambah variasi terkontrol resolusi, AA, PSS dan kontrol manual. Pencatatan durasi sensor dan penyimpanan tetap menghitung seluruh waktu. Mesh lingkungan diindeks. Paket QA org.carzon.argentqa3 dan org.carzon.argentqa2 terpisah. Uji lokal cloud/build.sh --test-only selesai tanpa kegagalan tes, ada pesan impor lama aerial_grass_rock. Berikutnya gate Android, pemeriksaan APK dari artefak, bukti visual, laporan dan review HP. Belum untuk rilis.
+
+### E • ketepatan laporan
+Kandidat b8cff61 digantikan untuk membedakan label rute manual dan otomatis serta menghitung kedua operasi bila sensor dan simpan terjadi dalam frame yang sama. Penghitung tersebut tidak boleh dijumlahkan. Tes lokal GLES3 P30 termasuk pemeriksaan baru lulus. Gunakan hanya APK dari run setelah koreksi ini.

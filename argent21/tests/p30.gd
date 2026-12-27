@@ -55,6 +55,15 @@ func run():
 		expect(app.world.fxaa==(i==3),"FXAA")
 		expect((app.world.msaa==Viewport.MSAA_2X)==(not i in [2,3]),"MSAA")
 		expect(app.auto_drive==(i<5),"driver")
+		expect(l.report.manual==(i>=5) and l.report.route.ends_with("manual" if i>=5 else "test_inputs v1"),"driver label")
+		if i==0:
+			# A single slow frame after simultaneous probes counts for both jobs.
+			l.sampled=true
+			l.persisted=true
+			l.previous_frame=OS.get_ticks_usec()-51000
+			l.tick()
+			l.tick()
+			expect(l.row.post_sensor_stalls==1 and l.row.post_store_stalls==1,"overlap")
 		if i in [1,6]:
 			for j in range(300): app._process(1.0/30)
 			expect(l.row.adaptive_changes>=1 and l.row.min_scale<1,"resize")
