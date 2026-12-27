@@ -25,6 +25,27 @@ var ready=false
 var total=1
 var seconds=0
 var preview=false
+const CHECKS=["STANDAR","ADAPTIF","AA MATI","FXAA","PSS MIN","MANUAL","MANUAL ADAPTIF"]
+var choice=0
+var manual=false
+var previous_frame=0
+var last_job=""
+
+func resized():
+	if row.render==str(g.world.size): return
+	row.adaptive_changes+=1
+	row.render=str(g.world.size)
+	row.scale=g.world.size.y/g.screen.y
+	row.min_scale=min(row.min_scale,row.scale)
+	row.resolution_log.append([stepify(elapsed,.01),row.render])
+
+func log_job(name,start):
+	# Wall cost on the game thread. Do not subtract this from benchmark time.
+	var ms=(OS.get_ticks_usec()-start)/1000.0
+	row[name+"_ms"]+=ms
+	row[name+"_max_ms"]=max(row[name+"_max_ms"],ms)
+	if g.metrics.previous>0: last_job=name
+
 
 func open():
 	if not ready:
@@ -40,7 +61,12 @@ func open():
 
 func command(key):
 	if g.qa=="lab":
-		if key=="stop": finish("STOPPED")
+		if key=="stop" or key=="pause": finish("STOPPED")
+		elif manual and key=="cam": g.mode=1-g.mode
+		elif manual and key=="reset":
+			g.race.restore(0)
+			row.resets+=1
+			g.refresh(1.0)
 		return
 	note=""
 	match key:
@@ -51,6 +77,9 @@ func command(key):
 			if not store.history.empty(): page=(page+1)%store.history.size()
 			else: note="Belum ada laporan"
 		"car": car=(car+1)%g.cars.size()
+		"check":
+			choice=(choice+1)%CHECKS.size()
+			if choice==3 and g.driver!="GLES3": choice=4
 		"tier": tier=(tier+1)%5
 		"time": duration_index=(duration_index+1)%TIMES[selection].size()
 		"run": start()
@@ -68,24 +97,28 @@ func command(key):
 		_:
 			if key.begins_with("mode"):
 				selection=int(key.substr(4))
+				choice=0
 				duration_index=0
 	g.hud.zones.clear()
+	g.hud.update()
 
 func start():
 	seconds=TIMES[selection][duration_index]
 	total=5 if selection==1 else 1
 	g.queue=[0,1,2,3,4] if total==5 else [tier]
 	g.saved=[g.cfg.quality,g.cfg.car,g.cfg.adaptive]
-	g.cfg.adaptive=false
+	if selection!=0: choice=0
+	manual=choice in [5,6]
+	g.cfg.adaptive=choice in [1,6]
 	g.cfg.car=car
-	g.auto_drive=true
+	g.auto_drive=not manual
 	g.qa="lab"
-	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.3.6-p22 (7)",
+	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.4.0-p30 (8)",
 		"os":OS.get_name(),"api":bridge.sdk() if bridge else NA,"engine":Engine.get_version_info().string,
-		"gpu":VisualServer.get_video_adapter_name(),"muted":g.cfg.muted,"adaptive":false,"cores":OS.get_processor_count(),"screen":str(g.screen),"renderer":g.driver,
+		"gpu":VisualServer.get_video_adapter_name(),"muted":g.cfg.muted,"adaptive":g.cfg.adaptive,"manual":manual,"diagnostic":CHECKS[choice],"cores":OS.get_processor_count(),"screen":str(g.screen),"renderer":g.driver,
 		"car":g.hud.MODELS[car],"scenario":MODES[selection],"requested_s":seconds,"warmup_s":5,
 		"route":"Lake Argent / 60 Hz / test_inputs v1","status":"PARTIAL","rows":[],"partial":{},
-		"method":"Monotonic process intervals. FPS=n/s, min/max reciprocal extrema, nearest rank p95/p99, low1 reciprocal mean slowest ceil(1%). Stalls >50ms. Fixed resolution. Internal controls only. Battery is not CPU/GPU. PSS KiB separate from engine bytes. Includes sampling overhead.",
+		"method":"Monotonic process intervals. FPS=n/s, min/max reciprocal extrema, nearest rank p95/p99, low1 reciprocal mean slowest ceil(1%). Stalls >50ms. See adaptive and resolution_log. Manual input does not measure physical touch latency. Battery is not CPU/GPU. PSS KiB separate from engine bytes. Includes sampling overhead.",
 		"advice":"Belum ada hasil valid","screenshot":false}
 	if not store.add(report):
 		finish("STORAGE ERROR")
@@ -98,9 +131,17 @@ func begin_row():
 	g.next_test()
 	g.shot=selection!=5
 	if selection==2: Engine.target_fps=120
+	if choice in [2,3]:
+		g.world.msaa=Viewport.MSAA_DISABLED
+		g.world.fxaa=choice==3
+	previous_frame=0
+	last_job=""
 	var size=g.world.size
 	row={"profile":g.hud.LEVELS[g.cfg.quality],"render":str(size),"scale":size.y/g.screen.y,
 		"cap":Engine.target_fps,"fxaa":g.world.fxaa,"msaa":g.world.msaa,"adaptive_changes":0,
+		"min_scale":size.y/g.screen.y,"resolution_log":[[0,str(size)]],
+		"sensor_ms":0.0,"sensor_max_ms":0.0,"store_ms":0.0,"store_max_ms":0.0,
+		"post_sensor_stalls":0,"post_store_stalls":0,
 		"resets":0,"sensors":[],"physics":{},"thermal_max":NA,"battery_max_c":NA,
 		"engine_peak_bytes":NA,"pss_peak_kib":NA,"n":0,"seconds":0.0,"ai_gates":0}
 	report.partial=row
@@ -158,7 +199,7 @@ func sensors(now,full):
 	if battery!=-999: peak("battery_max_c",battery/10.0)
 	var unsafe=thermal>=3 or battery>=450
 	if full or unsafe:
-		var pss=bridge.pss() if bridge else -1
+		var pss=bridge.pss() if bridge and (choice!=4 or row.sensors.empty() or not g.metrics.active or unsafe) else -1
 		var mem=OS.get_static_memory_usage()
 		if mem>0: peak("engine_peak_bytes",mem)
 		if pss>0: peak("pss_peak_kib",pss)
@@ -181,6 +222,10 @@ func snapshot():
 func tick():
 	var now=OS.get_ticks_usec()
 	elapsed=(now-g.metrics.started)/1000000.0
+	if last_job!="" and now-previous_frame>50000:
+		row["post_"+last_job+"_stalls"]+=1
+	last_job=""
+	previous_frame=now
 	if g.lock_pose:
 		if not preview:
 			preview=true
@@ -195,12 +240,17 @@ func tick():
 		next_sensor=now+2000000
 		var full=now>=next_memory
 		if full: next_memory=now+15000000
-		if sensors(now,full):
+		var start=OS.get_ticks_usec()
+		var unsafe=sensors(now,full)
+		log_job("sensor",start)
+		if unsafe:
 			finish("THERMAL STOP")
 			return
 	if now-g.metrics.started>=next_save:
 		snapshot()
+		var save_start=OS.get_ticks_usec()
 		store.persist()
+		log_job("store",save_start)
 		next_save+=15000000
 	g.metrics.tick(now)
 	if g.metrics.active: return
@@ -222,7 +272,7 @@ func tick():
 		finish(status)
 
 func advice():
-	if report.status!="COMPLETE" or selection in [4,5]: return "Tidak dinilai"
+	if choice!=0 or report.status!="COMPLETE" or selection in [4,5]: return "Tidak dinilai"
 	var pick="Coba profil lebih rendah atau ulangi setelah dingin"
 	for r in report.rows:
 		var target=min(60,r.cap)
@@ -245,6 +295,7 @@ func finish(status):
 	report.advice=advice()
 	store.persist()
 	preview=false
+	manual=false
 	g.lock_pose=false
 	g.qa=""
 	g.cfg.car=g.saved[1]

@@ -281,6 +281,9 @@ func _physics_process(_dt):
 	if qa=="lab": lab.before_step()
 	race.step(race.player.test_inputs() if auto_drive else hud.axes())
 	if race.invalid:
+		if qa=="lab":
+			lab.finish("INVALID ROUTE")
+			return
 		if qa!="":
 			stop_test(true)
 			return
@@ -366,7 +369,7 @@ func _process(dt):
 	sounds.sync(race.player,cfg.muted or not state in ["play","count"])
 	if qa=="lab": lab.tick()
 	elif qa!="": sample()
-	elif state=="play" and cfg.adaptive and not recording:
+	if state=="play" and cfg.adaptive and not recording:
 		window+=dt
 		frames+=1
 		if window>=3:
@@ -374,7 +377,9 @@ func _process(dt):
 			var old=zoom
 			if ratio<0.84: zoom=max(0.84 if cfg.quality<=1 else 0.7,zoom-0.1)
 			elif ratio>0.98: zoom=min(1.0,zoom+0.05)
-			if zoom!=old: resize()
+			if zoom!=old:
+				resize()
+				if qa=="lab": lab.resized()
 			window=0
 			frames=0
 	hud.update()

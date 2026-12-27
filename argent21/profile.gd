@@ -9,6 +9,9 @@ var best=[0.0,0.0,0.0]
 func load_settings():
 	var cfg=ConfigFile.new()
 	if cfg.load(FILE)!=OK and cfg.load(FILE+".bak")!=OK: return
+	read_values(cfg)
+
+func read_values(cfg):
 	car=int(clamp(int(cfg.get_value("v1","car",0)),0,best.size()-1))
 	quality=int(clamp(int(cfg.get_value("v1","quality",2)),0,4))
 	muted=bool(cfg.get_value("v1","muted",false))

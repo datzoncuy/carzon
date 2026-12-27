@@ -49,6 +49,8 @@ func emit(parent,material):
 		return null
 	var node=MeshInstance.new()
 	st.set_material(material)
+	# Share coincident attribute tuples within this material, preserving UV seams.
+	st.index()
 	node.mesh=st.commit()
 	node.cast_shadow=GeometryInstance.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)

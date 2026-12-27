@@ -93,3 +93,6 @@ Setelah b6bea93, Nivra S terhubung ke race, save, suara, garasi dan Lab, 3 model
 
 ### C • Lake Argent
 Setelah d563508, pegunungan, atmosfer, air, dahan, galeri, gondola, dermaga, gerbang dan aspal berubah. Pemeriksaan 19 render High memperlihatkan dua masalah awal berupa goresan langit dan bidang salju, sudah diperhalus. Lintasan kedua ditunda sampai beban grafis diuji di HP. Berikutnya uji Ultra dan APK.
+
+### D • diagnosis dan kandidat QA
+Setelah 920a302, Quick menambah variasi terkontrol resolusi, AA, PSS dan kontrol manual. Pencatatan durasi sensor dan penyimpanan tetap menghitung seluruh waktu. Mesh lingkungan diindeks. Paket QA org.carzon.argentqa3 dan org.carzon.argentqa2 terpisah. Uji lokal cloud/build.sh --test-only selesai tanpa kegagalan tes, ada pesan impor lama aerial_grass_rock. Berikutnya gate Android, pemeriksaan APK dari artefak, bukti visual, laporan dan review HP. Belum untuk rilis.
