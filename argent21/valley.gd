@@ -26,6 +26,17 @@ var sunlight=DirectionalLight.new()
 var environment=Environment.new()
 var casters=[]
 var gl3=false
+var hour=1
+var tint=Vector3.ONE
+var sun_dir=Vector3.UP
+var panels=[]
+var natural=[]
+var windows=B.new()
+var bulbs=B.flat()
+var last_lod=Vector3(999,999,999)
+const NEAR=[32,44,64,80,110]
+const FAR=[104,128,148,177,218]
+
 
 func _ready():
 	rng.seed=12891
@@ -94,6 +105,44 @@ func _ready():
 	sunlight.directional_shadow_max_distance=53
 	sunlight.shadow_bias=0.031
 	add_child(sunlight)
+	_collect(self)
+
+# Index materials once. Presets change the lighting inputs, not a screen overlay.
+func _collect(node):
+	if node is MeshInstance:
+		var mat=node.mesh.surface_get_material(0)
+		if mat is SpatialMaterial and mat!=bulbs and mat!=shade and mat!=needles:
+			if not natural.has(mat): natural.append(mat)
+		elif mat is ShaderMaterial and not panels.has(mat): panels.append(mat)
+	for child in node.get_children(): _collect(child)
+
+func set_time(index):
+	hour=index
+	tint=[Vector3(1.1,.928,.817),Vector3(1,.997,.994),Vector3(1.055,.714,.535),Vector3(.266,.376,.552)][index]
+	var fog=[Color("f6dcc2"),Color("b2cddb"),Color("e4a07c"),Color("203955")][index]
+	environment.ambient_light_color=[Color("ffe7d2"),Color("deebff"),Color("edb597"),Color("a3c4ff")][index]
+	environment.ambient_light_energy=[.52,.45,.48,.3][index]
+	environment.fog_color=fog
+	environment.background_color=fog
+	environment.fog_depth_begin=[68,137,92,72][index]
+	environment.fog_depth_end=[780,1120,890,644][index]
+	environment.fog_depth_curve=[1.62,2.65,1.84,1.8][index]
+	environment.fog_sun_amount=.0 if index==3 else .1
+	sunlight.rotation_degrees=[Vector3(-18,128,0),Vector3(-49,-153,0),Vector3(-14,-58,0),Vector3(-40,156,0)][index]
+	sun_dir=sunlight.transform.basis.z
+	sunlight.light_color=[Color("ffcca6"),Color("fff2db"),Color("ffad73"),Color("a1c8ff")][index]
+	sunlight.light_energy=[1.3,1.03,1.46,.54][index]
+	for mat in natural:
+		mat.albedo_color=Color(tint.x,tint.y,tint.z)
+	for mat in panels:
+		mat.set_shader_param("tint",tint)
+		if mat.shader==preload("res://basin_sky.shader"):
+			mat.set_shader_param("hour",float(hour))
+			mat.set_shader_param("source",sun_dir)
+	bulbs.albedo_color=Color("ffc46f") if hour>=2 else Color("a9bfcd")
+	asphalt.set_shader_param("hour",float(hour))
+	lake.set_shader_param("hour",float(hour))
+
 
 func _sector(sector):
 	var tar=B.new()
@@ -140,6 +189,8 @@ func _sector(sector):
 			if i%2==0:
 				paint.box(a+UP*.55-offset*.49,Vector3(.034,.032,.038),Color("53595e"))
 				paint.box(a+offset+UP*0.32,Vector3(0.07,0.42,0.067),Color("757978"))
+			if i%12==0:
+				windows.box(a+UP*.59-offset*.58,Vector3(.085,.05,.085),Color("ffe2aa"))
 			if i%6==0:
 				paint.box(a+UP*0.577,Vector3(0.092,0.068,0.092),Color("ff9c32"))
 			if i%16==0:
@@ -191,11 +242,12 @@ func _sector(sector):
 				var q=R.at(n,-5,0.036)
 				ao.quad(p,q,R.at(n,-0.7,0.036),R.at(t,-0.7,0.036),Color(1,1,1,0.43))
 		if int(i/19)%3==1 and i%2==0:
-			_tree(trees,coast-UP*0.54,rng.randf_range(5,10),i%4)
+			_tree(trees,(R.at(t+.048,8,-.12) if i==94 else coast)-UP*0.54,rng.randf_range(5,10),i%4)
 		for j in range(23):
 			var s=1 if j%2==0 else -1
 			var p=R.at(rng.randf_range(t,n),s*rng.randf_range(5.95,7.96),-0.13)
 			var g=rng.randf_range(0.24,0.72)
+			if s==1 and abs(p.x+29.03)<1.12 and p.z< -98: continue
 			var dx=Vector3(cos(t),0,-sin(t))*g*0.112
 			var c=Color("d6af67").linear_interpolate(Color("6e9849"),rng.randf())
 			for axis in [dx,dx.rotated(UP,1.57)]:
@@ -292,10 +344,10 @@ func configure(driver,tier):
 	asphalt.set_shader_param("lit",lit)
 	asphalt.set_shader_param("grade",float(tier))
 	fir.set_shader_param("wind",0.25+0.22*tier)
-	sunlight.directional_shadow_max_distance=[24,32,38,48,52][tier]
+	sunlight.directional_shadow_max_distance=[24,32,38,40,48][tier]
 	for item in extra: item.visible=tier>=2
 	environment.fog_enabled=tier>0
-	sunlight.shadow_enabled=lit and tier>=3
+	sunlight.shadow_enabled=lit and tier>=3 and hour!=3
 	sunlight.visible=lit
 	environment.glow_enabled=false
 	environment.glow_intensity=0.24
@@ -322,7 +374,7 @@ func _landmarks():
 		p.y=0.28 if side>0 else _ledge(t,6).y-1.4
 		var w=3.5+rng.randf()*2.2
 		if side>0:
-			alpine.pontoon(p,w,i)
+			alpine.pontoon(p,w,i,windows)
 			for j in range(-3,4):
 				cabins.box(p+Vector3(j,0,0),Vector3(0.47,0.27,7),pine)
 			cabins.box(p-Vector3(0,0.2,0),Vector3(w+1,0.45,4.3),Color("504f43"))
@@ -351,7 +403,7 @@ func _landmarks():
 			for k in [-1,0,1]:
 				var pane=p+Vector3(s*(w+.04),2.19,k*1.74)
 				cabins.box(pane,Vector3(.05,.88,.63),roof)
-				cabins.box(pane+Vector3.RIGHT*s*.06,Vector3(.03,.72,.51),Color("a4bac2"))
+				windows.box(pane+Vector3.RIGHT*s*.06,Vector3(.03,.72,.51),Color.white)
 				fine.box(pane+Vector3.RIGHT*s*.11,Vector3(.026,.72,.04),pine)
 		for j in [-1,1]:
 			for k in [-2,-1,0,1,2]:
@@ -361,7 +413,7 @@ func _landmarks():
 					fine.box(a+Vector3(.34,-.38,.13*j),Vector3(.061,.061,.055),warm)
 					continue
 				cabins.box(a,Vector3(0.55,0.77,0.048),pine)
-				cabins.box(a+Vector3.BACK*0.057*j,Vector3(0.45,0.69,0.04),warm)
+				windows.box(a+Vector3.BACK*0.057*j,Vector3(0.45,0.69,0.04),Color.white)
 				cabins.box(a+Vector3.BACK*0.12*j,Vector3(0.031,0.68,0.044),pine)
 			var top=p+UP*(h+2.12)
 			var edge=p+UP*(h-0.12)+Vector3.RIGHT*(w+0.48)*j
@@ -407,6 +459,7 @@ func _landmarks():
 				var v=q+Vector3(sin(i+k*2)*1.53,1.26,cos(i+k*2)*1.53)
 				cabins.quad(q,q+UP*0.22,v+UP*0.09,v,pine)
 				_tree(woods,v-UP*2.1,5.9,2)
+	windows.emit(self,bulbs)
 	alpine.lakeside.emit(self,flat)
 	alpine.lakeside=null
 	casters.append(cabins.emit(self,flat))
@@ -430,13 +483,15 @@ func _crest(t,j):
 	return Vector3(cos(t)*r,h,-sin(t)*r)
 
 func update_lod(eye,tier):
-	alpine.update_lod(eye,tier)
 	sky.translation=Vector3(eye.x,eye.y-0.5,eye.z)
+	if eye.distance_squared_to(last_lod)<2.25 and quality==tier: return
+	alpine.update_lod(eye,tier)
+	last_lod=eye
 	quality=tier
 
 	for b in crown_detail:
-		if b[1]: b[1].visible=tier>=3 and eye.distance_to(b[0])<(85 if tier==3 else 135)
+		if b[1]: b[1].visible=tier>=3 and eye.distance_to(b[0])<(85 if tier==3 else 120)+(6 if b[1].visible else 0)
 	for c in chunks:
 		var distance=eye.distance_to(c[0])
-		c[1].visible=distance<[32,44,64,80,110][tier]+(5 if c[1].visible else 0)
-		c[2].visible=distance<[104,128,148,177,218][tier]+(8 if c[2].visible else 0)
+		c[1].visible=distance<NEAR[tier]+(5 if c[1].visible else 0)
+		c[2].visible=distance<FAR[tier]+(8 if c[2].visible else 0)

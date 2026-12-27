@@ -94,6 +94,7 @@ func garage():
 	draw_polygon(PoolVector2Array([Vector2(left,-margin),Vector2(right,-margin),Vector2(right,600+margin),Vector2(left,600+margin)]),PoolColorArray([deep,clear,clear,deep]))
 	draw_polygon(PoolVector2Array([Vector2(0,445),Vector2(width,445),Vector2(width,600+margin),Vector2(0,600+margin)]),PoolColorArray([clear,clear,deep,deep]))
 	logo()
+	button("hour",width-m-554,27,162,52,g.HOURS[g.cfg.daytime]+"     ›",true)
 	button("lab",width-m-385,27,205,52,"PERFORMANCE LAB")
 	button("options",width-m-172,27,172,52,"PENGATURAN")
 	var id=g.cfg.car

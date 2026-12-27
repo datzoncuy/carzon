@@ -55,6 +55,7 @@ const CAPS=[30,30,60,60,60]
 var player_pose=Pose.new()
 var cpu_pose=Pose.new()
 var snap_camera=true
+const HOURS=["PAGI","SIANG","SORE","MALAM"]
 var previous_mode=-1
 var stable_windows=0
 var slow_frames=0
@@ -96,9 +97,18 @@ func _ready():
 	add_child(hud)
 	add_child(sounds)
 	pool_dust()
+	set_time(cfg.daytime)
 	set_quality(cfg.quality)
 	open_garage()
 	print("CARZON_P21 READY ",driver," ",screen," ",world.size)
+
+func set_time(hour):
+	cfg.daytime=int(clamp(hour,0,3))
+	valley.set_time(cfg.daytime)
+	valley.configure(driver,cfg.quality)
+	markers.cloth.set_shader_param("tint",valley.tint)
+	for model in cars: model.set_time(cfg.daytime,valley.tint,valley.sun_dir)
+	hud.update()
 
 func set_quality(level):
 	cfg.quality=int(clamp(level,0,4))
@@ -207,6 +217,9 @@ func command(key):
 		save()
 		return
 	match key:
+		"hour":
+			set_time((cfg.daytime+1)%4)
+			save()
 		"model0","model1","model2":
 			cfg.car=int(key.right(5))
 			open_garage()
@@ -382,7 +395,12 @@ func refresh(dt):
 	var enemy=cars[race.cpu.variant]
 	cars[3-cfg.car-race.cpu.variant].visible=false
 	enemy.visible=not garage and race.times[1]==0
-	if enemy.visible: enemy.sync(race.cpu if blend==1.0 else cpu_pose.sample(race.cpu,blend),camera.translation,cfg.quality,driver=="GLES3")
+	var opponent=race.cpu if blend==1.0 else cpu_pose.sample(race.cpu,blend)
+	if enemy.visible: enemy.sync(opponent,camera.translation,cfg.quality,driver=="GLES3")
+	if cfg.daytime>=2:
+		valley.asphalt.set_shader_param("car_a",Plane(v.pos.x,v.pos.z,f.x,f.z))
+		var direction=opponent.forward()
+		valley.asphalt.set_shader_param("car_b",Plane(opponent.pos.x,opponent.pos.z,direction.x,direction.z) if enemy.visible else Plane(0,0,0,0))
 	valley.update_lod(camera.translation,cfg.quality)
 	markers.select(race.gates[0]+1)
 

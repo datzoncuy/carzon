@@ -2,6 +2,7 @@ extends Reference
 const FILE="user://argent-v1.cfg"
 var car=0
 var quality=2
+var daytime=1
 var muted=false
 var adaptive=true
 var best=[0.0,0.0,0.0]
@@ -14,6 +15,7 @@ func load_settings():
 func read_values(cfg):
 	car=int(clamp(int(cfg.get_value("v1","car",0)),0,best.size()-1))
 	quality=int(clamp(int(cfg.get_value("v1","quality",2)),0,4))
+	daytime=int(clamp(int(cfg.get_value("v1","daytime",1)),0,3))
 	muted=bool(cfg.get_value("v1","muted",false))
 	adaptive=bool(cfg.get_value("v1","adaptive",true))
 	for i in range(best.size()):
@@ -22,6 +24,7 @@ func read_values(cfg):
 
 func store():
 	var cfg=ConfigFile.new()
+	cfg.set_value("v1","daytime",daytime)
 	cfg.set_value("v1","car",car)
 	cfg.set_value("v1","quality",quality)
 	cfg.set_value("v1","muted",muted)

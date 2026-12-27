@@ -6,7 +6,23 @@ uniform sampler2D grit;
 uniform sampler2D occluders;
 uniform bool lit=false;
 uniform float grade=2.0;
+uniform vec3 tint=vec3(1.);
+uniform float hour=1.;
+uniform vec4 car_a=vec4(0.);
+uniform vec4 car_b=vec4(0.);
+uniform vec3 focus_point=vec3(0.);
 varying vec3 p;
+// Localized, road-space photometric approximation. Two overlapping lobes.
+float headlights(vec2 at,vec4 car){
+	vec2 rel=at-car.xy;
+	float depth=dot(rel,car.zw);
+	float side=abs(dot(rel,vec2(-car.w,car.z)));
+	if(depth<1.4||depth>29.) return 0.;
+	float center=.62+.047*depth;
+	float across=abs(side-center);
+	float mask=(1.-smoothstep(.49+.061*depth,1.29+.18*depth,across));
+	return mask*smoothstep(1.4,3.4,depth)*(1.-smoothstep(8.,29.,depth))*(.62+.38*(1.-smoothstep(0.,1.5,across)));
+}
 void vertex(){p=VERTEX;}
 void fragment(){
  float x=abs(UV.x)*5.22;
@@ -42,6 +58,15 @@ void fragment(){
  shade+=.19*smoothstep(3.86,5.21,x);
  col*=mix(vec3(1.08,1.03,.95),vec3(.38,.49,.65),shade);
  col=mix(col,vec3(.56,.67,.72),smoothstep(50.0,240.0,d)*.58);
+ col*=tint;
+ if(hour>1.5){
+  float lit_area=1.-smoothstep(1.,6.4,distance(p,focus_point));
+  float lights=max(headlights(p.xz,car_a),headlights(p.xz,car_b));
+  vec3 snow=vec3(.84,.94,1.);
+  col+=snow*lights*(a*.86+.18+lane*.37+stripe*.20)*(hour>2.5?1.:.46);
+  col+=vec3(1.,.77,.39)*lit_area*(.37+.73*a);
+  col+=.14*lane*vec3(.77,.89,1.)+.15*stripe*vec3(1.,.72,.3);
+ }
  if(lit){
   NORMAL=(INV_CAMERA_MATRIX*vec4(0.0,1.0,0.0,0.0)).xyz;
   if(grade>2.5){

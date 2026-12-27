@@ -113,3 +113,6 @@ Branch phase-3.1-lighting-performance dari b2317cb, input build sebelumnya sama 
 
 ### B • pacing dan sensor
 Setelah 270aeae. Worker Java satu permintaan, snapshot bertanda waktu, identitas anti-data kedaluwarsa, timeout, proteksi termal dan statistik baru. Uji WorkerTest dengan PSS diblokir 80 ms membuktikan polling tetap berjalan di JVM. Interpolasi visual tanpa perubahan vehicle.gd dan race.gd. Scaler berbasis jendela dan cooldown, FXAA GLES3 Ultra dengan uji pembanding MSAA/glow dan interpolasi. Tes diagnosis GLES3 lulus. Berikutnya pencahayaan, landmark, ekspor terperinci dan uji akhir. Ledger dan CI diperbarui sebelum push.
+
+### C • waktu dan rumah CP02
+Setelah 5ba40a4, empat waktu di garasi dan save, shader jalan, panorama, air, pepohonan, kaca dan cat. Akses rumah i=4 dengan anak tangga kayu sampai ke bahu di luar pagar, lampu dan tambatan perahu. Pemeriksaan awal GLES2 malam memperlihatkan satu pohon di ujung akses yang dipindah. Berikutnya menara i=12, tracking, UI Lab dan gate sensor.
