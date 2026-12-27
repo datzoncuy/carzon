@@ -12,7 +12,10 @@ import java.io.*;
 import org.godotengine.godot.Godot;
 
 // Godot 3.6 SingletonBase ABI. No services, dangerous permissions or network.
-public final class LabBridge extends Godot.SingletonBase {
+public final class LabBridge extends Godot.SingletonBase implements SensorWorker.Source {
+    private final SensorWorker worker=new SensorWorker(this);
+    public int sample(int id,int memory) { return worker.request(id,memory); }
+    public String snapshot() { return worker.snapshot(); }
     private final Activity activity;
     private static final int SAVE = 2207;
     private File pending;
@@ -22,7 +25,7 @@ public final class LabBridge extends Godot.SingletonBase {
     }
     private LabBridge(Activity a) {
         activity = a;
-        registerClass("CarzonLab", new String[]{"sdk", "thermal", "battery", "pss", "shareText", "saveFile"});
+        registerClass("CarzonLab", new String[]{"sdk", "sample", "snapshot", "shareText", "saveFile"});
     }
     public int sdk() { return Build.VERSION.SDK_INT; }
     public int thermal() {

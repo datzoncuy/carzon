@@ -297,7 +297,7 @@ func configure(driver,tier):
 	environment.fog_enabled=tier>0
 	sunlight.shadow_enabled=lit and tier>=3
 	sunlight.visible=lit
-	environment.glow_enabled=gl3 and tier==4
+	environment.glow_enabled=false
 	environment.glow_intensity=0.24
 	environment.glow_bloom=0.018
 	lake.set_shader_param("rich",lit)

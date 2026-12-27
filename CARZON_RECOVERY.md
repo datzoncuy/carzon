@@ -110,3 +110,6 @@ Berikutnya minta hasil High dan pasangan Ultra dengan konfigurasi dicatat, gamba
 
 ## Phase 3.1 • A • rencana
 Branch phase-3.1-lighting-performance dari b2317cb, input build sebelumnya sama dengan dc6b56e. Lima Quick 40 detik GLES3 Nivra pada Infinix menunjukkan dua stall sesudah sensor per sesi, biaya terlama 67,297–83,810 ms, tanpa stall pascasimpan. Selisih auto/manual kecil. Uji pemindahan sensor, pacing dan interpolasi tanpa mengubah physics, empat waktu, akses CP2, mercusuar CP6 dan pencahayaan jalan. Gate dua renderer, perbandingan kamera, validasi ekspor dan APK QA terpisah. Risiko performa malam serta API sensor. Gunakan checkout terpisah b2317cb untuk rollback. Tanpa merge atau rilis.
+
+### B • pacing dan sensor
+Setelah 270aeae. Worker Java satu permintaan, snapshot bertanda waktu, identitas anti-data kedaluwarsa, timeout, proteksi termal dan statistik baru. Uji WorkerTest dengan PSS diblokir 80 ms membuktikan polling tetap berjalan di JVM. Interpolasi visual tanpa perubahan vehicle.gd dan race.gd. Scaler berbasis jendela dan cooldown, FXAA GLES3 Ultra dengan uji pembanding MSAA/glow dan interpolasi. Tes diagnosis GLES3 lulus. Berikutnya pencahayaan, landmark, ekspor terperinci dan uji akhir. Ledger dan CI diperbarui sebelum push.

@@ -13,7 +13,7 @@ public class Godot {
 }
 JAVA
 jar="${ANDROID_JAR:-$ANDROID_SDK_ROOT/platforms/android-36/android.jar}"
-javac -source 8 -target 8 -cp "$jar" -d "$work/classes" "$work/Godot.java" cloud/android/LabBridge.java
+javac -source 8 -target 8 -cp "$jar" -d "$work/classes" "$work/Godot.java" cloud/android/LabBridge.java cloud/android/SensorWorker.java
 "${D8:-$ANDROID_SDK_ROOT/build-tools/36.1.0/d8}" --lib "$jar" --classpath "$work/classes" --min-api 21 --output "$work/dex" "$work"/classes/org/carzon/lab/*.class
 python3 - "$work/dex/classes.dex" "$CARZON_HOME/editor_data/templates/3.6.3.stable/android_debug.apk" <<'PY'
 import hashlib,json,sys,zipfile

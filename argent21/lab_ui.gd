@@ -48,7 +48,7 @@ static func render(l,h):
 		h.button("time",b+15,328,c-30,47,"DURASI     /     %d DETIK    ›"%s)
 		h.txt(b+20,413,"Pemanasan 5 dtk   /   Total ~%d dtk"%[(s+5)*(5 if l.selection==1 else 1)],16,h.MUTE)
 		h.button("run",b+15,429,c-30,55,"MULAI UJI    ›",true,true)
-		var description=["Balap otomatis, resolusi tetap dan AA profil.","Auto dengan resolusi adaptif permainan normal.","Resolusi tetap, MSAA dan FXAA mati.","Resolusi tetap, FXAA saja.","PSS hanya di awal dan akhir. Proteksi panas tetap aktif.","Kendarai sendiri pada resolusi tetap. II untuk berhenti.","Kendarai sendiri dengan adaptif. II untuk berhenti."]
+		var description=["Balap otomatis, resolusi tetap dan AA profil.","Auto dengan resolusi adaptif permainan normal.","Resolusi tetap, MSAA dan FXAA mati.","Resolusi tetap, FXAA saja.","PSS hanya di awal dan akhir. Proteksi panas tetap aktif.","Kendarai sendiri pada resolusi tetap. II untuk berhenti.","Kendarai sendiri dengan adaptif. II untuk berhenti.","MSAA 2× dan glow di GLES3, resolusi tetap.","Tanpa interpolasi visual. Fisika tetap 60 Hz."]
 		h.txt(x,537,[description[l.choice],"Lima profil, mobil dan rute sama, resolusi tetap per profil.","Beban balap dengan kamera berganti dan batas 120 FPS.","Cek kestabilan jangka panjang. Awasi panas perangkat.","Uji rem, tabrakan, reset, lawan dan finis.","Simpan PNG otomatis dari kamera pada tick 150."][l.selection],18,h.MILK)
 		h.txt(x,570,l.note if l.note!="" else "Hentikan jika HP panas. Jangan pindah aplikasi saat pengujian.",16,h.FIRE)
 	else:

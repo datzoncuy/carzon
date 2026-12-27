@@ -2,9 +2,11 @@ extends SceneTree
 # Accelerated lifecycle fixtures only. Never publish these numbers as performance.
 class Hot:
 	func sdk(): return 29
-	func thermal(): return 3
-	func battery(): return 390
-	func pss(): return 2048
+	var token=0
+	func sample(id,_mem):
+		token=id
+		return id
+	func snapshot(): return str(token)+",3,390,-1,91234,250,260,0"
 
 var failures=0
 func _init(): call_deferred("test")

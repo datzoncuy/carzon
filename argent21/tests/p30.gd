@@ -45,17 +45,17 @@ func run():
 	var l=app.lab
 	expect(app.state=="lab" and l.car==2,"garage to lab")
 	l.tier=4
-	for i in range(7):
+	for i in range(9):
 		if i==3 and app.driver=="GLES2": continue
 		yield(frame(),"completed")
 		expect(l.choice==i,"choice "+str(i))
 		tap("run")
 		expect(app.qa=="lab" and app.race.player.variant==2,"test start")
 		expect(app.cfg.adaptive==(i in [1,6]),"adaptive")
-		expect(app.world.fxaa==(i==3),"FXAA")
-		expect((app.world.msaa==Viewport.MSAA_2X)==(not i in [2,3]),"MSAA")
-		expect(app.auto_drive==(i<5),"driver")
-		expect(l.report.manual==(i>=5) and l.report.route.ends_with("manual" if i>=5 else "test_inputs v1"),"driver label")
+		expect(app.world.fxaa==(app.driver=="GLES3" and not i in [2,7]),"FXAA")
+		expect((app.world.msaa==Viewport.MSAA_2X)==(i==7 or (app.driver=="GLES2" and i!=2)),"MSAA")
+		expect(app.auto_drive==(not i in [5,6]),"driver")
+		expect(l.report.manual==(i in [5,6]) and l.report.route.ends_with("manual" if i in [5,6] else "test_inputs v1"),"driver label")
 		if i==0:
 			# A single slow frame after simultaneous probes counts for both jobs.
 			l.sampled=true
@@ -68,7 +68,7 @@ func run():
 			for j in range(300): app._process(1.0/30)
 			expect(l.row.adaptive_changes>=1 and l.row.min_scale<1,"resize")
 		yield(frame(),"completed")
-		if i>=5:
+		if i in [5,6]:
 			var h=app.hud
 			var gas=h.zones["gas"]
 			h.touch(2,h.rect_position+(gas.position+gas.size*.5)*h.k,true)

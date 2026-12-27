@@ -25,20 +25,35 @@ var ready=false
 var total=1
 var seconds=0
 var preview=false
-const CHECKS=["STANDAR","ADAPTIF","AA MATI","FXAA","PSS MIN","MANUAL","MANUAL ADAPTIF"]
+const CHECKS=["STANDAR","ADAPTIF","AA MATI","FXAA","PSS MIN","MANUAL","MANUAL ADAPTIF","MSAA 2X","TANPA INTERPOLASI"]
 var choice=0
 var manual=false
 var previous_frame=0
 var sampled=false
 var persisted=false
+var request_id=0
+var waiting=false
+var request_at=0
+var next_poll=0
+var full_sample=false
+var last_reply=0
+var closing=false
+var last_tick=0
+var last_lap=0
+var previous_size=false
 
-func resized():
+
+func resized(pressure,ratio,started):
 	if row.render==str(g.world.size): return
+	var ms=(OS.get_ticks_usec()-started)/1000.0
+	row.resize_max_ms=max(ms,row.resize_max_ms)
+	row.resize_events.append({"t_s":(started-g.metrics.started)/1000000.0,"reason":"pressure" if pressure else "recovery","fps_ratio":ratio,"old":row.render,"new":str(g.world.size),"submit_ms":ms})
+	previous_size=g.metrics.previous>0
 	row.adaptive_changes+=1
 	row.render=str(g.world.size)
 	row.scale=g.world.size.y/g.screen.y
 	row.min_scale=min(row.min_scale,row.scale)
-	row.resolution_log.append([stepify(elapsed,.01),row.render])
+	row.resolution_log.append([stepify((started-g.metrics.started)/1000000.0,.01),row.render])
 
 func log_job(name,start):
 	# Wall cost on the game thread. Do not subtract this from benchmark time.
@@ -68,6 +83,7 @@ func command(key):
 		elif manual and key=="cam": g.mode=1-g.mode
 		elif manual and key=="reset":
 			g.race.restore(0)
+			g.cut_motion()
 			row.resets+=1
 			g.refresh(1.0)
 		return
@@ -116,7 +132,7 @@ func start():
 	g.cfg.car=car
 	g.auto_drive=not manual
 	g.qa="lab"
-	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.4.0-p30 (8)",
+	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.4.1-p31 (9)",
 		"os":OS.get_name(),"api":bridge.sdk() if bridge else NA,"engine":Engine.get_version_info().string,
 		"gpu":VisualServer.get_video_adapter_name(),"muted":g.cfg.muted,"adaptive":g.cfg.adaptive,"manual":manual,"diagnostic":CHECKS[choice],"cores":OS.get_processor_count(),"screen":str(g.screen),"renderer":g.driver,
 		"car":g.hud.MODELS[car],"scenario":MODES[selection],"requested_s":seconds,"warmup_s":5,
@@ -134,9 +150,21 @@ func begin_row():
 	g.next_test()
 	g.shot=selection!=5
 	if selection==2: Engine.target_fps=120
+	if choice==7:
+		g.world.msaa=Viewport.MSAA_2X
+		g.world.fxaa=false
+		g.valley.environment.glow_enabled=g.driver=="GLES3"
+	g.interpolation=choice!=8
 	if choice in [2,3]:
 		g.world.msaa=Viewport.MSAA_DISABLED
 		g.world.fxaa=choice==3
+	waiting=false
+	next_poll=0
+	last_reply=g.metrics.started
+	closing=false
+	previous_size=false
+	last_tick=0
+	last_lap=0
 	previous_frame=0
 	sampled=false
 	persisted=false
@@ -145,7 +173,11 @@ func begin_row():
 		"cap":Engine.target_fps,"fxaa":g.world.fxaa,"msaa":g.world.msaa,"adaptive_changes":0,
 		"min_scale":size.y/g.screen.y,"resolution_log":[[0,str(size)]],
 		"sensor_ms":0.0,"sensor_max_ms":0.0,"store_ms":0.0,"store_max_ms":0.0,
-		"post_sensor_stalls":0,"post_store_stalls":0,
+		"sensor_source":"android_async" if bridge else NA,"worker_max_ms":NA,"pss_max_ms":NA,
+		"sensor_age_max_ms":NA,"sensor_replies":0,"resize_events":[],"resize_max_ms":0.0,
+		"post_resize_stalls":0,"interpolation":g.interpolation,"ticks_zero":0,"ticks_multiple":0,
+		"vsync_requested":OS.vsync_enabled,"glow":g.valley.environment.glow_enabled,
+		"stall_trace":[],"post_sensor_stalls":0,"post_store_stalls":0,
 		"resets":0,"sensors":[],"physics":{},"thermal_max":NA,"battery_max_c":NA,
 		"engine_peak_bytes":NA,"pss_peak_kib":NA,"n":0,"seconds":0.0,"ai_gates":0}
 	report.partial=row
@@ -188,6 +220,7 @@ func before_step():
 	last_ai=r.gates[1]
 	if selection==4 and r.gates[0]==3 and row.resets==0:
 		r.restore(0)
+		g.cut_motion()
 		row.resets=1
 		row.physics.reset_ok=r.penalty==2 and r.gates[0]==3
 		g.mode=1
@@ -196,24 +229,59 @@ func before_step():
 func peak(key,value):
 	if row[key] is String or value>row[key]: row[key]=value
 
-func sensors(now,full):
-	var thermal=bridge.thermal() if bridge else -1
-	var battery=bridge.battery() if bridge else -999
-	if thermal>=0: peak("thermal_max",thermal)
-	if battery!=-999: peak("battery_max_c",battery/10.0)
-	var unsafe=thermal>=3 or battery>=450
-	if full or unsafe:
-		var pss=bridge.pss() if bridge and (choice!=4 or row.sensors.empty() or not g.metrics.active or unsafe) else -1
-		var mem=OS.get_static_memory_usage()
-		if mem>0: peak("engine_peak_bytes",mem)
-		if pss>0: peak("pss_peak_kib",pss)
-		var delta_us=g.metrics.elapsed-last_us
-		var delta_n=g.metrics.samples.size()-last_n
-		last_us=g.metrics.elapsed
-		last_n=g.metrics.samples.size()
-		row.sensors.append({"window_s":delta_us/1000000.0,"window_fps":delta_n*1000000.0/delta_us if delta_us>0 else NA,"t_s":(now-g.metrics.started)/1000000.0,"thermal":thermal if thermal>=0 else NA,
-			"battery_c":battery/10.0 if battery!=-999 else NA,"engine_bytes":mem if mem>0 else NA,"pss_kib":pss if pss>0 else NA})
-	return unsafe
+# All timestamps are monotonic. Device boot ticks and Godot ticks have
+# unrelated origins. Compute age using the offset from this request.
+func poll_sensors(now):
+	var near_end=now-g.metrics.started>=g.metrics.duration+4000000 and not closing
+	if not waiting and (now>=next_sensor or near_end):
+		request_id+=1
+		full_sample=now>=next_memory or near_end
+		var memory=full_sample and (choice!=4 or row.sensor_replies==0 or near_end)
+		if bridge and bridge.sample(request_id,int(memory))!=request_id:
+			next_poll=now+100000
+			return ""
+		request_at=now
+		next_sensor=now+2000000
+		if full_sample: next_memory=now+15000000
+		if near_end: closing=true
+		waiting=bridge!=null
+		if not waiting:
+			if full_sample: window_sample(now,NA,NA,NA,{})
+			return ""
+	if not waiting: return ""
+	next_poll=now+100000
+	var parts=bridge.snapshot().split(",")
+	if parts.size()!=8 or int(parts[0])!=request_id: return ""
+	waiting=false
+	last_reply=now
+	var heat=int(parts[1])
+	var temp=int(parts[2])
+	var pss=int(parts[3])
+	var age=max(0,now-request_at-int(parts[5]))/1000.0
+	var job=int(parts[6])/1000.0
+	peak("worker_max_ms",job)
+	peak("sensor_age_max_ms",age)
+	if heat>=0: peak("thermal_max",heat)
+	if temp!=-999: peak("battery_max_c",temp/10.0)
+	if pss>0:
+		peak("pss_peak_kib",pss)
+		peak("pss_max_ms",int(parts[7])/1000.0)
+	row.sensor_replies+=1
+	var unsafe=heat>=3 or temp>=450
+	if full_sample or unsafe:
+		window_sample(now,heat if heat>=0 else NA,temp/10.0 if temp!=-999 else NA,pss if pss>0 else NA,
+			{"device_probe_us":int(parts[4]),"age_ms":age,"worker_ms":job,"probe_offset_us":int(parts[5]),"pss_ms":int(parts[7])/1000.0 if pss>0 else NA})
+	return "THERMAL STOP" if unsafe else ""
+
+func window_sample(now,heat,temp,pss,timing):
+	var mem=OS.get_static_memory_usage()
+	if mem>0: peak("engine_peak_bytes",mem)
+	var delta_us=g.metrics.elapsed-last_us
+	var delta_n=g.metrics.samples.size()-last_n
+	last_us=g.metrics.elapsed
+	last_n=g.metrics.samples.size()
+	row.sensors.append({"window_s":delta_us/1000000.0,"window_fps":delta_n*1000000.0/delta_us if delta_us>0 else NA,
+		"t_s":(now-g.metrics.started)/1000000.0,"thermal":heat,"battery_c":temp,"engine_bytes":mem if mem>0 else NA,"pss_kib":pss,"timing":timing})
 
 func snapshot():
 	row.n=g.metrics.samples.size()
@@ -227,6 +295,18 @@ func tick():
 	var now=OS.get_ticks_usec()
 	elapsed=(now-g.metrics.started)/1000000.0
 	# Both jobs can share one slow interval. These counters are not additive.
+	var measured=g.metrics.previous>0
+	if measured and last_lap==g.laps:
+		var steps=g.race.ticks-last_tick
+		if steps==0: row.ticks_zero+=1
+		elif steps>1: row.ticks_multiple+=1
+	last_tick=g.race.ticks
+	last_lap=g.laps
+	if measured and now-g.metrics.previous>50000:
+		if previous_size: row.post_resize_stalls+=1
+		if row.stall_trace.size()<24:
+			row.stall_trace.append([stepify(elapsed,.001),(now-g.metrics.previous)/1000.0,g.race.ticks,g.race.gates[0],sampled,persisted,previous_size])
+	previous_size=false
 	if now-previous_frame>50000:
 		if sampled: row.post_sensor_stalls+=1
 		if persisted: row.post_store_stalls+=1
@@ -243,16 +323,16 @@ func tick():
 		g.shot=true
 		g.lock_pose=false
 		preview=false
-	if now>=next_sensor:
-		next_sensor=now+2000000
-		var full=now>=next_memory
-		if full: next_memory=now+15000000
+	if now>=next_poll and (waiting or now>=next_sensor or (not closing and elapsed>=seconds+4)):
 		var start=OS.get_ticks_usec()
-		var unsafe=sensors(now,full)
+		var error=poll_sensors(now)
 		log_job("sensor",start)
-		if unsafe:
-			finish("THERMAL STOP")
+		if error!="":
+			finish(error)
 			return
+	if bridge and now-last_reply>6000000:
+		finish("SENSOR TIMEOUT")
+		return
 	if now-g.metrics.started>=next_save:
 		snapshot()
 		var save_start=OS.get_ticks_usec()
@@ -265,9 +345,8 @@ func tick():
 		finish("INVALID")
 		return
 	snapshot()
-	if sensors(now,true):
-		finish("THERMAL STOP")
-		return
+	row.sensor_pending=waiting
+	window_sample(now,NA,NA,NA,{})
 	for k in g.metrics.result: row[k]=g.metrics.result[k]
 	report.rows.append(row)
 	report.partial={}
@@ -278,12 +357,15 @@ func tick():
 		if selection==5 and not report.screenshot: status="PNG FAILED"
 		finish(status)
 
+static func qualifies(r,target):
+	return r.fps>=target-.5 and r.p95_ms<=1080.0/target and r.p99_ms<=1320.0/target and r.low1_fps>=target*5.0/6.0 and r.stalls==0 and r.min_scale>=.50
+
 func advice():
 	if choice!=0 or report.status!="COMPLETE" or selection in [4,5]: return "Tidak dinilai"
 	var pick="Coba profil lebih rendah atau ulangi setelah dingin"
 	for r in report.rows:
 		var target=min(60,r.cap)
-		if r.fps<target*0.92 or r.p95_ms>1250.0/target or r.p99_ms>2000.0/target or r.scale<0.5: continue
+		if not qualifies(r,target): continue
 		if not r.thermal_max is String and r.thermal_max>=2: continue
 		if not r.battery_max_c is String and r.battery_max_c>=42: continue
 		pick=r.profile+" / "+str(target)+" FPS"
@@ -303,6 +385,7 @@ func finish(status):
 	store.persist()
 	preview=false
 	manual=false
+	g.interpolation=true
 	g.lock_pose=false
 	g.qa=""
 	g.cfg.car=g.saved[1]
