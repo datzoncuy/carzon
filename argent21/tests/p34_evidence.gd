@@ -39,6 +39,7 @@ func run():
 	f.close()
 	expect(views.size()==38,"38 report IDs")
 	var st=g.studio
+	if g.driver=="GLES3": st.store.root="user://p34-actual-reports-"+str(OS.get_ticks_usec())+"/inspection_reports"
 	var active_map=-1
 	var count=0
 	for v in views:
@@ -65,9 +66,27 @@ func run():
 		expect(g.camera.translation.distance_to(st.body.translation)<.001,"camera position")
 		expect(abs(g.camera.fov-v.fov)<.001,"camera FOV")
 		yield(capture(g,out,v.id),"completed")
+		if g.driver=="GLES3":
+			var actual=Image.new()
+			expect(actual.load(out+"/"+v.id+".png")==OK,"actual screenshot for batch")
+			var metadata=st.metadata()
+			metadata.kind="issue"
+			metadata.owner_description="P34 actual QA capture "+v.id
+			expect(st.store.save_report(actual,metadata)!="","save actual visual QA report")
 		print("POSE ",v.id," ",g.driver," map ",v.map," draw ",Performance.get_monitor(Performance.RENDER_DRAW_CALLS_IN_FRAME)," verts ",Performance.get_monitor(Performance.RENDER_VERTICES_IN_FRAME)," texture ",Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
 		count+=1
 	expect(count==38,"all 38 captured")
+	if g.driver=="GLES3":
+		st.command("ds_gallery")
+		st.command("ds_exportall")
+		var until=OS.get_ticks_msec()+90000
+		while st.export_worker and OS.get_ticks_msec()<until:
+			yield(self,"idle_frame")
+			st.tick(.01)
+		expect(st.export_worker==null and st.zip_path!="" and st.store.list_reports().size()==38,"one click 38 actual reports")
+		if st.zip_path!="":
+			expect(Directory.new().copy(st.zip_path,ProjectSettings.globalize_path("res://../build/p34-report-check.zip"))==OK,"QA archive")
+		st.command("ds_galleryback")
 	for map_id in [0,1]:
 		if active_map!=map_id:
 			st.leave()
@@ -87,6 +106,24 @@ func run():
 			st.apply_camera()
 			st.world_update()
 			yield(capture(g,out,"weather-"+str(map_id)+"-"+str(condition)),"completed")
+		var selected=null
+		for v in views:
+			if v.id==("1798435133-1535211539" if map_id==0 else "1798434434-836256609"): selected=v
+		expect(selected!=null,"matched fog camera")
+		if selected:
+			for cond in [0,4]:
+				st.body.translation=Vector3(selected.pos[0],selected.pos[1],selected.pos[2])
+				st.yaw=deg2rad(selected.rot[1])
+				st.pitch=deg2rad(selected.rot[0])
+				st.fov=selected.fov
+				st.hour=3
+				st.weather_id=cond
+				st.weather.begin(cond,0,0)
+				g.set_time(3)
+				g.world.size=Vector2(2000,900)
+				st.apply_camera()
+				st.world_update()
+				yield(capture(g,out,"fog-night-"+str(map_id)+"-"+str(cond)),"completed")
 	# Supplement report captures with a moving lantern from a fixed view, both renderers.
 	if active_map!=0:
 		st.leave()

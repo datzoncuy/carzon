@@ -263,12 +263,12 @@ func build(tar):
 		var fine=Spatial.new()
 		add_child(base)
 		base.add_child(fine)
-		a.emit(base,stone)
+		var caster=a.emit(base,stone)
 		lamps.emit(base,lit)
 		road.emit(base,tar)
 		b.emit(fine,stone)
 		leaves.emit(fine,greenery)
-		sectors.append([R.at((chunk+.5)*TAU/32),base,fine])
+		sectors.append([R.at((chunk+.5)*TAU/32),base,fine,caster])
 	blockers=barrier.emit(self,stone)
 	signals=signals.emit(self,lit)
 
@@ -306,6 +306,9 @@ func crane():
 	for d in [-1,1]:
 		for j in [-1,1]:
 			block(a,d*7,.48,j*5,1.05,.52,1.55,STEEL)
+			for wh in [-1,1]:
+				tube(b,p(d*7-1.06,.37,j*5+wh*.92),p(d*7+1.06,.37,j*5+wh*.92),.32,.32,Color("37454d"),10)
+			block(a,d*7,.05,j*5,.16,.066,7.5,Color("43545b"))
 			rod(a,p(d*7,.9,j*5),p(d*4,24,j*5),.6,c)
 			rod(a,p(d*7,.9,j*5),p(d*4,24,-j*5),.14,STEEL)
 			rod(a,p(d*4,24,j*5),p(0,34,0),.32,c)
@@ -314,6 +317,12 @@ func crane():
 		block(a,0,24,d*3,29,.54,.5,c)
 		block(b,0,25.0,d*3,29,.09,.10,MILK)
 		block(a,d*5,13,0,.33,.24,5.3,STEEL)
+		for j in range(5):
+			var v=j*2.35-4.7
+			rod(b,p(d*5,13.2,v),p(d*5,14.2,v),.042,MILK)
+		rod(b,p(d*5,14.2,-5.0),p(d*5,14.2,5.0),.055,MILK)
+		for j in range(8):
+			rod(b,p(d*5,j*1.4+9,-5.45),p(d*5,j*1.4+9,-4.50),.048,Color("dce3df"))
 		for j in range(13): rod(b,p(d*5,j*1.4+1,-5.4),p(d*5,j*1.4+1,-4.5),.055,MILK)
 	for j in range(14):
 		var u=j*4-26
@@ -367,7 +376,24 @@ func warehouse(i):
 		fixture(p(w+.60,5.70,q),p(w+3.3,.02,q),11.2,Color("ffe1bb"),1.28)
 		block(b,w+.16,h-.97,q,.065,.55,2.08,Color("86a9b6"))
 	for j in range(8):
-		block(b,-w-.02,3.6,-l+1.5+j*(l*2-3)/7,.07,3.6,.12,pale.darkened(.28))
+		var q=-l+1.5+j*(l*2-3)/7
+		block(b,-w-.05,h*.5,q,.12,h*.48,.16,pale.darkened(.28))
+		if j%2==0:
+			block(b,-w-.17,h-.98,q,.10,.53,.87,Color("566d79"))
+			block(b,-w-.27,h-.98,q,.035,.42,.74,Color("9bb6bd"))
+			block(b,-w-.29,h-.98,q,.04,.42,.035,STEEL)
+	for side in [-1,1]:
+		block(b,0,h-.25,side*(l+.07),w+.19,.11,.12,Color("a7a9a0"))
+		for k in [-1,0,1]:
+			block(b,5.8*k,h*.5,side*(l+.06),.12,h*.47,.12,pale.darkened(.21))
+			block(b,5.8*k,h*.81,side*(l+.18),.72,.38,.11,STEEL)
+			for j in range(4):
+				block(b,5.8*k,h*.81-.23+j*.15,side*(l+.31),.64,.045,.04,Color("8c9e9f"))
+		tube(b,p(w-.3,.24,side*(l+.25)),p(w-.3,h-.13,side*(l+.25)),.074,.068,Color("55636c"),6)
+		block(b,w+1.3,.03,side*(l-1.6),1.1,.06,.65,Color("777c72"))
+	for j in [-1,1]:
+		block(a,3.6*j,h+(.52 if int(i/15)%2 else 1.8),0,.64,.56,.62,Color("7d8c91"))
+		block(b,3.6*j,h+(.96 if int(i/15)%2 else 2.24),0,.78,.13,.74,Color("b6bfbd"))
 
 func silo(w,i):
 	for j in range(14):
@@ -401,12 +427,29 @@ func tower(i,h):
 				block(target,side*(u+.065),j*3.2+1.2,(k-1.5)*v*.46,.07,.75,v*.185,window)
 				block(b,(k-1.5)*u*.45,j*3.2+1.2,side*(v+.07),u*.18,.75,.08,window if choice>=3 else Color("7893a1"))
 			if j%3==0: block(b,0,j*3.2,side*(v+.12),u,.22,.22,c.lightened(.19))
+			# Bay reveals use different patterns by building type, not identical flat window slabs.
+			if kind in [1,3] and j%3==1:
+				for k in [-1,1]:
+					var q=k*u*.52
+					block(b,q,j*3.2+.05,side*(v+.63),u*.28,.12,.62,Color("8b999a"))
+					for sub in [-1,1]:
+						block(b,q+sub*u*.26,j*3.2+.63,side*(v+1.03),.07,.57,.06,STEEL)
+					block(b,q,j*3.2+.91,side*(v+1.06),u*.28,.065,.055,Color("c0c6c1"))
 	for side in [-1,1]:
 		block(b,side*(d+.16),1.9,0,.20,1.25,l*.75,Color("384955"))
 		block(b,0,2.2,side*(l+.1),1.58,1.45,.12,Color("344a5d"))
 		block(b,0,4.1,side*(l+.58),1.99,.18,.69,STEEL)
 		block(lamps,0,3.9,side*(l+.66),.47,.045,.16,Color("ffe0b0"))
 		fixture(p(0,3.9,side*(l+.66)),p(0,.04,side*(l+2.1)),8.5,Color("ffdcb0"),1.12)
+	for side in [-1,1]:
+		# Continuous structural pilasters and contrasting base stone/plinth.
+		for k in [-1,1]:
+			block(a,d*.91*k,core*.5+1.9,side*(l+.055),.18,core*.5,.22,c.darkened(.20))
+			block(b,side*(d+.11),3.55,k*l*.67,.13,.12,l*.26,Color("c0bbae"))
+		block(b,0,.32,side*(l+.1),d+.40,.31,.27,Color("88949a"))
+	for k in [-1,1]:
+		block(a,k*d*.32,h+2.98,k*l*.26,1.12,.65,.92,Color("7f9195"))
+		block(b,k*d*.32,h+3.63,k*l*.26,1.24,.09,1.02,Color("b0bfc0"))
 	if i%3==0: rod(a,p(0,h+2.5,0),p(0,h+7,0),.095,MILK)
 func street_lot(i):
 	block(a,0,.02,0,2.7,.16,5.1,Color("9da5a6"))
@@ -716,6 +759,11 @@ func boat(i,sail):
 	block(lamps,0,water+2.2,1.8,.19,.063,.17,Color("ffd8ae"))
 	fixture(p(0,water+2.22,1.8),p(0,water+.88,1.0),4.2,Color("ffdcb1"),1.15)
 	origin=old
+	for d in [-1,1]:
+		tube(b,p(d*6.4,-2.81,0),p(d*6.4,.02,0),.10,.084,STEEL,6)
+		rod(b,p(d*6.4,.02,0),p(d*6.4,.17,1.1),.06,STEEL)
+		block(lamps,d*6.4,.15,1.0,.15,.06,.12,Color("ffe6bc"))
+		fixture(p(d*6.4,.1,1.0),p(d*5.4,-2.78,.4),5.5,Color("ffe2bb"),.78)
 
 func vessel():
 	hull(a,11.0,43,-5.1,3.15,Color("31566c"),.64,true)
@@ -767,7 +815,9 @@ func vessel():
 			fixture(p(d*8.89,8.1,w),p(d*6.9,3.4,w),10.2,Color("ffddb1"),1.45)
 	for d in [-1,1]:
 		for j in range(7):
-			block(b,(j-3)*1.65,10.3,32+d*4.51,.62,.51,.07,Color("385568"))
+			block(b,(j-3)*1.65,10.3,32+d*4.51,.70,.58,.06,Color("708589"))
+			block(b,(j-3)*1.65,10.3,32+d*4.60,.58,.47,.045,Color("385568"))
+			block(b,(j-3)*1.65,9.72,32+d*4.69,.74,.07,.13,MILK)
 		for j in range(15):
 			var w=j*5-35
 			rod(b,p(d*9.6,3.2,w),p(d*9.6,4.35,w),.045,MILK)
@@ -820,3 +870,4 @@ func update(eye,tier,gate,free,tone,hour,inspection=false):
 		var d=row[0].distance_to(eye)
 		row[1].visible=inspection or d<420+55*tier
 		row[2].visible=d<112+24*tier
+		if row[3]: row[3].cast_shadow=GeometryInstance.SHADOW_CASTING_SETTING_DOUBLE_SIDED if tier>=3 and hour<3 and d<95 else GeometryInstance.SHADOW_CASTING_SETTING_OFF

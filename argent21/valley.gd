@@ -394,7 +394,7 @@ func configure(driver,tier):
 	asphalt.set_shader_param("lit",lit)
 	asphalt.set_shader_param("grade",float(tier))
 	fir.set_shader_param("wind",0.25+0.22*tier)
-	sunlight.directional_shadow_max_distance=[24,32,38,40,48][tier]
+	sunlight.directional_shadow_max_distance=[24,32,39,52,62][tier]
 	for item in extra: item.visible=not city and tier>=2
 	environment.fog_enabled=tier>0
 	sunlight.shadow_enabled=lit and tier>=3 and hour!=3

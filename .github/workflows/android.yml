@@ -37,23 +37,23 @@ jobs:
       - if: ${{ always() && !contains(github.event.head_commit.message, '[test]') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: CARZON-PLAYER-ARM64-${{ github.sha }}
+          name: CARZON-P34-PLAYER-ARM64-${{ github.sha }}
           if-no-files-found: warn
           retention-days: 1
           compression-level: 0
           path: |
-            build/CARZON-P33-PLAYER-*-arm64-unsigned.apk
-            build/CARZON-P33-PLAYER-*-arm64-unsigned.apk.sha256
+            build/CARZON-P34-PLAYER-*-arm64-unsigned.apk
+            build/CARZON-P34-PLAYER-*-arm64-unsigned.apk.sha256
             build/PLAYER-*.manifest
             build/p21/r04/apk-textures.csv
       - if: ${{ always() && !contains(github.event.head_commit.message, '[test]') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: CARZON-DEVELOPER-ARM64-${{ github.sha }}
+          name: CARZON-P34-DEVELOPER-ARM64-${{ github.sha }}
           if-no-files-found: warn
           retention-days: 1
           compression-level: 0
           path: |
-            build/CARZON-P33-DEVELOPER-*-arm64-unsigned.apk
-            build/CARZON-P33-DEVELOPER-*-arm64-unsigned.apk.sha256
+            build/CARZON-P34-DEVELOPER-*-arm64-unsigned.apk
+            build/CARZON-P34-DEVELOPER-*-arm64-unsigned.apk.sha256
             build/DEVELOPER-*.manifest

@@ -15,7 +15,7 @@ vec3 surface_light(vec3 wp) {
 }
 vec3 weather_haze(vec3 col,vec3 wp,vec3 eye) {
  float d=length(wp-eye);
- float extinction=smoothstep(5.,77.,d)*world_fog;
+ float extinction=smoothstep(5.,77.,d)*world_fog*world_fog;
  return mix(col,world_mist,extinction*.96);
 }
 uniform vec3 tint=vec3(1.);
@@ -39,7 +39,7 @@ void fragment(){
 	float coat=snowfall*smoothstep(.44,.92,abs(n.y))*smoothstep(.30,.66,ice+.06*sin(p.x*.19+p.z*.31));
 	colour=mix(colour,vec3(.86,.91,.96)*tint*(.89+.22*ice),coat);
 	colour+=wet*abs(n.y)*vec3(.05,.08,.11);
-	float haze=mix(smoothstep(94.,430.,depth)*.74,smoothstep(4.,79.,depth),fog);
+	float haze=mix(smoothstep(94.,430.,depth)*.64,smoothstep(4.,79.,depth),fog*fog);
 	vec3 emission=surface_light(p);
 	colour+=emission*(.27+.50*COLOR.rgb)*(.68+.32*abs(n.y));
 	colour=mix(colour,mist,haze);
