@@ -1,0 +1,16 @@
+# Signing and GitHub pre-release runbook
+
+Previous GLES3 certificates (SHA-256) from local apksigner verification
+* org.carzon.lab3 code 7 8d97e0167290e80a4f86b9adbd2001ac65edd4b9c57e82677f7f4d08c5a47cc1
+* org.carzon.argentqa3 code 8 8d75dfc9891aa33a1c6c8b0c8ccee2b56fe820a23fa9fc72b461aa2097193beb
+* org.carzon.beamqa3 code 9 84f62b3c9db2cae569d8fd0a10f74445cfcf6a2268f48c43ee80052f4413ad7f
+
+Permanent owner certificate SHA-256 ab3e59dabff8ba3134adbf2c427290f2fb57c375b26647e97d6cb6e58df2d7a7. PKCS12 alias carzon. Owner-approved encrypted backup verified as owner-only on Drive. Owner must preserve the separate access file offline in a password manager. Keep two private backups in different failure domains. Never upload the password, expose signing inputs to build code, use fork jobs, print command traces, or include signing material in artifacts. For recovery restore both privately outside the checkout with owner permission only. Check keytool -exportcert with -storepass:file and hash the DER before use. Stop on mismatch or lost access.
+
+Use org.carzon.game for GLES3 CARZON and org.carzon.compat for the optional GLES2 CARZON Compat. Each requires one fresh install. Older IDs cannot share private data. Keep installed. Future updates require the same ID, signer and increased version code. Do not replace the icon. Do not reuse disposable debug identities.
+
+1. Review source and workflow diff. Run cloud/verify.py. Push an authorized milestone with [apk] in the head commit on the development branch. [test] runs tests only. Never grant CI access to signing material. Validate the Actions commit, success, ZIP digest, APK hashes, package, ABI, permissions, template and renderer. Extract only expected files.
+2. In the trusted private environment use Android apksigner sign with --ks, --ks-key-alias carzon, --ks-pass file:PATH, --out and the aligned input. Use separate output paths. Verify v1–3, certificate digest, alignments, package, test absence, resources, bridge and release manifest again. No sensitive inputs in command arguments.
+3. Choose a new tag at that exact SHA. Stage a draft GitHub pre-release using gh release create --draft --prerelease --target SHA with APKs, SHA256SUMS.txt and release notes. Check remote digests then publish as pre-release. Never change published assets silently. For fixes increment code. Check links via the release API. No in-game network requests. Manual updates via https://github.com/datzoncuy/carzon/releases avoid introducing INTERNET permission or background activity.
+
+References: developer.android.com/studio/publish/app-signing, docs.github.com/en/actions/concepts/security/secrets and docs.github.com/en/repositories/releasing-projects-on-github/about-releases.

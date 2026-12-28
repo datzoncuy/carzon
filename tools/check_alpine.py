@@ -7,7 +7,7 @@ parser.add_argument("revision")
 arg=parser.parse_args()
 out=root/"build"/"p21"/("r"+arg.revision)
 out.mkdir(exist_ok=True,parents=True)
-ledger="ASSETS_P31.csv"
+ledger="ASSETS_P32.csv"
 with (root/"docs"/ledger).open(encoding="utf-8-sig") as stream:
     rows=list(csv.DictReader(stream))
 for row in rows:
@@ -16,7 +16,7 @@ for row in rows:
 print("Source ledger hashes verified",len(rows))
 records=[]
 for driver in ("GLES2","GLES3"):
-    apk=root/"build"/f"CARZON-P31-{driver}-arm64-qa.apk"
+    apk=root/"build"/f"CARZON-P32-{driver}-arm64-unsigned.apk"
     sha=hashlib.sha256(apk.read_bytes()).hexdigest()
     assert sha==Path(str(apk)+'.sha256').read_text().split()[0]
     with zipfile.ZipFile(apk) as z:

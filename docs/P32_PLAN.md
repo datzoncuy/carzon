@@ -1,0 +1,7 @@
+# Harbor Rivals • plan and audit
+
+Base 24aedef (APK c981878). Branch phase-3.2-harbor-rivals. Preserve main, immutable Master Pack v1, P31 branch and device installs. Roll back through a separate checkout of the prior checkpoint. Never downgrade an installed application. Build a higher code with the same key if a corrective release is needed.
+
+A. Public repository, write access. 76 ledger digests and 16 master files verified. Xvfb, Mesa, Godot 3.6.3 a3378686f, JDK and Android tooling already staged. Read P22 lab, P30 geometry, P31 sensor/diagnostic and phone records. Keep two-slot history, additive v1 preferences, async sensor, 60 Hz bicycle, pose sampling and separate device acceptance. Signing differs across all 3 QA generations. Actions configuration and Secrets admin endpoints deny read (403). Use public ubuntu-24.04 only, explicit build marker, one-day unsigned payloads. No paid features.
+B–E. Use a second analytic road, sector batches, same world lighting, weather and simulation. Seven distinct loft specs, bounded grid of six, decision cadence with revalidation, visual-only tuning, modes, saves and cockpit. Risks include rail clearance, congested lanes, GPU cost and migration. Test fixed seeds on both routes and inspect actual frames.
+F. Exercise original gates and new scenarios, hash ledger, check both ABIs/renderers, no permissions, release-mode payloads, signed identity and remote digests before owner pre-release. Benchmark goals from P31 remain open until the Infinix owner submits data.

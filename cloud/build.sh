@@ -49,19 +49,19 @@ check "LAB FAILURES 0" --video-driver GLES3 --script res://tests/lab.gd
 python3 cloud/check_report.py
 if [[ "${1:-}" == --test-only ]]; then exit 0; fi
 for api in GLES2 GLES3; do
-  preset=Android; package=org.carzon.beamqa2
-  if [[ $api == GLES3 ]]; then preset=Compare; package=org.carzon.beamqa3; fi
-  target="$PWD/build/CARZON-P31-$api-arm64-qa.apk"
+  preset=Android; package=org.carzon.compat
+  if [[ $api == GLES3 ]]; then preset=Compare; package=org.carzon.game; fi
+  target="$PWD/build/CARZON-P32-$api-arm64-unsigned.apk"
   test ! -e "$target"
-  run --export-debug "$preset" "$target"
-  "$tools/apksigner" verify --verbose --print-certs "$target"
+  run --export "$preset" "$CARZON_HOME/$api.apk"
+  "$tools/zipalign" -P 16 4 "$CARZON_HOME/$api.apk" "$target"
   "$tools/zipalign" -c -P 16 4 "$target"
   "$tools/aapt2" dump badging "$target" > "build/$api.manifest"
-  grep -F "package: name='$package' versionCode='9' versionName='0.4.1-p31'" "build/$api.manifest"
+  grep -F "package: name='$package' versionCode='10' versionName='0.4.2-p32'" "build/$api.manifest"
   grep -Ex "(minSdkVersion|sdkVersion):'21'" "build/$api.manifest"
   grep -Fx "targetSdkVersion:'36'" "build/$api.manifest"
   grep -E "^native-code: 'arm64-v8a' *$" "build/$api.manifest"
-  if grep -F "uses-permission" "build/$api.manifest"; then exit 1; fi
+  if grep -E "uses-permission|application-debuggable" "build/$api.manifest"; then exit 1; fi
   (cd build && sha256sum "$(basename "$target")") | tee "$target.sha256"
 done
 python3 tools/check_alpine.py 04
