@@ -40,6 +40,7 @@ var throttle = 0.0
 var wheel_radians = 0.0
 var distance = 0.0
 var variant = 0
+var requested_speed=0.0
 var drift = 0.0
 var yaw_rate = 0.0
 var load_front = 0.5
@@ -198,4 +199,5 @@ func test_inputs(tempo=1.0):
 		target=clamp(39-35*max(curve2,.72*curve),13,37)*tempo
 		if wrapf(t,0,TAU)>1.36 and wrapf(t,0,TAU)<1.7: target=min(target,17.0)
 	target*=sqrt(traction)
+	requested_speed=target
 	return Vector3(clamp((target-speed)*0.85+0.26,0,1),clamp((speed-target)*0.6,0,1),clamp(atan(2*WHEELBASE*sin(error)/look)/lock_angle(),-1,1))

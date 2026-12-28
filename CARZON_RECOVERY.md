@@ -159,3 +159,6 @@ Branch phase-3.2-harbor-rivals. Baseline phase-3.1-lighting-performance 24aedef,
 
 ## Phase 3.2.1 — Native Developer Studio
 Owner authorized direct Native Dot implementation, no external agent/session. Use branch phase-3.2.1-developer-studio from 89317d0. Version 0.4.3-p321, code 11, same package IDs. See docs/P321_REPORT.md, docs/P321_SCHEMA.md and docs/P321_OWNER.md. Native headless tests are not GLES/Android release evidence. Check exact CI source, APK hashes and prior signer before release; signing remains private and never commit a credential. Do not merge main or start Phase 3.3.
+
+## Phase 3.5 • Wave 1
+Integration phase-3.5-racing-city-refinement based on verified 7e2d47f (P34 release code 13, all four branch refs and tag). Private pack verified 10 P34 reports, 30 file hashes. No older report backlog. Baseline matched shots and static counters both renderers, driving windows and 12 grid traces under build/p35. No change to main. Hard/Expert use sampled braking envelope, Easy/Normal and QA path retained. First high pace trial had wall hits. Retuned grip margin, repeat before acceptance. Continuous industrial rails gave 489 spans, 10,269 points, 19/19 hits in inspection-only physics. Pending art, controls, display, release and owner gate. Regenerate ledger after all edits.

@@ -10,6 +10,7 @@ var player=V.new()
 var cpu=V.new()
 var grid=[player,cpu,V.new(),V.new(),V.new(),V.new()]
 var minds=[]
+var pace_map=preload("res://pace.gd").new()
 var count=2
 var rounds=1
 var port=false
@@ -43,6 +44,7 @@ func begin(model,city=false,total=2,laps=1,difficulty=1,seed_value=32,free=false
 	count=int(clamp(total,1,6))
 	rounds=laps
 	level=difficulty
+	if level>=2 and not free: pace_map.prepare(R)
 	number=seed_value
 	var rng=RandomNumberGenerator.new()
 	rng.seed=number
@@ -88,6 +90,7 @@ func begin(model,city=false,total=2,laps=1,difficulty=1,seed_value=32,free=false
 			roles.erase(kind)
 			var ai=Brain.new()
 			ai.setup(kind,difficulty,v.lane,rng)
+			if level>=2 and not free: ai.envelope=pace_map.plan(v,city)
 			minds.append(ai)
 	penalty=0
 	invalid=false

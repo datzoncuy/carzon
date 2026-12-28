@@ -16,6 +16,25 @@ var last_cancel=-99999
 var events=[]
 var wiggle
 var stuck=0
+var envelope=[]
+var target_speed=0.0
+var lookahead=0.0
+var ticks_driven=0
+func racing_inputs(r,me,pace):
+	var t=r.R.angle(me.pos)
+	var index=wrapf(t,0,TAU)*r.pace_map.N/TAU
+	var k=int(index)%r.pace_map.N
+	var arc=r.pace_map.arc[k]
+	var bend=r.pace_map.curvature[k]
+	var speed_limit=lerp(envelope[k],envelope[(k+1)%r.pace_map.N],fposmod(index,1.0))
+	target_speed=min(me.TOP[me.variant],speed_limit*sqrt(me.traction)*clamp(1+(pace-1)*.62,.88,1.021 if me.GRIP[me.variant]<12 else 1.048))
+	lookahead=(5.6+abs(me.speed)*.447)*clamp(1.05-4*bend,.75,1.0)
+	var next=t+TAU*lookahead/(r.pace_map.N*arc)
+	var aim=r.R.at(next,me.lane)-me.pos
+	var error=wrapf(atan2(-aim.x,-aim.z)-me.yaw,-PI,PI)
+	var steer=clamp(atan(2*me.WHEELBASE*sin(error)/max(3.0,aim.length()))/me.lock_angle(),-1,1)
+	var diff=target_speed-me.speed
+	return Vector3(clamp(.55+diff*.69,0,1),clamp(-diff*.57,0,1),steer)
 
 func setup(kind,difficulty,start,rng):
 	role=kind
@@ -70,6 +89,7 @@ func decide(r,i):
 	var t=r.R.angle(me.pos)
 	var bend=wrapf(r.R.direction(t+.14)-r.R.direction(t),-PI,PI)
 	var width=4.45 if r.port else 2.04
+	if not envelope.empty(): width=3.5 if r.port else 1.75
 	if target>=0:
 		if r.times[target]>0 or (r.grid[target].pos-me.pos).length_squared()>4900:
 			mark(r.ticks,"cancel",target)
@@ -95,7 +115,7 @@ func decide(r,i):
 		if rear and role==3 and not r.free_drive: desired=home*.54
 		if safe(r,i,desired): goal=desired
 		var reach=(11+style*12)*me.traction
-		if front>=0 and gap<reach and me.speed>4 and me.speed>r.grid[front].speed-.35 and (role!=2 or abs(bend)<.38 or gap<9):
+		if (envelope.empty() or abs(bend)<.31) and front>=0 and gap<reach and me.speed>4 and me.speed>r.grid[front].speed-.35 and (role!=2 or abs(bend)<.38 or gap<9):
 			var sign_side=-1 if r.side[front]>=0 else 1
 			for candidate in [width*sign_side,-width*sign_side,0]:
 				if abs(candidate-r.side[front])<2.7 or not safe(r,i,candidate): continue
@@ -113,7 +133,9 @@ func drive(r,i):
 	me.lane=move_toward(me.lane,goal,(2.3+style*1.9)/60.0)
 	var pace=tempo*(.72 if r.free_drive else 1.0)
 	if role==4 and sin(.013*r.ticks+wiggle)>.96: pace*=.88
-	var u=me.test_inputs(pace)
+	ticks_driven+=1
+	var u=me.test_inputs(pace) if envelope.empty() else racing_inputs(r,me,pace)
+	if envelope.empty(): target_speed=me.requested_speed
 	for j in range(r.count):
 		if j==i or r.times[j]>0: continue
 		var delta=r.grid[j].pos-me.pos
@@ -121,7 +143,16 @@ func drive(r,i):
 		var gap=me.forward().dot(delta)
 		if gap<=0 or abs(r.side[j]-r.side[i])>2.22: continue
 		var closing=me.speed-r.grid[j].speed
-		if gap<5.0+max(0,closing)*.93+me.speed*.093 and closing>-.5:
+		if not envelope.empty() and gap<7.0+max(0,closing)*1.14 and closing>-.4:
+			u.x=0
+			u.y=max(u.y,clamp((closing+6.3-gap)*.29,0,1))
+		elif gap<5.0+max(0,closing)*.93+me.speed*.093 and closing>-.5:
 			u.x=0
 			u.y=clamp((closing+6.0-gap)*.3,0,1)
+	if ticks_driven%30==1:
+		stats.drive_ticks=ticks_driven
+		stats.target_kmh=target_speed*3.6
+		stats.actual_kmh=me.speed*3.6
+		stats.lookahead_m=lookahead if not envelope.empty() else (7.5+abs(me.speed)*.56 if r.port else 6+abs(me.speed)*.52)
+		stats.controls=[u.x,u.y,u.z]
 	return u

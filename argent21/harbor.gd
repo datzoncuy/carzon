@@ -28,6 +28,7 @@ var hoists=[]
 var parking_seed=32
 var parking_sites=[]
 # Static fixtures record real aperture, ground impact, color, spread.
+var fence_lines=[]
 var fixtures=[]
 func fixture(pos,aim,radius,col,strength=1.0):
 	fixtures.append([pos,aim,radius,col,strength])
@@ -198,10 +199,9 @@ func build(tar):
 					block(a,0,39,0,11,1.1,1.45,RED)
 				continue
 			if yard:
-				if i%7==0:
-					frame(t,-13)
-					for j in range(9): block(b,0,1.18,j*1.33-5.4,.035,1.24,.044,STEEL)
-					block(b,0,2.31,0,.04,.054,6,STEEL)
+				# Eight to fifteen metres for truck access opposite each loading court.
+				if not i%15 in [14,0,1]:
+					yard_fence(t,n,i%15==13 or n>=2.94)
 				if i%5==0:
 					frame(t,21)
 					for bay in range(2):
@@ -347,6 +347,30 @@ func crane():
 	cables.translation=start+Y*2.76
 	cables.rotation.y=node.rotation.y
 	hoists.append([node,start,float(hoists.size())*.23,x,cables])
+
+func yard_fence(t,n,terminal):
+	var side=-13.52
+	var span=R.at(t,side).distance_to(R.at(n,side))
+	var pieces=int(ceil(span/2.65))
+	for j in range(pieces):
+		var left=R.at(lerp(t,n,j/float(pieces)),side,-.13)
+		var right=R.at(lerp(t,n,(j+1.0)/pieces),side,-.13)
+		fence_lines.append([left,right])
+		var along=right-left
+		var normal=along.cross(Y).normalized()
+		for k in range(2 if terminal and j==pieces-1 else 1):
+			var root=right if k else left
+			a.box(root+Y*1.11,Vector3(.055,1.11,.055),STEEL)
+			b.box(root+Y*.11,Vector3(.135,.11,.135),Color("828989"))
+		for height in [.26,2.11]:
+			var l=left+Y*height
+			var r=right+Y*height
+			a.panel(l,r,r+Y*.074,l+Y*.074,STEEL)
+			a.panel(l,l+normal*.056,r+normal*.056,r,Color("516675"))
+		for k in range(1,8):
+			var root=left+along*(k/8.0)
+			var w=along.normalized()*.015
+			b.panel(root-w+Y*.26,root+w+Y*.26,root+w+Y*2.15,root-w+Y*2.15,Color("3a5159"))
 
 func warehouse(i):
 	var w=11.0
