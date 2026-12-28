@@ -424,8 +424,17 @@ func tower(i,h):
 				var choice=int(abs(i*31+j*19+k*7+side*13))%11
 				var window=Color("e2ac70") if choice<3 else Color("263e50") if choice<6 else Color("7497a7")
 				var target=lamps if choice<3 else b
-				block(target,side*(u+.065),j*3.2+1.2,(k-1.5)*v*.46,.07,.75,v*.185,window)
-				block(b,(k-1.5)*u*.45,j*3.2+1.2,side*(v+.07),u*.18,.75,.08,window if choice>=3 else Color("7893a1"))
+				# Glazing is a facade-mounted surface, not an opaque 5-sided solid.
+				# Keep the exact outer face/colour of the former shallow block;
+				# inset bays, balcony structures and structural trim retain volume.
+				var cy=j*3.2+1.2
+				var wz=(k-1.5)*v*.46
+				var fx=side*(u+.135)
+				target.panel(p(fx,cy-.75,wz-v*.185),p(fx,cy-.75,wz+v*.185),p(fx,cy+.75,wz+v*.185),p(fx,cy+.75,wz-v*.185),window.darkened(.26) if side>0 else window)
+				var wx=(k-1.5)*u*.45
+				var fz=side*(v+.15)
+				var side_window=window if choice>=3 else Color("7893a1")
+				b.panel(p(wx-u*.18,cy-.75,fz),p(wx+u*.18,cy-.75,fz),p(wx+u*.18,cy+.75,fz),p(wx-u*.18,cy+.75,fz),side_window.darkened(.32 if side>0 else .16))
 			if j%3==0: block(b,0,j*3.2,side*(v+.12),u,.22,.22,c.lightened(.19))
 			# Bay reveals use different patterns by building type, not identical flat window slabs.
 			if kind in [1,3] and j%3==1:
@@ -870,4 +879,4 @@ func update(eye,tier,gate,free,tone,hour,inspection=false):
 		var d=row[0].distance_to(eye)
 		row[1].visible=inspection or d<420+55*tier
 		row[2].visible=d<112+24*tier
-		if row[3]: row[3].cast_shadow=GeometryInstance.SHADOW_CASTING_SETTING_DOUBLE_SIDED if tier>=3 and hour<3 and d<95 else GeometryInstance.SHADOW_CASTING_SETTING_OFF
+		if row[3]: row[3].cast_shadow=GeometryInstance.SHADOW_CASTING_SETTING_DOUBLE_SIDED if tier>=3 and hour<3 and d<72 else GeometryInstance.SHADOW_CASTING_SETTING_OFF
