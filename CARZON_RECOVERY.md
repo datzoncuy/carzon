@@ -145,3 +145,14 @@ P32 suite added. Seed 32 on Velora, Aurex X1, six racers. AI 5 attempted at tick
 
 ### F • signed pre-release staged
 Source 7b7bd6b validated by Actions 52197556294. Original archive 18010323505 SHA-256 4294e7fea1785d71e6d952449ca87d2433f88f4218f1ea1dbdb64d64ffd7cf29. Permanent signatures v1–3 and 211 payload entries checked, IDs game and compat, code 10. 2654d92 staging job 52198232823 uploaded five verified files to draft 500184660. Keep procedure in docs/P32_SIGNING.md. Never regenerate identity or commit sensitive material. Next publish verified pre-release at source SHA, check public URLs and record final gate.
+
+### F • Harbor Rivals published for owner review • after b910649
+
+Branch phase-3.2-harbor-rivals. Baseline phase-3.1-lighting-performance 24aedef, main b36a949 preserved. [Draft PR 3](https://github.com/datzoncuy/carzon/pull/3) stays open. [Pre-release v0.4.2-p32](https://github.com/datzoncuy/carzon/releases/tag/v0.4.2-p32) points at 7b7bd6bc724041f8293b853a1da2bb1dad475dbc, the exact APK source. Later commits only handle delivery and documentation. No merge. [Build and regression](https://github.com/datzoncuy/carzon/actions/runs/52197556294) and [staging](https://github.com/datzoncuy/carzon/actions/runs/52198232823) passed. All five public asset digests checked, both direct APK URLs HTTP 200. No further compilation needed for this milestone.
+
+* CARZON GLES3 org.carzon.game code 10 SHA-256 d67e592c5efeb82019ec488eae584347d14733eb36ec9753805d7376ae41b6ad
+* CARZON Compat GLES2 org.carzon.compat code 10 SHA-256 972cff02bd5c943aa4bbd90a320035602edf36e6ebea6cea1baba107d79db1ae
+* Keep the same private owner signer for both identities. Increment code for any subsequent replacement. Keep the access file and private encrypted backup separate. See [release runbook](docs/P32_SIGNING.md).
+* Drive private archive CARZON-P32-evidence.zip verified SHA-256 5e7a9d4f9fe6da23a2f62d1800a574ab17b20e262978e16574ab13756e4709aa. Includes interactive gallery, four paired cameras, replay, real Lab exports, verification logs and docs. Production Skills v2 backed up separately. Tracked sources include editable generators and assets.
+* Read [report](docs/P32_REPORT.md), [technical notes](docs/P32_TECHNICAL.md) and [phone guide](docs/P32_OWNER.md). Four generations of regression gates passed on both renderers. 14 valid car/map finishes and both five-lap simulations complete. Rival contacts remain possible. Inspect visibility, controls, traffic and stutter on hardware.
+* CLOUD PRODUCTION COMPLETE for this pre-release. READY FOR OWNER VISUAL & DEVICE REVIEW. PRODUCTION APPROVAL PENDING. Request Overtake & Retry JSON, Aurex X1, Port Velora, High, Normal, seed 32. Await device performance, motion, audio, share, thermal and visual review. Update-in-place verification requires a subsequent higher code. Preserve older installations and data. Do not proceed to another phase.
