@@ -7,7 +7,7 @@ parser.add_argument("revision")
 arg=parser.parse_args()
 out=root/"build"/"p21"/("r"+arg.revision)
 out.mkdir(exist_ok=True,parents=True)
-ledger="ASSETS_P33.csv"
+ledger="ASSETS_P34.csv"
 with (root/"docs"/ledger).open(encoding="utf-8-sig") as stream:
     rows=list(csv.DictReader(stream))
 for row in rows:
@@ -18,7 +18,7 @@ records=[]
 for edition in ("PLAYER","DEVELOPER"):
  for driver in ("GLES2","GLES3"):
     label=edition+"-"+driver
-    apk=root/"build"/f"CARZON-P33-{label}-arm64-unsigned.apk"
+    apk=root/"build"/f"CARZON-P34-{label}-arm64-unsigned.apk"
     sha=hashlib.sha256(apk.read_bytes()).hexdigest()
     assert sha==Path(str(apk)+'.sha256').read_text().split()[0]
     with zipfile.ZipFile(apk) as z:
@@ -32,7 +32,7 @@ for edition in ("PLAYER","DEVELOPER"):
         other_feature=b'developer_edition' if edition=='PLAYER' else b'player_edition'
         project_bin=z.read('assets/project.binary')
         assert expected_feature in project_bin and other_feature not in project_bin, label
-        for script in ['lab','lab_ui','alpine','coach','valley','lab_store','metrics','visual_pose','lighthouse','harbor','climate','velora','rival','vehicle','race','studio','inspector_collision','inspector_store','report_zip']:
+        for script in ['lab','lab_ui','alpine','coach','valley','lab_store','metrics','visual_pose','lighthouse','harbor','climate','velora','rival','vehicle','race','studio','inspector_collision','inspector_store','report_zip','lightfield']:
             assert 'assets/'+script+'.gdc' in files,script
         assert not any(p.endswith(('.pem','.key','.keystore','.jks','.p12','.env')) or p.startswith('assets/tests/') for p in files)
         for name in ('elara','vanta','nivra','wind','gravel','bump','motor','aurex','kairo','ravex','bravon','surf','rain','turbo'):

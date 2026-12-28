@@ -33,3 +33,12 @@ static func allowed(p):
 static func tunnel(t):
 	t=wrapf(t,0,TAU)
 	return t>4.34 and t<4.86
+
+# Port geometry and water both use this same continuous shore profile.
+# Preserve the bridge channel and the original driving ribbon.
+static func outer_edge(t):
+	t=wrapf(t,0,TAU)
+	return 14.0+66.0*smoothstep(.48,.70,t)*(1.0-smoothstep(5.11,5.30,t))
+static func inner_edge(t):
+	t=wrapf(t,0,TAU)
+	return -124.0-15.0*sin(t*.5)*sin(t*.5)

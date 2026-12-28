@@ -22,6 +22,12 @@ var walls=B.flat()
 var active=false
 var time=0.0
 var lantern
+var spot
+var accent=0.0
+var cooldown=0.0
+var armed=true
+var pass_events=0
+var fog_amount=0.0
 var rotor=Spatial.new()
 
 
@@ -36,25 +42,54 @@ static func shift(old,desired,delta):
 func light(hour):
 	active=hour>=2
 	shaft.visible=active
+	if spot: spot.visible=active
 	flame.albedo_color=Color("ffe293") if active else Color("6d8089")
 	flame.flags_unshaded=true
 	walls.albedo_color=[Color("ffedd6"),Color.white,Color("ffd0ae"),Color("849ab9")][hour]
 	plinth.albedo_color=[Color("ffd9b7"),Color.white,Color("e5aa82"),Color("536782")][hour]
 	target=-1
+	armed=true
+	accent=0.0
+	cooldown=0.0
+	pass_events=0
 
-func follow(r,a,b,dt,driving):
+func set_weather(fog):
+	fog_amount=fog
+	if shaft: shaft.mesh.surface_get_material(0).set_shader_param("mist_amount",fog)
+func update_beam(dt,first_racer_present):
 	if not active: return
-	time+=min(.08,dt)
-	target=leader(r) if driving else -1
-	var desired=origin+Vector3(52*sin(time*.32),-19.0,-45*cos(time*.32))
-	if target>=0:
-		var v=a if target==0 else b
-		desired=v.pos+v.forward()*min(v.speed*.09,2.6)+UP*.18
-	aim=desired if dt>=.5 else shift(aim,desired,dt)
+	var delta=min(.10,max(.0,dt))
+	time+=delta
+	accent=max(.0,accent-delta)
+	cooldown=max(.0,cooldown-delta)
+	if not first_racer_present:
+		if cooldown<=0.0: armed=true
+	elif armed and cooldown<=0.0:
+		# A single contextual sweep accent at the first lead-zone entry.
+		# Leading-driver telemetry remains, but beam direction never tracks a car.
+		armed=false
+		accent=1.8
+		cooldown=6.0
+		pass_events+=1
+	var yaw=time*.39+1.2
+	var sweep=Vector3(sin(yaw),-.13-.075*sin(time*.17),cos(yaw)).normalized()
+	var desired=origin+sweep*108.0
+	aim=desired
 	shaft.look_at(aim,UP)
-	var length_m=aim.distance_to(origin)
-	shaft.scale=Vector3(clamp(length_m/42.0,.69,1.75),clamp(length_m/42.0,.69,1.75),length_m)
+	var length_m=origin.distance_to(aim)
+	shaft.scale=Vector3(2.0,2.0,length_m)
 	rotor.look_at(Vector3(aim.x,origin.y,aim.z),UP)
+	shaft.mesh.surface_get_material(0).set_shader_param("accent",accent/1.8)
+	if spot:
+		spot.look_at(aim,UP)
+		spot.light_energy=.52+.45*accent/1.8
+func follow(r,_a,_b,dt,driving):
+	if not active: return
+	target=leader(r) if driving else -1
+	update_beam(dt,target>=0)
+func preview(dt):
+	target=-1
+	update_beam(dt,false)
 
 func lod(eye,tier):
 	fine.visible=eye.distance_squared_to(origin)<pow(69+tier*14+(8 if fine.visible else 0),2)
@@ -173,3 +208,14 @@ func build(p,tools):
 	mat.shader=preload("res://beacon.shader")
 	shaft=beam.emit(self,mat)
 	shaft.translation=origin
+	spot=SpotLight.new()
+	spot.spot_range=114.0
+	spot.spot_angle=8.0
+	spot.spot_attenuation=1.1
+	spot.light_color=Color("ffe4b5")
+	spot.light_energy=.52
+	spot.shadow_enabled=false
+	spot.translation=origin
+	add_child(spot)
+	spot.visible=false
+	shaft.visible=false

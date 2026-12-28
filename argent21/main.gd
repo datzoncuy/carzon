@@ -97,6 +97,7 @@ func _ready():
 	world.render_target_v_flip=true
 	world.render_target_update_mode=Viewport.UPDATE_ALWAYS
 	add_child(world)
+	valley.parking_seed=32 if testing else int(OS.get_ticks_usec()%1000000)
 	world.add_child(valley)
 	world.add_child(markers)
 	for i in range(7):
