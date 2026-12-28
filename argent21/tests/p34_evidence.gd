@@ -1,0 +1,91 @@
+extends SceneTree
+# Actual renderer, exact owner report camera transforms. No owner descriptions or source PNGs in repository.
+var failures=0
+func expect(ok,msg):
+	if not ok:
+		failures+=1
+		print("FAIL ",msg)
+func _init(): call_deferred("run")
+func frame():
+	yield(self,"idle_frame")
+	yield(VisualServer,"frame_post_draw")
+func capture(g,root,id):
+	yield(frame(),"completed")
+	yield(frame(),"completed")
+	var image=g.world.get_texture().get_data()
+	expect(image!=null and not image.is_empty(),"viewport "+id)
+	if image:
+		expect(image.get_width()==2000 and image.get_height()==900,"resolution "+id+" "+str(image.get_size()))
+		image.lock()
+		var nonblack=0
+		for x in range(10):
+			for y in range(6):
+				var c=image.get_pixel(int((x+.5)*image.get_width()/10),int((y+.5)*image.get_height()/6))
+				if c.r+c.g+c.b>.045: nonblack+=1
+		image.unlock()
+		expect(nonblack>10,"nonblack "+id)
+		expect(image.save_png(root+"/"+id+".png")==OK,"write "+id)
+func run():
+	var g=preload("res://main.tscn").instance()
+	g.testing=true
+	get_root().add_child(g)
+	g.set_physics_process(false)
+	g.set_process(false)
+	var out=ProjectSettings.globalize_path("res://../build/p34-evidence/"+g.driver)
+	Directory.new().make_dir_recursive(out)
+	var f=File.new()
+	f.open("res://tests/p34_views.json",File.READ)
+	var views=JSON.parse(f.get_as_text()).result
+	f.close()
+	expect(views.size()==38,"38 report IDs")
+	var st=g.studio
+	var active_map=-1
+	var count=0
+	for v in views:
+		if active_map!=v.map:
+			if active_map!=-1: st.leave()
+			g.command("studio")
+			st.map_id=v.map
+			st.quality=v.quality
+			st.hour=v.hour
+			st.weather_id=v.weather
+			st.command("ds_enter")
+			active_map=v.map
+		st.body.translation=Vector3(v.pos[0],v.pos[1],v.pos[2])
+		st.pitch=deg2rad(v.rot[0])
+		st.yaw=deg2rad(v.rot[1])
+		st.fov=v.fov
+		st.hour=v.hour
+		st.weather_id=v.weather
+		st.weather.begin(v.weather,0,0)
+		g.set_time(v.hour)
+		g.world.size=Vector2(2000,900)
+		st.apply_camera()
+		st.world_update()
+		expect(g.camera.translation.distance_to(st.body.translation)<.001,"camera position")
+		expect(abs(g.camera.fov-v.fov)<.001,"camera FOV")
+		yield(capture(g,out,v.id),"completed")
+		print("POSE ",v.id," ",g.driver," map ",v.map," draw ",Performance.get_monitor(Performance.RENDER_DRAW_CALLS_IN_FRAME)," verts ",Performance.get_monitor(Performance.RENDER_VERTICES_IN_FRAME)," texture ",Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
+		count+=1
+	expect(count==38,"all 38 captured")
+	for map_id in [0,1]:
+		if active_map!=map_id:
+			st.leave()
+			g.command("studio")
+			st.map_id=map_id
+			st.quality=4
+			st.command("ds_enter")
+			active_map=map_id
+		for condition in [0,4,5]:
+			st.reset_camera()
+			st.body.translation+=Vector3.UP*5
+			st.hour=3 if condition==4 else 1
+			st.weather_id=condition
+			st.weather.begin(condition,0,0)
+			g.set_time(st.hour)
+			g.world.size=Vector2(2000,900)
+			st.apply_camera()
+			st.world_update()
+			yield(capture(g,out,"weather-"+str(map_id)+"-"+str(condition)),"completed")
+	print("P34 EVIDENCE FAILURES ",failures)
+	quit(1 if failures else 0)
