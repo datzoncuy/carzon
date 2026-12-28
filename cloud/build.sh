@@ -63,8 +63,8 @@ for api in GLES2 GLES3; do
   fi
   target="$PWD/build/CARZON-P33-$edition-$api-arm64-unsigned.apk"
   test ! -e "$target"
-  run --export "$preset" "$CARZON_HOME/$api.apk"
-  "$tools/zipalign" -P 16 4 "$CARZON_HOME/$api.apk" "$target"
+  run --export "$preset" "$CARZON_HOME/$edition-$api.apk"
+  "$tools/zipalign" -P 16 4 "$CARZON_HOME/$edition-$api.apk" "$target"
   "$tools/zipalign" -c -P 16 4 "$target"
   "$tools/aapt2" dump badging "$target" > "build/$edition-$api.manifest"
   grep -F "package: name='$package' versionCode='12' versionName='0.5.0-p33'" "build/$edition-$api.manifest"

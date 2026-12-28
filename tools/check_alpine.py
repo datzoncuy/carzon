@@ -1,6 +1,6 @@
 """Verify shipped textures, package content, source ledger and APK hashes."""
 from pathlib import Path
-import csv,hashlib,struct,zipfile,argparse
+import csv,hashlib,struct,zipfile,argparse,subprocess,json
 root=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser()
 parser.add_argument("revision")
@@ -26,8 +26,12 @@ for edition in ("PLAYER","DEVELOPER"):
         files=z.namelist()
         assert any(b'org/carzon/lab/LabBridge;' in z.read(n) for n in files if n.endswith('.dex'))
         assert b'org.carzon.lab.LabBridge' in z.read('assets/project.binary')
-        import json
-        assert len(json.loads(z.read('assets/build_info.json'))['source_commit'])==40
+        source_commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()
+        assert json.loads(z.read('assets/build_info.json'))['source_commit']==source_commit
+        expected_feature=b'player_edition' if edition=='PLAYER' else b'developer_edition'
+        other_feature=b'developer_edition' if edition=='PLAYER' else b'player_edition'
+        project_bin=z.read('assets/project.binary')
+        assert expected_feature in project_bin and other_feature not in project_bin, label
         for script in ['lab','lab_ui','alpine','coach','valley','lab_store','metrics','visual_pose','lighthouse','harbor','climate','velora','rival','vehicle','race','studio','inspector_collision','inspector_store','report_zip']:
             assert 'assets/'+script+'.gdc' in files,script
         assert not any(p.endswith(('.pem','.key','.keystore','.jks','.p12','.env')) or p.startswith('assets/tests/') for p in files)
