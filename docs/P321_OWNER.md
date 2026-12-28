@@ -1,0 +1,13 @@
+# CARZON 0.4.3-p321 • Developer Studio / Owner testing
+
+This is an owner-review branch, not a release until the permanent signer and all build gates pass.
+Install only a verified APK with the same package and certificate as your installed Phase 3.2. Never uninstall the old build merely to test an incompatible APK.
+
+1. From the garage, choose **Developer Studio**. Select Lake Argent or Port Velora, time, weather and graphics. Enter World Inspector.
+2. Drag the left joystick to move; right joystick to look. Hold NAIK or TURUN concurrently. SETTINGS changes speed (2/5/10/25/50 m/s), sensitivity, FOV (35–100 degrees), time, weather, profile, optional FPS, and reset. Keyboard testing: WASD, arrow keys, Q/E. HIDE HUD hides the overlay until HUD is tapped. Exit restores the original gameplay configuration.
+3. Aim at a night warehouse window or terrain/cargo ship and tap INSPECT. A selected procedural mesh batch has a deterministic map/sector traversal locator, not a stable per-building object ID. If no solid is picked, the area is still reportable. Report metadata stores camera pose, settings, optional geometry/material details and hit coordinates.
+4. Cross an invisible race-only boundary and inspect a solid wall. The inspector-only collision layer uses nearby actual mesh surfaces; no global gameplay collision changes. Report missing or inaccurate collision, especially procedural decorative geometry. Camera reset returns to a road-based elevated position.
+5. PNG captures the internal rendered 3D viewport, not the menu/HUD. A preview opens. REPORT captures a named category, priority, free description and PNG+JSON+TXT. Files are retained in an independent private app directory. Gallery opens a report at a time, exports its PNG/JSON/TXT through Android's document picker, and shares text. Delete requires a second confirmation. Share the matching PNG and JSON with the same ID. Native Android export remains owner-tested, and no external upload is built into the game.
+6. Close/reopen, inspect gallery, verify the same report and existing customization. Repeat in the other map, then return and verify Quick Race, Free Drive, all cameras, weather and Performance Lab.
+
+Known boundaries: mesh-batch identity, no per-prop authored ID on most merged geometry; collision is local, sampled visual LOD and excludes sky/water/cards/race-only logic; no guarantee of all vegetation/decorative colliders. Renderer changes still require the correct APK. Return-to-location automatic teleport and ZIP bundling are not implemented. Test real touchscreen, virtual keyboard, rendering, file destinations, update installation and performance on the phone. Stop testing if overheating. Do not use debug signing as an update.

@@ -9,6 +9,7 @@ var hud=preload("res://hud.gd").new()
 var sounds=preload("res://sounds.gd").new()
 var metrics=preload("res://metrics.gd").new()
 var lab=preload("res://lab.gd").new()
+var studio=preload("res://studio.gd").new()
 var camera=Camera.new()
 var world=Viewport.new()
 var output=TextureRect.new()
@@ -115,6 +116,8 @@ func _ready():
 	lab.g=self
 	hud.g=self
 	add_child(hud)
+	studio.g=self
+	add_child(studio)
 	hud.add_child(plate_entry)
 	plate_entry.max_length=7
 	plate_entry.add_font_override("font",hud.face(11,false))
@@ -315,6 +318,12 @@ func configure_preview():
 	refresh(1.0)
 
 func command(key):
+	if key=="studio" and state=="garage":
+		studio.open()
+		return
+	if studio.active():
+		studio.command(key)
+		return
 	if key in ["up","down"]:
 		race.player.shift(1 if key=="up" else -1)
 		return
@@ -391,9 +400,13 @@ func _notification(what):
 		focus=false
 		if recording: finish_film(true)
 		hud.held.clear()
+		studio.release_controls()
 		if qa!="": stop_test(true)
 		if state in ["play","count"]: command("pause")
 	if what==MainLoop.NOTIFICATION_WM_GO_BACK_REQUEST:
+		if studio.active():
+			studio.back()
+			return
 		if recording: finish_film(true)
 		elif qa!="": stop_test(true)
 		elif state=="lab": lab.command("exit")
@@ -404,6 +417,20 @@ func _notification(what):
 
 func _input(e):
 	if recording or not focus: return
+	if studio.active():
+		if e is InputEventKey:
+			if e.pressed and e.scancode==KEY_ESCAPE: studio.back()
+			return
+		if e is InputEventScreenTouch and studio.report_dialog and studio.description.visible and studio.description.get_rect().has_point((e.position-hud.rect_position)/hud.k):
+			if e.pressed:
+				studio.description.grab_focus()
+				if OS.has_virtual_keyboard(): OS.show_virtual_keyboard(studio.description.text)
+			return
+		if e is InputEventScreenTouch: studio.touch(e.index,(e.position-hud.rect_position)/hud.k,e.pressed)
+		elif e is InputEventScreenDrag: studio.touch(e.index,(e.position-hud.rect_position)/hud.k,true,true)
+		elif e is InputEventMouseButton and e.button_index==BUTTON_LEFT: studio.touch(-1,(e.position-hud.rect_position)/hud.k,e.pressed)
+		elif e is InputEventMouseMotion and e.button_mask&BUTTON_MASK_LEFT: studio.touch(-1,(e.position-hud.rect_position)/hud.k,true,true)
+		return
 	# Normal touch controls are multitouch. Only the two native widgets
 	# need mouse emulation, including the modal HSV picker on Android.
 	if state=="custom" and (e is InputEventScreenTouch or e is InputEventScreenDrag):
@@ -458,6 +485,9 @@ func _input(e):
 			if e.scancode==KEY_Q: command("down")
 
 func _physics_process(_dt):
+	if studio.active():
+		studio.physics(_dt)
+		return
 	if state=="count":
 		countdown-=1
 		if countdown==0:
@@ -600,7 +630,8 @@ func _process(dt):
 	if screen!=get_viewport().size:
 		if qa=="lab": lab.finish("RESIZED")
 		resize()
-	if state in ["garage","play","count","setup","custom"]: refresh(dt)
+	if studio.active(): studio.tick(dt)
+	elif state in ["garage","play","count","setup","custom"]: refresh(dt)
 	if state=="play": update_dust(dt)
 	sounds.sync(race.player,cfg.muted or not state in ["play","count"],race,cfg.options.volume)
 	if qa=="lab": lab.tick()
