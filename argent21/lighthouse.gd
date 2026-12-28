@@ -63,8 +63,8 @@ func update_beam(dt,first_racer_present):
 	accent=max(.0,accent-delta)
 	cooldown=max(.0,cooldown-delta)
 	if not first_racer_present:
-		if cooldown<=0.: armed=true
-	elif armed and cooldown<=0.:
+		if cooldown<=0.0: armed=true
+	elif armed and cooldown<=0.0:
 		# A single contextual sweep accent at the first lead-zone entry.
 		# Leading-driver telemetry remains, but beam direction never tracks a car.
 		armed=false

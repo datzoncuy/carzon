@@ -461,11 +461,11 @@ func urban_lot(i):
 			block(b,-1.2,.27,k*2.7,.09,.28,.91,STEEL)
 # Three coastal silhouettes: feather palm, compact fan palm, umbrella/evergreen.
 # Connected stems, tapered branching and layered foliage. No crossed single-stick sprites.
-# Per-site seed is reproducible; each valid small lot has 0-3 static cars.
+# Per-site seed_value is reproducible; each valid small lot has 0-3 static cars.
 # Position is authored outside barriers and never in the service lane.
-func occupancy(seed,site,capacity):
+func occupancy(seed_value,site,capacity):
 	var random=RandomNumberGenerator.new()
-	random.seed=int(seed)*807697+site*37997
+	random.seed=int(seed_value)*807697+site*37997
 	var candidates=[]
 	for i in range(capacity): candidates.append(i)
 	for i in range(capacity-1,0,-1):
@@ -519,8 +519,8 @@ func parking_group(site,u,y,w,capacity):
 	else:
 		block(b,u-2.12,y+4.7,w,.38,.037,.21,Color("8c9699"))
 	parking_sites.append({"id":site,"capacity":capacity,"occupied":occupied,"lit":not occupied.empty(),"position":p(u,y,w)})
-func crown_blob(mesh,center,radius,col,seed):
-	var rings=[[-.65,.58],[-.28,1.],[.32,.86],[.74,.42]]
+func crown_blob(mesh,center,radius,col,seed_value):
+	var rings=[[-.65,.58],[-.28,1.0],[.32,.86],[.74,.42]]
 	for j in range(rings.size()-1):
 		for k in range(7):
 			var d=x.rotated(Y,k*TAU/7)
@@ -528,15 +528,15 @@ func crown_blob(mesh,center,radius,col,seed):
 			var q=[]
 			for row in [rings[j],rings[j+1]]:
 				for v in [d,e]:
-					var jitter=1.+.12*sin(seed+k*5.2+j*1.72+(0 if v==d else 1.3))
+					var jitter=1.0+.12*sin(seed_value+k*5.2+j*1.72+(0 if v==d else 1.3))
 					q.append(center+Vector3(v.x*radius.x,0,v.z*radius.z)*row[1]*jitter+Y*(radius.y*row[0]))
-			mesh.panel(q[0],q[1],q[3],q[2],col.lightened(.08*sin(seed+k+j*2.4)))
+			mesh.panel(q[0],q[1],q[3],q[2],col.lightened(.08*sin(seed_value+k+j*2.4)))
 	for k in range(7):
 		var d=x.rotated(Y,k*TAU/7)
 		var e=x.rotated(Y,(k+1)*TAU/7)
 		mesh.panel(center+d*radius.x*.4+Y*radius.y*.74,center+e*radius.z*.4+Y*radius.y*.74,center+Y*radius.y,center+Y*radius.y,col.lightened(.14))
-func coastal_tree(root,h,seed,kind):
-	var lean=x.rotated(Y,seed*.83)*h*.075
+func coastal_tree(root,h,seed_value,kind):
+	var lean=x.rotated(Y,seed_value*.83)*h*.075
 	var top=root+Y*h+lean
 	var bark=Color(["806654","665042","88664d"][kind])
 	var r0=h*(.068 if kind==0 else .087)
@@ -547,12 +547,12 @@ func coastal_tree(root,h,seed,kind):
 		for j in range(1,9):
 			var f=j/9.0
 			var at=root.linear_interpolate(mid,f*2) if f<.5 else mid.linear_interpolate(top,(f-.5)*2)
-			tube(b,at-Y*.025,at+Y*.025,r0*(1.-.48*f)+.025,r0*(1.-.48*f)+.025,bark.darkened(.34),7)
+			tube(b,at-Y*.025,at+Y*.025,r0*(1.0-.48*f)+.025,r0*(1.0-.48*f)+.025,bark.darkened(.34),7)
 		var foliage=Color("426d42") if kind==0 else Color("587e46")
 		for j in range(15 if kind==0 else 12):
-			var dir=x.rotated(Y,j*2.4+seed)
+			var dir=x.rotated(Y,j*2.4+seed_value)
 			var cross=dir.cross(Y)
-			var reach=h*(.58 if kind==0 else .44)*(.80+.22*sin(j*4.1+seed))
+			var reach=h*(.58 if kind==0 else .44)*(.80+.22*sin(j*4.1+seed_value))
 			var rise=h*(.14+.13*sin(j*4.3))
 			var root_fr=top+Y*.12
 			var last=root_fr
@@ -568,18 +568,18 @@ func coastal_tree(root,h,seed,kind):
 					b.panel(last,q,tip,tip,foliage.darkened(.13+.10*d))
 				last=q
 	else:
-		# Rounded umbrella form also has an upright broadleaf variant by seed.
+		# Rounded umbrella form also has an upright broadleaf variant by seed_value.
 		tube(a,root,mid,r0,r0*.62,bark,8)
 		tube(a,mid,top-Y*h*.14,r0*.62,r0*.19,bark,7)
-		var palette=Color("42673f").linear_interpolate(Color("68864a"),abs(sin(seed*2.1)))
+		var palette=Color("42673f").linear_interpolate(Color("68864a"),abs(sin(seed_value*2.1)))
 		for j in range(6):
-			var dir=x.rotated(Y,j*TAU/6+seed*.73)
-			var lift=(.74+.21*abs(sin(j*2.34+seed)))*h
+			var dir=x.rotated(Y,j*TAU/6+seed_value*.73)
+			var lift=(.74+.21*abs(sin(j*2.34+seed_value)))*h
 			var tip=root+Y*lift+dir*h*(.27+.07*sin(j*4.7))+lean
 			tube(a,mid+Y*h*.10,tip,r0*.44,r0*.12,bark,6)
-			var crown=Vector3(h*.25,h*(.26 if seed%2==0 else .16),h*.22)
-			crown_blob(a,tip+Y*h*.10,crown,palette.lightened(.055*sin(j*5.3)),seed+j)
-		crown_blob(a,top,Vector3(h*.28,h*.21,h*.25),palette.lightened(.06),seed+4)
+			var crown=Vector3(h*.25,h*(.26 if seed_value%2==0 else .16),h*.22)
+			crown_blob(a,tip+Y*h*.10,crown,palette.lightened(.055*sin(j*5.3)),seed_value+j)
+		crown_blob(a,top,Vector3(h*.28,h*.21,h*.25),palette.lightened(.06),seed_value+4)
 func palm(i):
 	# Roots on the measured quay surface; mature trees alternate by sector.
 	var kind=int(i/9)%3
@@ -591,7 +591,7 @@ func palm(i):
 # Editable longitudinal loft. Every station has keel, bilge, waterline and sheer.
 # The stem rakes forward above water; continuous color band at actual waterline.
 func hull(mesh,width,length,base,top,c,bottom_factor=.53,deck=true):
-	var stations=[[-1.,.045],[-.94,.32],[-.86,.59],[-.74,.79],[-.55,.94],[-.25,1.], [.22,1.],[.55,.95],[.79,.84],[.94,.69],[1.,.49]]
+	var stations=[[-1.0,.045],[-.94,.32],[-.86,.59],[-.74,.79],[-.55,.94],[-.25,1.0], [.22,1.0],[.55,.95],[.79,.84],[.94,.69],[1.0,.49]]
 	var rise=top-base
 	for i in range(stations.size()-1):
 		var prev=stations[i]
@@ -600,15 +600,15 @@ func hull(mesh,width,length,base,top,c,bottom_factor=.53,deck=true):
 			var ring0=[]
 			var ring1=[]
 			for v in [prev,next]:
-				var stem=max(0.,-v[0]-.60)/.4
-				var stern=max(0.,v[0]-.78)/.22
+				var stem=max(0.0,-v[0]-.60)/.4
+				var stern=max(0.0,v[0]-.78)/.22
 				var sheer=rise*(stem*stem*.27+stern*.085)
 				var half=width*v[1]
 				var local=[]
 				for band in range(5):
 					var w=[.14,bottom_factor*.75,bottom_factor, .93,1.0][band]
-					var h=[0.,.17,.40,.73,1.0][band]
-					var length_shift=rise*(.20*stem*(1.-h)-.12*stern*(1.-h))
+					var h=[0.0,.17,.40,.73,1.0][band]
+					var length_shift=rise*(.20*stem*(1.0-h)-.12*stern*(1.0-h))
 					local.append(p(side*half*w,base+rise*h+sheer*h*h,v[0]*length+length_shift))
 				if ring0.empty(): ring0=local
 				else: ring1=local
@@ -647,7 +647,7 @@ func curved_sail(mesh,base,h,width,col):
 			var q=[]
 			for row in [u,v]:
 				for t in [l,m]:
-					q.append(base+Y*(h*row)+z*(width*pow(1.-row,1.1)*t)+x*(.40*sin(t*PI)*(1.-row)*sin(row*PI+.3)))
+					q.append(base+Y*(h*row)+z*(width*pow(1.0-row,1.1)*t)+x*(.40*sin(t*PI)*(1.0-row)*sin(row*PI+.3)))
 			mesh.panel(q[0],q[1],q[3],q[2],col.darkened(.055 if j%2 else .0))
 	# Luff/leech seam and foot supported by boom.
 	rod(b,base,base+Y*h,.025,Color("bdc9c9"))
@@ -761,7 +761,7 @@ func vessel():
 			for k in range(4):
 				block(lamps,d*7.22,h,27.8+k*2.2,.045,.259,.47,Color("f3d7a2"))
 		block(lamps,d*8.13,10.8,28.4,.09,.14,.16,Color("ce5337") if d<0 else Color("3cb583"))
-		for w in [-29.,-8.,14.,33.]:
+		for w in [-29.0,-8.0,14.0,33.0]:
 			block(b,d*9.0,5.8,w,.09,2.6,.09,STEEL)
 			block(lamps,d*8.89,8.18,w,.19,.078,.13,Color("ffddb1"))
 			fixture(p(d*8.89,8.1,w),p(d*6.9,3.4,w),10.2,Color("ffddb1"),1.45)

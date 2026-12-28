@@ -76,6 +76,8 @@ func _ready():
 			var b=PI*((i+1)/128.0-1.0+half)
 			var p=Vector3(sin(a),0,-cos(a))*552
 			var q=Vector3(sin(b),0,-cos(b))*552
+			var roof_y=552*tan(0.786)-44
+			horizon.quad(p+UP*roof_y,q+UP*roof_y,UP*(roof_y+38),UP*(roof_y+38),Color.white,Vector2(i/128.0,0),Vector2((i+1)/128.0,.001))
 			for h in range(12):
 				var y=552*tan(0.786*(1.0-h/12.0))-44
 				var v=552*tan(0.786*(1.0-(h+1)/12.0))-44
@@ -627,7 +629,7 @@ func _lake_illumination():
 	fixture(beacon.origin-UP*1.0,beacon.base+UP*2.6,14.0,Color("ffe0ad"),1.10)
 	for cable in alpine.cables:
 		for q in cable:
-			fixture(q-UP*.5,Vector3(q.x,0.,q.z),16.0,Color("e2ebff"),.6)
+			fixture(q-UP*.5,Vector3(q.x,0.0,q.z),16.0,Color("e2ebff"),.6)
 	standards.emit(self,flat)
 	glowing.emit(self,bulbs)
 func _refresh_light_materials():

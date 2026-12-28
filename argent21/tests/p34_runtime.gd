@@ -24,12 +24,12 @@ func run():
 	var seen={}
 	var has_empty=false
 	var has_full=false
-	for seed in [1,7,32,65,103]:
+	for seed_value in [1,7,32,65,103]:
 		var combos=[]
 		var active=0
 		for site in harbor.parking_sites:
-			var slots=harbor.occupancy(seed,site.id,site.capacity)
-			expect(slots==harbor.occupancy(seed,site.id,site.capacity),"seed deterministic")
+			var slots=harbor.occupancy(seed_value,site.id,site.capacity)
+			expect(slots==harbor.occupancy(seed_value,site.id,site.capacity),"seed_value deterministic")
 			expect(slots.size()<=site.capacity,"capacity")
 			var used={}
 			for slot in slots:
@@ -39,12 +39,12 @@ func run():
 			if slots.size()==3: has_full=true
 			if not slots.empty(): active+=1
 			combos.append(slots)
-			expect(site.lit==not site.occupied.empty(),"occupancy fixture enable")
+			expect(site.lit==(not site.occupied.empty()),"occupancy fixture enable")
 			expect(abs(Port.lateral(site.position))>Port.HALF+3.2,"parking out of path")
 		expect(active>1,"multiple groups simultaneously populated")
 		seen[str(combos)]=true
 	expect(seen.size()==5 and has_empty and has_full,"five varied seeds/zero/three occupancy")
-	var end=Port.outer_edge(0.)
+	var end=Port.outer_edge(0.0)
 	for i in range(1,897):
 		var t=i*TAU/896
 		var edge=Port.outer_edge(t)

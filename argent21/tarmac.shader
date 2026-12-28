@@ -89,11 +89,16 @@ void fragment(){
  col*=tint;
  if(snowfall>.001){
  // World-stable irregular accumulation, tire wear breaks rather than repeats a stripe.
- float drift=snow_noise(p.xz*.085+vec2(12.7,35.2));
- float flakes=snow_noise(p.xz*.38+vec2(.3,.7));
- float patches=smoothstep(.38,.67,drift*.65+flakes*.35 + .31*shoulder);
- float rut=(1.-smoothstep(.19,.69,grooves+.31*sin(station*.53+3.*drift)))*smoothstep(.29,.64,drift);
- float coverage=snowfall*clamp(patches*(.98-.52*rut)+shoulder*.28,0.,.97);
+ // Use two world-oriented source textures instead of unstable long sin hash bands;
+ // the macro patch is independent of tangent/UV orientation along the road.
+ vec2 world_tile=vec2(p.x*.73-p.z*.43,p.x*.43+p.z*.73);
+ float drift=texture(grit,world_tile*.046+vec2(.14,.76)).g;
+ float flakes=texture(tar,p.xz*.115+vec2(.31,.67)).r;
+ float outline=texture(grit,p.zx*.32).r;
+ float broad=.50*drift+.31*flakes+.19*outline;
+ float patches=smoothstep(.33,.61,broad+.17*shoulder);
+ float rut=(1.-smoothstep(.18,.58,grooves+.43*(drift-.5)))*smoothstep(.48,.72,flakes);
+ float coverage=snowfall*clamp(patches*(.89-.22*rut)+shoulder*.24,0.,.93);
  col=mix(col,mix(vec3(.59,.66,.72),vec3(.89,.94,.98),smoothstep(.22,.68,coverage))*tint,coverage);
  }
  col=mix(col,col*.54+vec3(.23,.31,.4)*tint*smoothstep(2.,22.,d)*(.46+wear),wet);
