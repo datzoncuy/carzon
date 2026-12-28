@@ -17,6 +17,17 @@ var previous_free=false
 var last_camera=-1
 var next_render=0
 var runs=[]
+var prior_weather=[]
+var prior_events=0
+
+static func rival_inputs(r,axes):
+	return Vector3(0,.56,axes.z) if r.ticks>240 and r.ticks%600<95 else axes
+
+func kit_summary(d):
+	var visible=d.duplicate()
+	if visible.has("plate"): visible.plate="custom"
+	if visible.has("paint"): visible.paint=visible.paint.to_html(false)
+	return visible
 var duration_index=0
 var car=0
 var tier=2
@@ -180,13 +191,13 @@ func start():
 		"map":g.MAPS[o.map],"weather":g.race.weather.NAMES[o.weather],"weather_mode":g.race.weather.MODES[o.climate],
 		"camera":g.CAMERAS[o.camera],"controls":g.CONTROLS[o.control] if manual else "INTERNAL",
 		"transmission":"MANUAL" if manual and o.manual else "AUTO","seed":number,
-		"configuration":str(g.cfg.kits[car]),"difficulty":g.race.Brain.LEVELS[o.difficulty],
+		"configuration":kit_summary(g.cfg.kits[car]),"difficulty":g.race.Brain.LEVELS[o.difficulty],
 		"racers":6 if selection in [6,7,8] else racers,
 		"os":OS.get_name(),"api":bridge.sdk() if bridge else NA,"engine":Engine.get_version_info().string,
 		"gpu":VisualServer.get_video_adapter_name(),"muted":g.cfg.muted,"adaptive":g.cfg.adaptive,"manual":manual,"diagnostic":CHECKS[choice],"cores":OS.get_processor_count(),"screen":str(g.screen),"renderer":g.driver,
 		"daytime":g.HOURS[daytime],"view":(["JALAN","TERMINAL","JEMBATAN"][vista] if o.map else VIEWS[vista]) if selection==5 else g.CAMERAS[o.camera],
 		"car":g.hud.MODELS[car],"scenario":MODES[selection],"requested_s":seconds,"warmup_s":5,
-		"route":g.MAPS[o.map]+" / 60 Hz / "+("manual" if manual else ("test_inputs + yield at 4.37 rad" if selection==6 else "test_inputs v1")),"status":"PARTIAL","rows":[],"partial":{},
+		"route":g.MAPS[o.map]+" / 60 Hz / "+("manual" if manual else ("test_inputs + yield at 4.37 rad" if selection==6 else "test_inputs v2")),"status":"PARTIAL","rows":[],"partial":{},
 		"method":"Monotonic process intervals. FPS=n/s, min/max reciprocal extrema, nearest rank p95/p99, low1 reciprocal mean slowest ceil(1%). Stalls >50ms. See adaptive and resolution_log. Manual input does not measure physical touch latency. Battery is not CPU/GPU. PSS KiB separate from engine bytes. Includes sampling overhead.",
 		"advice":"Belum ada hasil valid","screenshot":false}
 	if not store.add(report):
@@ -221,6 +232,8 @@ func begin_row():
 	passed=false
 	overview=false
 	runs=[]
+	prior_weather=[]
+	prior_events=0
 	next_render=0
 	last_camera=-1
 	var size=g.world.size
@@ -408,7 +421,10 @@ func window_sample(now,heat,temp,pss,timing):
 		"t_s":(now-g.metrics.started)/1000000.0,"thermal":heat,"battery_c":temp,"engine_bytes":mem if mem>0 else NA,"pss_kib":pss,"timing":timing})
 
 func lap_done():
-	if runs.size()<12: runs.append(g.race.telemetry())
+	if runs.size()<12:
+		runs.append(g.race.telemetry())
+		prior_weather.append(g.race.weather.events.duplicate())
+	prior_events+=g.race.weather.events.size()-1
 
 func save_probe():
 	var sample=preload("res://profile.gd").new()
@@ -421,11 +437,14 @@ func save_probe():
 	var check=preload("res://profile.gd").new()
 	check.path=sample.path
 	check.load_settings()
-	return {"round_trip":ok and check.car==car and check.best[car]==57.25 and str(check.kits[car])==str(sample.kits[car]) and check.options.camera==sample.options.camera,"apk_update":"pending owner device","applied":str(g.cars[car].kit)}
+	return {"round_trip":ok and check.car==car and check.best[car]==57.25 and str(check.kits[car])==str(sample.kits[car]) and check.options.camera==sample.options.camera,"apk_update":"pending owner device","applied":kit_summary(g.cars[car].kit)}
 
 func snapshot():
 	row.rivals=g.race.telemetry()
 	row.prior_grids=runs
+	row.archived_weather=prior_weather
+	row.weather_changes=prior_events+g.race.weather.events.size()-1
+	row.lighting.headlights=g.valley.asphalt.get_shader_param("low_beams")
 	row.transitions=g.race.weather.events.duplicate()
 	row.grip=g.race.weather.values[4]
 	row.n=g.metrics.samples.size()
@@ -513,7 +532,8 @@ func tick():
 			if not ok: status="TRACK INCOMPLETE"
 		if selection==12 and not row.physics.round_trip: status="SAVE FAILED"
 		if selection==11 and row.cameras.size()<4: status="TOUR INCOMPLETE"
-		if selection==9 and row.transitions.size()<2: status="TRANSITION INCOMPLETE"
+		if selection==10 and g.race.player.distance<80: status="DRIVE INCOMPLETE"
+		if selection==9 and row.weather_changes<1: status="TRANSITION INCOMPLETE"
 		if selection==5 and not report.screenshot: status="PNG FAILED"
 		finish(status)
 

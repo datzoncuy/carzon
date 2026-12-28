@@ -521,6 +521,7 @@ var local_nodes=[]
 var water_node
 var precipitation=CPUParticles.new()
 var last_weather=-1.0
+var last_amount=-1
 func select_map(enabled):
 	if city==enabled: return
 	city=enabled
@@ -565,8 +566,10 @@ func atmosphere(weather,eye,forward,tier,under):
 	precipitation.mesh.size=Vector2(.067,.078) if flakes else Vector2(.022,.49)
 	precipitation.initial_velocity=3 if flakes else 15
 	precipitation.lifetime=2.5 if flakes else .78
-	var amount=int((160+96*tier)*(.3+.7*strength))
-	if abs(precipitation.amount-amount)>60: precipitation.amount=amount
+	if tier!=last_amount:
+		last_amount=tier
+		precipitation.amount=160+90*tier
+	precipitation.mesh.material.albedo_color=Color(.83,.91,1,clamp(strength*.63,.04,.65))
 	environment.fog_enabled=tier>0 or q[2]>.1
 	environment.fog_depth_enabled=true
 	if city:

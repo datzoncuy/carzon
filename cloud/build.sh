@@ -41,6 +41,7 @@ for api in GLES2 GLES3; do
   grep -F "CARZON_P21 READY $api " build/last-test.txt
   check "P30 FAILURES 0" --resolution 1280x720 --video-driver "$api" --script res://tests/p30.gd
   check "P31 FAILURES 0" --resolution 1280x720 --video-driver "$api" --script res://tests/p31.gd
+  check "P32 FAILURES 0" --resolution 1280x640 --video-driver "$api" --script res://tests/p32.gd
 done
 check "HANDLING FAILURES 0" --video-driver GLES3 --script res://tests/handling.gd
 check "errors 0" --video-driver GLES3 --script res://tests/viewport.gd

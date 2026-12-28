@@ -55,7 +55,7 @@ func run():
 		expect(app.world.fxaa==(app.driver=="GLES3" and not i in [2,7]),"FXAA")
 		expect((app.world.msaa==Viewport.MSAA_2X)==(i==7 or (app.driver=="GLES2" and i!=2)),"MSAA")
 		expect(app.auto_drive==(not i in [5,6]),"driver")
-		expect(l.report.manual==(i in [5,6]) and l.report.route.ends_with("manual" if i in [5,6] else "test_inputs v1"),"driver label")
+		expect(l.report.manual==(i in [5,6]) and l.report.route.ends_with("manual" if i in [5,6] else "test_inputs v2"),"driver label")
 		if i==0:
 			# A single slow frame after simultaneous probes counts for both jobs.
 			l.sampled=true

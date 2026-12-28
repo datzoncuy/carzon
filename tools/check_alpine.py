@@ -24,10 +24,10 @@ for driver in ("GLES2","GLES3"):
         files=z.namelist()
         assert any(b'org/carzon/lab/LabBridge;' in z.read(n) for n in files if n.endswith('.dex'))
         assert b'org.carzon.lab.LabBridge' in z.read('assets/project.binary')
-        for script in ['lab','lab_ui','alpine','coach','valley','lab_store','metrics','visual_pose','lighthouse']:
+        for script in ['lab','lab_ui','alpine','coach','valley','lab_store','metrics','visual_pose','lighthouse','harbor','climate','velora','rival','vehicle','race']:
             assert 'assets/'+script+'.gdc' in files,script
         assert not any(p.endswith(('.pem','.key','.keystore','.jks','.p12','.env')) or p.startswith('assets/tests/') for p in files)
-        for name in ('elara','vanta','nivra','wind','gravel','bump','motor'):
+        for name in ('elara','vanta','nivra','wind','gravel','bump','motor','aurex','kairo','ravex','bravon','surf','rain','turbo'):
             assert z.read('assets/art/'+name+'.raw')==(root/'argent21/art'/(name+'.raw')).read_bytes()
         for name in ('Godot-LICENSE.txt','Godot-COPYRIGHT.txt','Barlow-OFL.txt'):
             assert z.read('assets/licenses/'+name)==(root/'argent21/licenses'/name).read_bytes()

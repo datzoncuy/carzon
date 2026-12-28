@@ -22,11 +22,9 @@ var tilt_zero=0.0
 var tilt_value=0.0
 var tilt_ok=false
 var selection_seed=32
-var settings_page=false
 var paint_picker=ColorPickerButton.new()
 var plate_entry=LineEdit.new()
-var changing=false
-var started_before=false
+var picker_touch=-1
 const CAMERAS=["CHASE","COCKPIT","HOOD","BUMPER"]
 const MAPS=["LAKE ARGENT","PORT VELORA"]
 const CONTROLS=["TOMBOL","SETIR","TILT"]
@@ -201,6 +199,9 @@ func update_dust(dt):
 
 
 func change(next):
+	if state=="custom" and next!="custom" and cfg.plate(plate_entry.text)!=cfg.kits[cfg.car].get("plate","CARZON"):
+		close_plate()
+	picker_touch=-1
 	cut_motion()
 	state=next
 	plate_entry.visible=state=="custom"
@@ -357,7 +358,6 @@ func command(key):
 			free=key=="explore"
 			change("setup")
 		"rotate": angle_offset+=PI*.25
-		"more": settings_page=not settings_page
 		"start","restart":
 			auto_drive=false
 			start_race()
@@ -404,6 +404,28 @@ func _notification(what):
 
 func _input(e):
 	if recording or not focus: return
+	# Normal touch controls are multitouch. Only the two native widgets
+	# need mouse emulation, including the modal HSV picker on Android.
+	if state=="custom" and (e is InputEventScreenTouch or e is InputEventScreenDrag):
+		var point=(e.position-hud.rect_position)/hud.k
+		if e is InputEventScreenTouch and e.pressed and picker_touch<0:
+			if paint_picker.get_popup().visible or paint_picker.get_rect().has_point(point) or plate_entry.get_rect().has_point(point): picker_touch=e.index
+		if e.index==picker_touch:
+			var mouse
+			if e is InputEventScreenTouch:
+				mouse=InputEventMouseButton.new()
+				mouse.button_index=BUTTON_LEFT
+				mouse.pressed=e.pressed
+				if not e.pressed: picker_touch=-1
+			else:
+				mouse=InputEventMouseMotion.new()
+				mouse.button_mask=BUTTON_MASK_LEFT
+				mouse.relative=e.relative
+			mouse.position=e.position
+			mouse.global_position=e.position
+			Input.parse_input_event(mouse)
+			get_tree().set_input_as_handled()
+			return
 	if state=="custom" and (paint_picker.get_popup().visible or (e is InputEventKey and plate_entry.has_focus())): return
 	if e is InputEventScreenTouch: hud.touch(e.index,e.position,e.pressed)
 	elif e is InputEventScreenDrag: hud.touch(e.index,e.position,true,true)
@@ -457,7 +479,7 @@ func _physics_process(_dt):
 	var axes=race.player.test_inputs() if auto_drive else hud.axes()
 	if qa=="lab" and lab.selection==6: axes=lab.lighthouse_inputs(race,axes)
 	if qa=="lab" and lab.selection==10: axes=lab.free_inputs(race,axes)
-	if qa=="lab" and lab.selection==8 and race.ticks>240 and race.ticks%600<95: axes=Vector3(0,.56,axes.z)
+	if qa=="lab" and lab.selection==8: axes=lab.rival_inputs(race,axes)
 	race.step(axes)
 	if race.invalid:
 		if qa=="lab":
@@ -544,11 +566,15 @@ func refresh(dt):
 		var model=cars[unit.variant]
 		views[i]=unit if blend==1.0 else poses[i].sample(unit,blend)
 		model.visible=i==0 or (not garage and race.times[i]==0 and unit.pos.distance_squared_to(camera.translation)<90000)
-		if model.visible: model.sync(views[i],camera.translation,cfg.quality,driver=="GLES3")
+		if model.visible:
+			model.sync(views[i],camera.translation,cfg.quality,driver=="GLES3")
+			model.shade.visible=mode==0 or i>0 or garage
 		model.glass.set_shader_param("inside",i==0 and not garage and mode==1)
 	var beacon=valley.beacon
 	var lead=race.leader()
-	if cfg.daytime>=2:
+	var dark=cfg.daytime>=2 or race.weather.values[1]>.55 or (race.port and R.tunnel(R.angle(v.pos)))
+	valley.asphalt.set_shader_param("low_beams",dark)
+	if dark:
 		beacon.follow(race,v,views[lead],dt,not garage and not race.port)
 		valley.asphalt.set_shader_param("focus_point",beacon.aim if not race.port else Vector3.ZERO)
 		for i in range(race.count):

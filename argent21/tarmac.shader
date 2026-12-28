@@ -5,6 +5,7 @@ uniform sampler2D relief;
 uniform sampler2D grit;
 uniform sampler2D occluders;
 uniform bool lit=false;
+uniform bool low_beams=false;
 uniform bool city=false;
 uniform float wet=0.;
 uniform float snowfall=0.;
@@ -66,8 +67,8 @@ void fragment(){
  col=mix(col,vec3(.86,.91,.96)*tint,snowfall*clamp(.58+wear*.5-.73*(1.-smoothstep(.25,.56,grooves)),0.,.9));
  col=mix(col,col*.54+vec3(.23,.31,.4)*tint*smoothstep(2.,22.,d)*(.46+wear),wet);
  if(city)col+=vec3(.2,.23,.21)*under*(.6+.4*cos(station*2.3));
- if(hour>1.5){
-  float lit_area=1.-smoothstep(1.,6.4,distance(p,focus_point));
+ if(low_beams){
+  float lit_area=(hour>1.5&&!city)?1.-smoothstep(1.,6.4,distance(p,focus_point)):0.;
   float lights=max(headlights(p.xz,car_a),headlights(p.xz,car_b));
   vec3 snow=vec3(.84,.94,1.);
   col+=snow*lights*(a*.86+.18+lane*.37+stripe*.20)*(hour>2.5?1.:.46);

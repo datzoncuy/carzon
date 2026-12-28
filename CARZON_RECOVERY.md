@@ -139,3 +139,6 @@ Polar Velora route 2883.84 m, 14 timing sectors, modular harbor batches, three f
 
 ### C/E after b0996f9
 Garage, original procedural lofts, cockpit, SFX synthesis, setup, six racers, Free Drive, vehicle kits, four cameras and three controls integrated. Lab now has a second scenario page and per-driver histories. Cloud dry route grid retest all 14 finishes zero player wall hits. First scripted service road test stuck at second turn. Retuned turn-in, verified 7/7 entered service road and stopped at >0.56 rad with zero hits. P21/P30/P31 tests on GLES2 passed first run. Final shaders, tests and release evidence still in progress.
+
+### F • Android candidate after f8bd963
+P32 suite added. Seed 32 on Velora, Aurex X1, six racers. AI 5 attempted at tick 161, cancelled at 194 and retried at 282. AI 2 cleared AI 3 at 720. GLES2/GLES3 P32 test and first local predecessor gates passed. Improved wet road headlights and far wheel batching, excluded custom plate text from reports. Run full Actions on this source. Inspect both unsigned builds before private signing. No external asset imports. Device acceptance remains PENDING.

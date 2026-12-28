@@ -70,6 +70,7 @@ func build(which,style={}):
 		var wheelset=[]
 		for z in [-1.34,1.34]:
 			for side in [-1,1]:
+				if not full: continue
 				var wheel=Spatial.new()
 				detail.add_child(wheel)
 				wheel.translation=Vector3(side*0.883,0.352,z)
@@ -414,7 +415,18 @@ func _cabin():
 		for r in [-1,1]:
 			dark.box(p+X*.15*r,Vector3(.04,.166,.063),CARBON)
 		dark.box(p-Z*.031,Vector3(.158,.145,.033),Color("262932"))
-	if not full: return
+	if not full:
+		for s in [-1,1]:
+			for z in [-1.34,1.34]:
+				var base=Vector3(.88*s,.35,z)
+				var edge=X*s*.13
+				for j in range(14):
+					var a=UP.rotated(X,j*TAU/14)*.347
+					var b=UP.rotated(X,(j+1)*TAU/14)*.347
+					dark.quad(base+a-edge,base+b-edge,base+b+edge,base+a+edge,BLACK)
+					dark.quad(base+edge+a,base+edge+b,base+edge+b*.68,base+edge+a*.68,BLACK)
+					dark.quad(base+edge,base+edge+b*.68,base+edge+a*.68,base+edge,STEEL.darkened(.47))
+		return
 	var shift=[.0,.168,.07,-.068,.045,.097,.121][type]
 	for s in [-1,1]:
 		var base=Vector3(s*0.352,0.809+(SEAT[type]-1.09)*10*.066,0.237+shift)
@@ -502,8 +514,8 @@ func sync(v,eye,tier,advanced):
 	body.rotation=Vector3(v.pitch,0,v.roll)
 	shade.rotation=body.rotation
 	shade.translation.y=0.077
-	for i in range(4):
-		var w=wheels[0 if full else 1][i]
+	for i in range(4 if full else 0):
+		var w=wheels[0][i]
 		var p=body.to_global(w.translation)
 		w.translation.y+=road.floor_at(p)+0.35-p.y
 		w.rotation=Vector3(-v.wheel_radians,v.steer*v.lock_angle() if i<2 else 0.0,0)
