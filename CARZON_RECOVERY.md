@@ -142,3 +142,6 @@ Garage, original procedural lofts, cockpit, SFX synthesis, setup, six racers, Fr
 
 ### F • Android candidate after f8bd963
 P32 suite added. Seed 32 on Velora, Aurex X1, six racers. AI 5 attempted at tick 161, cancelled at 194 and retried at 282. AI 2 cleared AI 3 at 720. GLES2/GLES3 P32 test and first local predecessor gates passed. Improved wet road headlights and far wheel batching, excluded custom plate text from reports. Run full Actions on this source. Inspect both unsigned builds before private signing. No external asset imports. Device acceptance remains PENDING.
+
+### F • signed pre-release staged
+Source 7b7bd6b validated by Actions 52197556294. Original archive 18010323505 SHA-256 4294e7fea1785d71e6d952449ca87d2433f88f4218f1ea1dbdb64d64ffd7cf29. Permanent signatures v1–3 and 211 payload entries checked, IDs game and compat, code 10. 2654d92 staging job 52198232823 uploaded five verified files to draft 500184660. Keep procedure in docs/P32_SIGNING.md. Never regenerate identity or commit sensitive material. Next publish verified pre-release at source SHA, check public URLs and record final gate.
