@@ -7,7 +7,7 @@ parser.add_argument("revision")
 arg=parser.parse_args()
 out=root/"build"/"p21"/("r"+arg.revision)
 out.mkdir(exist_ok=True,parents=True)
-ledger="ASSETS_P321.csv"
+ledger="ASSETS_P33.csv"
 with (root/"docs"/ledger).open(encoding="utf-8-sig") as stream:
     rows=list(csv.DictReader(stream))
 for row in rows:
@@ -15,8 +15,10 @@ for row in rows:
     assert hashlib.sha256(path.read_bytes()).hexdigest()==row["revision_or_hash"],path
 print("Source ledger hashes verified",len(rows))
 records=[]
-for driver in ("GLES2","GLES3"):
-    apk=root/"build"/f"CARZON-P321-{driver}-arm64-unsigned.apk"
+for edition in ("PLAYER","DEVELOPER"):
+ for driver in ("GLES2","GLES3"):
+    label=edition+"-"+driver
+    apk=root/"build"/f"CARZON-P33-{label}-arm64-unsigned.apk"
     sha=hashlib.sha256(apk.read_bytes()).hexdigest()
     assert sha==Path(str(apk)+'.sha256').read_text().split()[0]
     with zipfile.ZipFile(apk) as z:
@@ -24,7 +26,9 @@ for driver in ("GLES2","GLES3"):
         files=z.namelist()
         assert any(b'org/carzon/lab/LabBridge;' in z.read(n) for n in files if n.endswith('.dex'))
         assert b'org.carzon.lab.LabBridge' in z.read('assets/project.binary')
-        for script in ['lab','lab_ui','alpine','coach','valley','lab_store','metrics','visual_pose','lighthouse','harbor','climate','velora','rival','vehicle','race','studio','inspector_collision','inspector_store']:
+        import json
+        assert len(json.loads(z.read('assets/build_info.json'))['source_commit'])==40
+        for script in ['lab','lab_ui','alpine','coach','valley','lab_store','metrics','visual_pose','lighthouse','harbor','climate','velora','rival','vehicle','race','studio','inspector_collision','inspector_store','report_zip']:
             assert 'assets/'+script+'.gdc' in files,script
         assert not any(p.endswith(('.pem','.key','.keystore','.jks','.p12','.env')) or p.startswith('assets/tests/') for p in files)
         for name in ('elara','vanta','nivra','wind','gravel','bump','motor','aurex','kairo','ravex','bravon','surf','rain','turbo'):
@@ -48,9 +52,9 @@ for driver in ("GLES2","GLES3"):
                 assert len(b)==20+size,(asset,len(b),size)
             else:
                 assert asset in ('canopy.png','cloth.png','shade.png')
-            records.append((driver,asset,w,h,'ETC' if etc else 'StreamTexture',flags,hex(fmt),len(b)))
-        assert sum(r[4]=='ETC' and r[0]==driver for r in records)==12
-        print(driver,sha,apk.stat().st_size)
+            records.append((label,asset,w,h,'ETC' if etc else 'StreamTexture',flags,hex(fmt),len(b)))
+        assert sum(r[4]=='ETC' and r[0]==label for r in records)==12
+        print(label,sha,apk.stat().st_size)
 for driver in ('GLES2','GLES3'):
     assert len([r for r in records if r[0]==driver])==15
 with (out/'apk-textures.csv').open('w',newline='') as f:

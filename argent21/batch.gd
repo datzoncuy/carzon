@@ -14,12 +14,14 @@ func vertex(p,uv,c,n=Vector3.UP):
 	count += 1
 
 func quad(a,b,c,d,tint,uv0=Vector2.ZERO,uv1=Vector2.ONE):
-	vertex(a,uv0,tint)
-	vertex(b,Vector2(uv1.x,uv0.y),tint)
-	vertex(c,uv1,tint)
-	vertex(a,uv0,tint)
-	vertex(c,uv1,tint)
-	vertex(d,Vector2(uv0.x,uv1.y),tint)
+	var n=(b-a).cross(d-a).normalized()
+	if n.length_squared()<.5: n=Vector3.UP
+	vertex(a,uv0,tint,n)
+	vertex(b,Vector2(uv1.x,uv0.y),tint,n)
+	vertex(c,uv1,tint,n)
+	vertex(a,uv0,tint,n)
+	vertex(c,uv1,tint,n)
+	vertex(d,Vector2(uv0.x,uv1.y),tint,n)
 
 func panel(a,b,c,d,tint):
 	var n=(b-a).cross(d-a).normalized()

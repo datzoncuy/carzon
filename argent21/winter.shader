@@ -1,0 +1,24 @@
+shader_type spatial;
+render_mode unshaded,cull_disabled;
+uniform sampler2D base_tex;
+uniform bool textured=false;
+uniform vec3 tint=vec3(1.);
+uniform float snowfall=0.;
+varying vec3 wp;
+varying vec3 wn;
+void vertex(){
+ wp=(WORLD_MATRIX*vec4(VERTEX,1.)).xyz;
+ wn=normalize((WORLD_MATRIX*vec4(NORMAL,0.)).xyz);
+}
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+void fragment(){
+ vec3 col=COLOR.rgb;
+ if(textured) col*=texture(base_tex,UV).rgb;
+ float patch=.65*noise2(wp.xz*.29)+.35*noise2(wp.xz*1.41);
+ float up=smoothstep(.25,.79,abs(normalize(wn).y));
+ float amount=snowfall*up*smoothstep(.17,.55,patch+.19*up);
+ col=mix(col,vec3(.86,.91,.96)*(.84+.25*patch),amount);
+ col*=tint;
+ ALBEDO=OUTPUT_IS_SRGB?col:pow(max(col,vec3(.001)),vec3(2.2));
+}

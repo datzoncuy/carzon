@@ -45,3 +45,5 @@ adbkey*
 *.mp4
 *.wav
 *.env
+
+/argent21/build_info.json

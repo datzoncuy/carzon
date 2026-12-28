@@ -69,10 +69,11 @@ public final class LabBridge extends Godot.SingletonBase implements SensorWorker
                 String relative = f.getPath().substring(filesRoot.length());
                 boolean labFile = relative.matches("lab-[0-9-]+[.](txt|json|csv|png)");
                 boolean inspectionFile = relative.matches("inspection_reports/[0-9-]{3,64}/(screenshot[.]png|report[.](json|txt))");
-                if (!labFile && !inspectionFile) throw new IOException();
+                boolean reportZip = relative.matches("inspection_exports/CARZON_VisualReports_[0-9_]+[.]zip");
+                if (!labFile && !inspectionFile && !reportZip) throw new IOException();
                 String suggestedName = inspectionFile ? "inspection-"+f.getParentFile().getName()+"-"+f.getName() : f.getName();
                 pending = f;
-                String mime = path.endsWith(".png") ? "image/png" : path.endsWith(".json") ?
+                String mime = reportZip ? "application/zip" : path.endsWith(".png") ? "image/png" : path.endsWith(".json") ?
                     "application/json" : path.endsWith(".csv") ? "text/csv" : "text/plain";
                 activity.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE).setType(mime)

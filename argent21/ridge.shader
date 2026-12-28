@@ -4,6 +4,7 @@ uniform sampler2D crag;
 varying vec3 pos;
 void vertex(){pos=VERTEX;}
 uniform vec3 tint=vec3(1.);
+uniform float snowfall=0.;
 void fragment(){
 	vec2 p=vec2(UV.x,UV.y+pos.y*.033);
 	float a=texture(crag,p*1.2).r;
@@ -20,6 +21,7 @@ void fragment(){
 	vec3 col=mix(granite*light,ice*(.91+.21*broken),snow);
 	float haze=.27+.23*(1.-smoothstep(9.,82.,pos.y));
 	col=mix(col,vec3(.64,.75,.83),haze);
+	col=mix(col,vec3(.85,.90,.94),snowfall*.73);
 	col*=tint;
 	ALBEDO=OUTPUT_IS_SRGB?col:pow(max(col,vec3(0.)),vec3(2.2));
 }

@@ -81,3 +81,74 @@ func remove(id):
 		var p=path(id,ext)
 		if File.new().file_exists(p) and dir.remove(p)!=OK: return false
 	return dir.remove(root+"/"+id)==OK
+
+# Run in an isolated worker thread so export never blocks HUD / touch rendering.
+func export_all(info):
+	var result={"ok":false,"count":0,"path":"","error":"","warnings":[]}
+	var dir=Directory.new()
+	var archive_dir=root.get_base_dir()+"/inspection_exports"
+	if dir.make_dir_recursive(archive_dir)!=OK and not dir.dir_exists(archive_dir):
+		result.error="Folder ekspor tidak tersedia"
+		return result
+	var t=OS.get_datetime()
+	var stamp="%04d%02d%02d_%02d%02d%02d"%[t.year,t.month,t.day,t.hour,t.minute,t.second]
+	var out=archive_dir+"/CARZON_VisualReports_"+stamp+"_"+str(OS.get_ticks_usec())+".zip"
+	var tmp=out+".part"
+	var zip=preload("res://report_zip.gd").new()
+	if not zip.start(tmp):
+		result.error="Ruang penyimpanan / akses gagal"
+		return result
+	var all=list_reports()
+	var report_ids=[]
+	var entries=[]
+	var maps={}
+	var priorities={}
+	var summaries=[]
+	var counts=0
+	if dir.open(root)==OK:
+		dir.list_dir_begin(true,true)
+		var n=dir.get_next()
+		while n!="":
+			if dir.current_is_dir() and valid_id(n) and read(n).empty(): result.warnings.append("Invalid/missing report packet: "+n)
+			n=dir.get_next()
+		dir.list_dir_end()
+	for d in all:
+		var id=d.report_id
+		report_ids.append(id)
+		var map_name=str(d.get("map_name","Unknown"))
+		var prio=str(d.get("issue_priority","Unknown"))
+		maps[map_name]=maps.get(map_name,0)+1
+		priorities[prio]=priorities.get(prio,0)+1
+		summaries.append(summary(d))
+		if d.get("kind","issue")=="capture": counts+=1
+		for ext in ["screenshot.png","report.json","report.txt"]:
+			var f=path(id,ext)
+			var relative="reports/"+id+"/"+ext
+			if not File.new().file_exists(f):
+				result.warnings.append("Missing: "+relative)
+				continue
+			if not zip.add_path(relative,f):
+				zip.abort()
+				dir.remove(tmp)
+				result.error=zip.failure
+				return result
+			entries.append({"path":relative,"sha256":File.new().get_sha256(f)})
+	var manifest={"archive_schema_version":1,"export_timestamp":stamp,"application_version":info.get("version",null),"build_identifier":info.get("build_identifier",null),"source_commit":info.get("source_commit",null),"total_reports":all.size(),"total_captures":counts,"total_files":entries.size()+2,"report_ids":report_ids,"map_distribution":maps,"priority_distribution":priorities,"files":entries,"missing_file_warnings":result.warnings}
+	var title="CARZON Visual Reports\n"+stamp+"\nVersion "+str(info.get("version","Unknown"))+"\nTotal: "+str(all.size())+"\n\n"
+	if not zip.add_bytes("manifest.json",JSON.print(manifest,"  ").to_utf8()) or not zip.add_bytes("SUMMARY.txt",(title+PoolStringArray(summaries).join("\n\n")).to_utf8()) or not zip.finish():
+		zip.abort()
+		dir.remove(tmp)
+		result.error="Gagal menulis ZIP"
+		return result
+	if dir.rename(tmp,out)!=OK:
+		dir.remove(tmp)
+		result.error="Gagal finalisasi ZIP"
+		return result
+	result.ok=true
+	result.count=all.size()
+	result.path=out
+	var f=File.new()
+	if f.open(out,File.READ)==OK:
+		result.bytes=f.get_len()
+		f.close()
+	return result

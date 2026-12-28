@@ -11,6 +11,7 @@ void vertex(){
 	lightness=.97+.11*sin(VERTEX.z*.24+VERTEX.x*.31);
 }
 uniform vec3 tint=vec3(1.);
+uniform float snowfall=0.;
 void fragment(){
 	vec4 c=texture(leaves,UV);
 	vec3 tone=c.rgb*COLOR.rgb*(1.24-.55*UV.y)*lightness;
@@ -21,6 +22,7 @@ void fragment(){
 	if(tone.r>tone.b*1.7)tone*=vec3(1.0,.82,.79);
 	float distant=smoothstep(.0,.94,depth_fade);
 	tone=mix(tone,vec3(.25,.337,.328),distant*.60);
+	tone=mix(tone,vec3(.88,.92,.95),snowfall*smoothstep(.35,.85,c.g)*(1.-.55*UV.y));
 	tone*=tint;
 	ALBEDO=OUTPUT_IS_SRGB?tone:pow(max(tone,vec3(.001)),vec3(2.2));
 	float taper=.034+.57*abs(side-.5);

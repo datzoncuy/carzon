@@ -6,7 +6,7 @@ const Port=preload("res://velora.gd")
 const Climate=preload("res://climate.gd")
 const SPEEDS=[2.0,5.0,10.0,25.0,50.0]
 const SPEED_NAMES=["PRECISION","SLOW","NORMAL","FAST","SURVEY"]
-const VERSION="0.4.3-p321"
+const VERSION="0.5.0-p33"
 var g
 var store=Store.new()
 var collisions=Collision.new()
@@ -25,6 +25,12 @@ var fov=70.0
 var velocity=Vector3.ZERO
 var move=Vector2.ZERO
 var look=Vector2.ZERO
+var touch_positions={}
+var invert_y=false
+var export_worker=null
+var zip_path=""
+var zip_info=""
+var pending_location={}
 var fingers={}
 var hud_hidden=false
 var settings=false
@@ -57,8 +63,11 @@ func _ready():
 	description.visible=false
 	description.add_font_override("font",g.hud.face(12,false))
 	g.hud.add_child(description)
+func _exit_tree():
+	if export_worker: export_worker.wait_to_finish()
 func active(): return g.state in ["studio","inspect"]
 func open():
+	if OS.has_feature("player_edition"): return
 	if g.qa!="" or g.recording: return
 	map_id=g.cfg.options.map
 	hour=g.cfg.daytime
@@ -97,6 +106,7 @@ func enter():
 	collisions.index_scene(g.world,g.valley,map_id==1)
 	collisions.update(body.translation,true)
 func leave():
+	pending_location={}
 	capture_generation+=1
 	capturing=false
 	release_controls()
@@ -141,15 +151,16 @@ func world_update():
 	g.valley.update_lod(eye,quality)
 	g.valley.atmosphere(weather,eye,-g.camera.transform.basis.z,quality,map_id==1 and Port.tunnel(Port.angle(eye)) and eye.y<Port.floor_at(eye)+7.0)
 	if map_id==1:
-		g.valley.port.update(eye,quality,0,true,g.valley.tint,hour)
+		g.valley.port.update(eye,quality,0,true,g.valley.tint,hour,true)
 		for gate in g.valley.port.gates: gate.visible=false
 func release_controls():
 	fingers.clear()
+	touch_positions.clear()
 	move=Vector2.ZERO
 	look=Vector2.ZERO
 	velocity=Vector3.ZERO
 func physics(dt):
-	if g.state!="inspect" or not is_instance_valid(body) or not g.focus or report_dialog or gallery or settings or capturing: return
+	if g.state!="inspect" or not pending_location.empty() or not is_instance_valid(body) or not g.focus or report_dialog or gallery or settings or capturing: return
 	var m=move
 	var l=look
 	if OS.get_name()!="Android":
@@ -183,6 +194,15 @@ func physics(dt):
 		pick_pending=false
 		pick()
 func tick(dt):
+	if export_worker and not export_worker.is_alive():
+		var result=export_worker.wait_to_finish()
+		export_worker=null
+		if result.ok:
+			zip_path=result.path
+			zip_info="%d laporan / %.1f MB"%[result.count,result.get("bytes",0)/1048576.0]
+			notice("ZIP siap: "+zip_info)
+		else: notice(result.error)
+
 	if g.state=="inspect":
 		world_update()
 		avg_fps=lerp(avg_fps,float(Engine.get_frames_per_second()),min(dt*1.4,1))
@@ -201,7 +221,7 @@ func timestamp_utc():
 	var t=OS.get_datetime(true)
 	return "%04d-%02d-%02dT%02d:%02d:%02dZ"%[t.year,t.month,t.day,t.hour,t.minute,t.second]
 func metadata():
-	return {"schema_version":1,"timestamp":timestamp_utc(),"game_version":VERSION,"build_identifier":"0.4.3-p321 (11)","source_commit":null,"map_id":map_id,"map_name":g.MAPS[map_id],"camera_world_position":v3(g.camera.global_transform.origin),"camera_rotation":v3(g.camera.rotation_degrees),"rotation_units":"degrees","camera_fov":fov,"camera_speed":SPEEDS[speed_id],"time_preset":g.HOURS[hour],"weather_preset":weather.NAMES[weather_id],"graphics_profile":g.hud.LEVELS[quality],"active_renderer":g.driver,"viewport_resolution":[int(g.world.size.x),int(g.world.size.y)],"selected_object_id":selection.get("object_id",null),"selected_object_name":selection.get("name",null),"selected_object_node_path":selection.get("node_path",null),"selected_object_world_position":selection.get("world_position",null),"object_material_information":selection.get("materials",null),"object_lod_information":selection.get("lod",null),"object_details":selection.duplicate(true),"issue_category":Store.CATEGORIES[category],"issue_priority":Store.PRIORITIES[priority],"owner_description":description.text.strip_edges()}
+	return {"schema_version":1,"timestamp":timestamp_utc(),"game_version":VERSION,"build_identifier":VERSION+" (12)","source_commit":metadata_version().source_commit,"map_id":map_id,"map_name":g.MAPS[map_id],"camera_world_position":v3(g.camera.global_transform.origin),"camera_rotation":v3(g.camera.rotation_degrees),"rotation_units":"degrees","camera_fov":fov,"camera_speed":SPEEDS[speed_id],"time_preset":g.HOURS[hour],"weather_preset":weather.NAMES[weather_id],"graphics_profile":g.hud.LEVELS[quality],"active_renderer":g.driver,"viewport_resolution":[int(g.world.size.x),int(g.world.size.y)],"selected_object_id":selection.get("object_id",null),"selected_object_name":selection.get("name",null),"selected_object_node_path":selection.get("node_path",null),"selected_object_world_position":selection.get("world_position",null),"object_material_information":selection.get("materials",null),"object_lod_information":selection.get("lod",null),"object_details":selection.duplicate(true),"issue_category":Store.CATEGORIES[category],"issue_priority":Store.PRIORITIES[priority],"owner_description":description.text.strip_edges()}
 func capture(is_report):
 	if capturing or g.state!="inspect": return
 	capturing=true
@@ -278,6 +298,76 @@ func export_file(kind):
 	else:
 		OS.clipboard=ProjectSettings.globalize_path(p)
 		notice("Path file disalin")
+func start_export():
+	if export_worker: return
+	export_worker=Thread.new()
+	var d=metadata_version()
+	if export_worker.start(store,"export_all",d)!=OK:
+		export_worker=null
+		notice("Tidak bisa mulai ekspor")
+	else: notice("Membuat ZIP…")
+func metadata_version():
+	var sha=null
+	var f=File.new()
+	if f.open("res://build_info.json",File.READ)==OK:
+		var parsed=JSON.parse(f.get_as_text())
+		f.close()
+		if parsed.error==OK and parsed.result is Dictionary:
+			sha=parsed.result.get("source_commit",null)
+	return {"version":VERSION,"build_identifier":VERSION+" (12)","source_commit":sha}
+func return_to_location():
+	var d=detail_data
+	if not d.has("camera_world_position") or not d.has("camera_rotation"): return
+	var p=d.camera_world_position
+	var rot=d.camera_rotation
+	if not p is Array or p.size()!=3 or not rot is Array or rot.size()!=3:
+		notice("Koordinat tidak valid")
+		return
+	var destination=Vector3(p[0],p[1],p[2])
+	if abs(destination.x)>850 or abs(destination.z)>850 or destination.y<0 or destination.y>450:
+		notice("Lokasi di luar batas dunia")
+		return
+	map_id=int(clamp(d.get("map_id",0),0,1))
+	hour=max(0,g.HOURS.find(d.get("time_preset","SIANG")))
+	weather_id=max(0,weather.NAMES.find(d.get("weather_preset","CERAH")))
+	quality=max(0,g.hud.LEVELS.find(d.get("graphics_profile","HIGH")))
+	gallery=false
+	detail_id=""
+	preview=null
+	if g.state=="studio":
+		enter()
+	else:
+		g.valley.select_map(map_id==1)
+		collisions.index_scene(g.world,g.valley,map_id==1)
+		weather.begin(weather_id,0,0)
+		g.set_time(hour)
+		g.set_quality(quality)
+		reset_camera()
+	pending_location={"position":destination,"pitch":deg2rad(rot[0]),"yaw":deg2rad(rot[1]),"fov":clamp(float(d.get("camera_fov",70)),35,100)}
+	collisions.update(destination,true)
+	world_update()
+	collisions.update(destination,true)
+	yield(get_tree(),"physics_frame")
+	yield(get_tree(),"physics_frame")
+	if pending_location.empty() or not is_instance_valid(body): return
+	var query=PhysicsShapeQueryParameters.new()
+	var sphere=SphereShape.new()
+	sphere.radius=.32
+	query.set_shape(sphere)
+	query.collision_mask=Collision.LAYER
+	query.transform=Transform(Basis(),destination)
+	var hits=g.world.find_world().direct_space_state.intersect_shape(query,1)
+	if hits.empty():
+		body.translation=destination
+		pitch=clamp(pending_location.pitch,-1.48,1.48)
+		yaw=pending_location.yaw
+		fov=pending_location.fov
+		safe_position=destination
+		notice("Lokasi laporan dipulihkan")
+	else: notice("Lokasi tertutup objek; kembali ke posisi awal")
+	pending_location={}
+	collisions.update(body.translation,true)
+	apply_camera()
 func command(key):
 	if capturing: return
 	match key:
@@ -333,6 +423,13 @@ func command(key):
 			description.release_focus()
 			description.hide()
 		"ds_gallery": open_gallery()
+		"ds_exportall": start_export()
+		"ds_savezip":
+			if zip_path!="":
+				if bridge: bridge.saveFile(ProjectSettings.globalize_path(zip_path))
+				else: OS.clipboard=ProjectSettings.globalize_path(zip_path)
+		"ds_location": return_to_location()
+		"ds_invert": invert_y=not invert_y
 		"ds_galleryback":
 			gallery=false
 			detail_id=""
@@ -354,6 +451,9 @@ func command(key):
 				if bridge: bridge.shareText(OS.clipboard)
 				notice("Ringkasan disalin")
 		"ds_delete":
+			if export_worker:
+				notice("Tunggu ekspor selesai")
+				return
 			if confirm_delete:
 				if store.remove(detail_id):
 					open_gallery()
@@ -373,27 +473,33 @@ func touch(id,p,pressed,drag=false):
 	if not pressed:
 		var old=fingers.get(id,"")
 		fingers.erase(id)
+		touch_positions.erase(id)
 		if old=="move": move=Vector2.ZERO
-		if old=="look": look=Vector2.ZERO
 		return
 	if capturing: return
 	if fingers.has(id):
 		if fingers[id]=="move": move=joystick(p,Vector2(110,488))
-		if fingers[id]=="look": look=joystick(p,Vector2(g.hud.width-110,488))
+		elif fingers[id]=="look" and drag:
+			var delta=p-touch_positions.get(id,p)
+			yaw=wrapf(yaw-delta.x*.0045*sensitivity,-PI,PI)
+			pitch=clamp(pitch-delta.y*.0045*sensitivity*(-1 if invert_y else 1),-1.48,1.48)
+			apply_camera()
+		touch_positions[id]=p
 		return
 	if drag: return
 	if g.state=="inspect" and not (gallery or report_dialog or settings or hud_hidden):
-		for pair in [["move",Vector2(110,488)],["look",Vector2(g.hud.width-110,488)]]:
-			if p.distance_to(pair[1])<=83 and not fingers.values().has(pair[0]):
-				fingers[id]=pair[0]
-				if pair[0]=="move": move=joystick(p,pair[1])
-				else: look=joystick(p,pair[1])
-				return
+		if p.distance_to(Vector2(110,488))<=83 and not fingers.values().has("move"):
+			fingers[id]="move"
+			move=joystick(p,Vector2(110,488))
+			return
 	for z in g.hud.zones:
 		if not g.hud.zones[z].has_point(p): continue
 		if z in ["ascend","descend"]: fingers[id]=z
 		else: command(z)
 		return
+	if g.state=="inspect" and not (gallery or report_dialog or settings or hud_hidden) and not fingers.values().has("look"):
+		fingers[id]="look"
+		touch_positions[id]=p
 func draw(h):
 	var w=h.width
 	var m=h.m
@@ -424,8 +530,13 @@ func draw(h):
 				h.button("ds_delete",right,477,269,48,"KONFIRMASI HAPUS" if confirm_delete else "HAPUS LAPORAN")
 			h.button("ds_png",m,475,180,52,"EKSPOR PNG",true)
 			h.button("ds_list",m+190,475,150,52,"DAFTAR")
+			h.button("ds_location",m,530,340,51,"GO TO LOCATION")
 		else:
 			h.txt(m,105,"%d LAPORAN TERSIMPAN"%reports.size(),19,cyan)
+			h.button("ds_exportall",w*.55,120,w*.40,60,"MEMBUAT ZIP…" if export_worker else "EXPORT ALL REPORTS (.ZIP)",true)
+			if zip_path!="":
+				h.txt(w*.55,218,zip_info,17,cyan)
+				h.button("ds_savezip",w*.55,240,w*.40,58,"SIMPAN ZIP")
 			if reports.empty():
 				h.txt(m,175,"Belum ada laporan. Temukan bagian dunia lalu Report Issue.",18,h.MUTE)
 			else:
@@ -439,7 +550,7 @@ func draw(h):
 				h.button("ds_detail",m,447,242,65,"BUKA LAPORAN",true,true)
 	elif g.state=="studio":
 		h.box(0,0,w,600,Color(.015,.034,.06,.97))
-		h.txt(m,54,"CARZON / DEVELOPER STUDIO",35,h.MILK,true)
+		h.txt(m,54,"CARZON / DEVELOPER STUDIO 2.0",35,h.MILK,true)
 		h.txt(m,92,"WORLD INSPECTOR  /  FREE-FLY  /  OFFLINE",16,cyan)
 		var wide=min(380,w*.43)
 		h.txt(m,151,"MAP SELECTION",18,h.MUTE)
@@ -482,6 +593,7 @@ func draw(h):
 		h.button("ds_reset",m,383,cw,58,"RESET CAMERA")
 		h.button("ds_settings",m+cw+12,383,cw,58,"LANJUT INSPEKSI",true)
 		h.button("ds_exit",m,477,210,54,"KELUAR")
+		h.button("ds_invert",m+cw+12,477,cw,54,"INVERT Y  /  "+("ON" if invert_y else "OFF"))
 	elif hud_hidden:
 		h.button("ds_hide",w-110,12,100,48,"HUD")
 	else:
@@ -497,7 +609,7 @@ func draw(h):
 		h.draw_line(center-Vector2(12,0),center+Vector2(12,0),cyan,2)
 		h.draw_line(center-Vector2(0,12),center+Vector2(0,12),cyan,2)
 		var col=Color(.05,.13,.2,.5)
-		for pair in [[Vector2(110,488),move,"MOVE"],[Vector2(w-110,488),look,"LOOK"]]:
+		for pair in [[Vector2(110,488),move,"MOVE"]]:
 			h.draw_circle(pair[0],78,col)
 			h.draw_arc(pair[0],76,0,TAU,36,cyan,2,true)
 			h.draw_circle(pair[0]+pair[1]*56,26,Color(.3,.9,.84,.68))

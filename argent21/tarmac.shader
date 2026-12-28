@@ -64,7 +64,13 @@ void fragment(){
  col*=mix(vec3(1.08,1.03,.95),vec3(.38,.49,.65),shade);
  col=mix(col,vec3(.56,.67,.72),smoothstep(50.0,240.0,d)*.58);
  col*=tint;
- col=mix(col,vec3(.86,.91,.96)*tint,snowfall*clamp(.58+wear*.5-.73*(1.-smoothstep(.25,.56,grooves)),0.,.9));
+ // World-stable irregular accumulation, tire wear breaks rather than repeats a stripe.
+ float drift=texture(grit,p.xz*.065).g;
+ float flakes=texture(grit,p.xz*.24+vec2(.3,.7)).r;
+ float patches=smoothstep(.29,.68,drift*.63+flakes*.37 + .23*shoulder);
+ float rut=(1.-smoothstep(.19,.69,grooves+.31*sin(station*.53+3.*drift)))*smoothstep(.29,.64,drift);
+ float coverage=snowfall*clamp(patches*(.94-.65*rut)+shoulder*.31,0.,.97);
+ col=mix(col,mix(vec3(.47,.55,.61),vec3(.88,.93,.97),smoothstep(.25,.75,coverage))*tint,coverage);
  col=mix(col,col*.54+vec3(.23,.31,.4)*tint*smoothstep(2.,22.,d)*(.46+wear),wet);
  if(city)col+=vec3(.2,.23,.21)*under*(.6+.4*cos(station*2.3));
  if(low_beams){

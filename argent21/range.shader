@@ -6,6 +6,7 @@ void vertex(){
 	ground=VERTEX;
 }
 uniform vec3 tint=vec3(1.);
+uniform float snowfall=0.;
 void fragment(){
 	float fine=texture(stone,UV*1.9).g;
 	float broad=texture(stone,UV*0.31).r;
@@ -16,6 +17,7 @@ void fragment(){
 	surface*=0.78+0.32*COLOR.r;
 	float depth=smoothstep(68.0,420.0,distance(ground,CAMERA_MATRIX[3].xyz));
 	vec3 col=mix(surface,vec3(0.653,0.77,0.815),0.028+depth*0.20);
+	col=mix(col,vec3(.85,.90,.94),snowfall*.73);
 	col*=tint;
 	ALBEDO=OUTPUT_IS_SRGB ? col : pow(col,vec3(2.2));
 }

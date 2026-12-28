@@ -41,9 +41,11 @@ func run():
 		g.hud.update()
 		yield(self,"idle_frame")
 		st.touch(11,Vector2(110,430),true)
-		st.touch(12,Vector2(g.hud.width-50,488),true)
+		st.touch(12,Vector2(g.hud.width-50,310),true)
+		var before_yaw=st.yaw
+		st.touch(12,Vector2(g.hud.width-80,290),true,true)
 		st.touch(13,Vector2(242,435),true)
-		expect(st.move.length()>.1 and st.look.length()>.1 and st.fingers.values().has("ascend"),"three simultaneous touch roles")
+		expect(st.move.length()>.1 and st.yaw!=before_yaw and st.fingers.values().has("ascend"),"three simultaneous touch roles")
 		st.touch(11,Vector2.ZERO,false)
 		st.touch(12,Vector2.ZERO,false)
 		st.touch(13,Vector2.ZERO,false)

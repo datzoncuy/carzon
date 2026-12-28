@@ -43,6 +43,7 @@ for api in GLES2 GLES3; do
   check "P31 FAILURES 0" --resolution 1280x720 --video-driver "$api" --script res://tests/p31.gd
   check "P32 FAILURES 0" --resolution 1280x640 --video-driver "$api" --script res://tests/p32.gd
   check "P321 STORE FAILURES 0" --video-driver "$api" --script res://tests/p321_store.gd
+  check "P33 ZIP FAILURES 0" --video-driver "$api" --script res://tests/p33_zip.gd
   check "P321 FAILURES 0" --resolution 1280x640 --video-driver "$api" --script res://tests/p321.gd
 done
 check "HANDLING FAILURES 0" --video-driver GLES3 --script res://tests/handling.gd
@@ -51,21 +52,29 @@ check "LAB PATH FAILURES 0" --resolution 1024x768 --video-driver GLES2 --script 
 check "LAB FAILURES 0" --video-driver GLES3 --script res://tests/lab.gd
 python3 cloud/check_report.py
 if [[ "${1:-}" == --test-only ]]; then exit 0; fi
+printf '{"source_commit":"%s"}\n' "$(git rev-parse HEAD)" > argent21/build_info.json
+for edition in PLAYER DEVELOPER; do
 for api in GLES2 GLES3; do
   preset=Android; package=org.carzon.compat
   if [[ $api == GLES3 ]]; then preset=Compare; package=org.carzon.game; fi
-  target="$PWD/build/CARZON-P321-$api-arm64-unsigned.apk"
+  if [[ $edition == DEVELOPER ]]; then
+    preset=DeveloperCompat; package=org.carzon.dev.compat
+    if [[ $api == GLES3 ]]; then preset=Developer; package=org.carzon.dev; fi
+  fi
+  target="$PWD/build/CARZON-P33-$edition-$api-arm64-unsigned.apk"
   test ! -e "$target"
   run --export "$preset" "$CARZON_HOME/$api.apk"
   "$tools/zipalign" -P 16 4 "$CARZON_HOME/$api.apk" "$target"
   "$tools/zipalign" -c -P 16 4 "$target"
-  "$tools/aapt2" dump badging "$target" > "build/$api.manifest"
-  grep -F "package: name='$package' versionCode='11' versionName='0.4.3-p321'" "build/$api.manifest"
-  grep -Ex "(minSdkVersion|sdkVersion):'21'" "build/$api.manifest"
-  grep -Fx "targetSdkVersion:'36'" "build/$api.manifest"
-  grep -E "^native-code: 'arm64-v8a' *$" "build/$api.manifest"
-  if grep -E "uses-permission|application-debuggable" "build/$api.manifest"; then exit 1; fi
+  "$tools/aapt2" dump badging "$target" > "build/$edition-$api.manifest"
+  grep -F "package: name='$package' versionCode='12' versionName='0.5.0-p33'" "build/$edition-$api.manifest"
+  grep -Ex "(minSdkVersion|sdkVersion):'21'" "build/$edition-$api.manifest"
+  grep -Fx "targetSdkVersion:'36'" "build/$edition-$api.manifest"
+  grep -E "^native-code: 'arm64-v8a' *$" "build/$edition-$api.manifest"
+  if grep -E "uses-permission|application-debuggable" "build/$edition-$api.manifest"; then exit 1; fi
   (cd build && sha256sum "$(basename "$target")") | tee "$target.sha256"
 done
+done
+rm -f argent21/build_info.json
 python3 tools/check_alpine.py 04
 git diff --exit-code -- argent21

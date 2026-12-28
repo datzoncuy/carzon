@@ -116,7 +116,7 @@ func garage():
 	txt(m,401,"REKOR    "+(g.race.clock(g.cfg.personal()) if g.cfg.personal()>0 else "--:--.---"),16,MUTE)
 	var w=(width-2*m)/7
 	for i in range(7): button("model"+str(i),m+i*w,424,w-3,55,MODELS[i],id==i)
-	button("studio",width-m-228,88,228,47,"DEVELOPER STUDIO   ›")
+	if not OS.has_feature("player_edition"): button("studio",width-m-228,88,228,47,"DEVELOPER STUDIO   ›")
 	button("custom",m,497,171,62,"CUSTOMIZE")
 	button("rotate",m+178,497,121,62,"PUTAR 45°")
 	button("explore",width-m-436,497,200,62,"FREE DRIVE",false,true)

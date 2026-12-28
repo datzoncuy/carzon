@@ -1,14 +1,14 @@
 name: Inspector evidence
 on:
   push:
-    branches: [phase-3.2.1-developer-studio]
+    branches: [phase-3.3-visual-refinement]
 permissions:
   contents: read
 jobs:
   evidence:
-    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && contains(github.event.head_commit.message, '[inspect]')
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && contains(github.event.head_commit.message, '[visual]')
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 15
     env:
       LIBGL_ALWAYS_SOFTWARE: 1
     steps:
@@ -25,14 +25,16 @@ jobs:
           export CARZON_HOME="$RUNNER_TEMP/carzon"
           run() { timeout 180s xvfb-run -a -s '-screen 0 1440x900x24' "$CARZON_HOME/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy --path "$PWD/argent21" "$@"; }
           run --editor --quit
-          mkdir -p build/inspector-evidence
-          run --resolution 1280x640 --video-driver GLES3 --script res://tests/p321_evidence.gd 2>&1 | tee build/inspector-evidence/runtime.txt
-          grep -F 'P321 EVIDENCE FAILURES 0' build/inspector-evidence/runtime.txt
-          if grep -E 'SCRIPT ERROR|shader compilation failed' build/inspector-evidence/runtime.txt; then exit 1; fi
+          mkdir -p build/p33-evidence
+          for api in GLES3 GLES2; do
+            run --resolution 1280x720 --video-driver "$api" --script res://tests/p33_evidence.gd 2>&1 | tee "build/p33-evidence/runtime-$api.txt"
+            grep -F 'P33 EVIDENCE FAILURES 0' "build/p33-evidence/runtime-$api.txt"
+            if grep -E 'SCRIPT ERROR|shader compilation failed' "build/p33-evidence/runtime-$api.txt"; then exit 1; fi
+          done
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: CARZON-inspector-evidence
           if-no-files-found: warn
           retention-days: 1
-          path: build/inspector-evidence/
+          path: build/p33-evidence/
