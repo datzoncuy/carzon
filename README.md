@@ -1,16 +1,14 @@
-# CARZON • Harbor Rivals
+# CARZON • Living City, Racing Dynamics & Performance
 
-**Phase 3.2 · Android ARM64 · Godot 3.6.3 · 0.4.2-p32 (10) · pre-release for owner review**
+**Phase 3.5 · 0.7.0-p35 (14) · Godot 3.6.3 · Android ARM64 · pre-release**
 
-[Download GLES3](https://github.com/datzoncuy/carzon/releases/download/v0.4.2-p32/CARZON-GLES3-arm64.apk) · [GLES2 compatibility build](https://github.com/datzoncuy/carzon/releases/download/v0.4.2-p32/CARZON-GLES2-arm64.apk) · [Checksums and verification](https://github.com/datzoncuy/carzon/releases/tag/v0.4.2-p32)
+[Player GLES3](https://github.com/datzoncuy/carzon/releases/download/v0.7.0-p35/CARZON-P35-PLAYER-GLES3-arm64.apk) · [Developer GLES3](https://github.com/datzoncuy/carzon/releases/download/v0.7.0-p35/CARZON-P35-DEVELOPER-GLES3-arm64.apk) · [GLES2 and checksums](https://github.com/datzoncuy/carzon/releases/tag/v0.7.0-p35)
 
-Race five rivals or explore Port Velora and Lake Argent in Free Drive. Seven cars, per-car customization, four cameras, weather transitions and a 13-scenario offline Performance Lab are included. Device performance and owner approval are pending.
+Update the same edition and renderer to preserve its private data. Seven cars, six racers, two worlds, dynamic weather, drift, optional Auto Gas, 13 offline Lab scenarios and a Developer inspection gallery. The requested display cap is separate from measured throughput.
 
-Use GLES3 first. Keep prior QA apps and their data. This is the first install for the stable package IDs. Releases use private owner signing after unsigned CI builds. An update requires the same package, signer and a higher version code.
-
-* [Owner test guide](docs/P32_OWNER.md) · [Cloud report and known issues](docs/P32_REPORT.md) · [Technical guide](docs/P32_TECHNICAL.md)
-* [Source project](argent21/project.godot) · [Asset ledger](docs/ASSETS_P32.csv) · [Dependencies](cloud/dependencies.json) · [Production skills v2](.agents/skills/carzon-studio/SKILL.md)
-* [Build, signing and release](docs/P32_SIGNING.md) · [Recovery log, newest entry last](CARZON_RECOVERY.md)
+* [Panduan uji HP](docs/P35_OWNER.md) · [Engineering, regression and release](docs/P35_REPORT.md) · [Art references](docs/P35_REFERENCES.md)
+* [Source](argent21/project.godot) · [Asset ledger](docs/ASSETS_P35.csv) · [Dependencies](cloud/dependencies.json) · [Recovery](CARZON_RECOVERY.md)
+* [Historical production documents](docs/) · [Signing background](docs/P32_SIGNING.md)
 
 ## Historical baseline
 
