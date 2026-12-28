@@ -2,7 +2,7 @@ name: Android ARM64
 on:
   workflow_dispatch:
   push:
-    branches: [phase-3.3-visual-refinement]
+    branches: [phase-3.4-visual-fidelity]
 concurrency:
   group: carzon-${{ github.ref }}
   cancel-in-progress: true
@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   validation:
-    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && github.ref == 'refs/heads/phase-3.3-visual-refinement' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk]') || contains(github.event.head_commit.message, '[test]'))
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && github.ref == 'refs/heads/phase-3.4-visual-fidelity' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk]') || contains(github.event.head_commit.message, '[test]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     steps:

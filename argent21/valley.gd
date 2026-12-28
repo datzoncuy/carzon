@@ -37,6 +37,18 @@ var last_snow=-1.0
 var natural=[]
 var windows=B.new()
 var bulbs=B.flat()
+const LightField=preload("res://lightfield.gd")
+var lake_lighting=LightField.new()
+var port_lighting=LightField.new()
+var lake_fixtures=[]
+var light_root=Spatial.new()
+var dynamic_lights=[]
+var last_light_eye=Vector3(9999,9999,9999)
+var last_light_hour=-1
+var previous_light_map=-1
+func fixture(pos,aim,radius,color,strength=1.0):
+	lake_fixtures.append([pos,aim,radius,color,strength])
+
 var last_lod=Vector3(999,999,999)
 const NEAR=[32,44,64,80,110]
 const FAR=[104,128,148,177,218]
@@ -92,6 +104,18 @@ func _ready():
 		_sector(sector)
 	casters.append(alpine.gallery())
 	_landmarks()
+	_lake_illumination()
+	lake_lighting.build(lake_fixtures,245.0)
+	add_child(light_root)
+	for i in range(6):
+		var spot=SpotLight.new()
+		spot.spot_angle=54
+		spot.spot_attenuation=1.1
+		spot.shadow_enabled=false
+		spot.light_specular=.12
+		spot.visible=false
+		light_root.add_child(spot)
+		dynamic_lights.append(spot)
 	var weather=WorldEnvironment.new()
 	weather.environment=environment
 	add_child(weather)
@@ -121,7 +145,7 @@ func _collect(node):
 		return
 	if node is MeshInstance:
 		var mat=node.mesh.surface_get_material(0)
-		if mat is SpatialMaterial and mat!=bulbs and mat!=shade and mat!=needles:
+		if mat is SpatialMaterial and mat!=bulbs and mat!=shade and mat!=needles and mat!=alpine.cabin_light:
 			if mat.flags_unshaded and not mat.flags_transparent and not mat.params_use_alpha_scissor:
 				if not winter_materials.has(mat):
 					var winter=ShaderMaterial.new()
@@ -139,11 +163,12 @@ func set_time(index):
 	last_weather=-1.0
 	hour=index
 	beacon.light(hour)
+	alpine.set_time(hour)
 	lake.set_shader_param("lantern",Vector3(0,-500,0) if city else beacon.origin)
-	tint=[Vector3(1.1,.928,.817),Vector3(1,.997,.994),Vector3(1.055,.714,.535),Vector3(.266,.376,.552)][index]
+	tint=[Vector3(1.1,.928,.817),Vector3(1,.997,.994),Vector3(1.055,.714,.535),Vector3(.34,.405,.565)][index]
 	var fog=[Color("f6dcc2"),Color("b2cddb"),Color("e4a07c"),Color("203955")][index]
 	environment.ambient_light_color=[Color("ffe7d2"),Color("deebff"),Color("edb597"),Color("a3c4ff")][index]
-	environment.ambient_light_energy=[.52,.45,.48,.3][index]
+	environment.ambient_light_energy=[.52,.45,.48,.37][index]
 	environment.fog_color=fog
 	environment.background_color=fog
 	environment.fog_depth_begin=[68,137,92,72][index]
@@ -164,6 +189,7 @@ func set_time(index):
 	bulbs.albedo_color=Color("ffc46f") if hour>=2 else Color("a9bfcd")
 	asphalt.set_shader_param("hour",float(hour))
 	lake.set_shader_param("hour",float(hour))
+	_refresh_light_materials()
 
 
 func _sector(sector):
@@ -320,7 +346,7 @@ func _strip(mesh,t,n,x1,x2,y,c):
 func _tree(mesh,p,h,i):
 	var w=h*rng.randf_range(.225,.405)*(1.16 if i==2 else 1.0)
 	var spin=fmod(abs(p.x*7+p.z*5),PI)
-	for a in [spin,spin+1.57]:
+	for a in [spin,spin+1.047,spin+2.094] if i==2 else [spin,spin+1.57]:
 		var dx=Vector3(cos(a),0,sin(a))*w
 		mesh.quad(p-dx+UP*h,p+dx+UP*h,p+dx,p-dx,Color("fff5d7").darkened(rng.randf()*0.29),Vector2(i*0.25+0.003,0),Vector2((i+1)*0.25-0.003,1))
 
@@ -534,6 +560,7 @@ func update_lod(eye,tier):
 		c[2].visible=distance<FAR[tier]+(8 if c[2].visible else 0)
 
 var port
+var parking_seed=32
 var city=false
 var local_nodes=[]
 var water_node
@@ -545,10 +572,12 @@ func select_map(enabled):
 	city=enabled
 	if not port:
 		port=preload("res://harbor.gd").new()
+		port.parking_seed=parking_seed
 		for child in get_children():
-			if child is Spatial and not child in [sky,water_node,sunlight,precipitation]: local_nodes.append(child)
+			if child is Spatial and not child in [sky,water_node,sunlight,precipitation,light_root]: local_nodes.append(child)
 		add_child(port)
 		port.build(asphalt)
+		port_lighting.build(port.fixtures,650.0)
 	for child in local_nodes: child.visible=not city
 	port.visible=city
 	last_lod=Vector3(999,999,999)
@@ -557,6 +586,94 @@ func select_map(enabled):
 	asphalt.set_shader_param("city",city)
 	lake.set_shader_param("city",city)
 	lake.set_shader_param("lantern",Vector3(0,-500,0) if city else beacon.origin)
+	_refresh_light_materials()
+
+func _lake_illumination():
+	var standards=B.new()
+	var glowing=B.new()
+	# Rural roads retain dark sections; illuminate villages, bends, docks and covered gallery.
+	for i in range(50):
+		var t=i*TAU/50
+		if i%4==1 and not (t>2.5 and t<3.0): continue
+		if t>2.57 and t<2.98: continue
+		var lateral=-6.3 if i%2 else 6.35
+		var ground=R.at(t,lateral,-.12)
+		var top=ground+UP*5.65
+		var arm=Vector3(cos(t),0,-sin(t))*sign(lateral)*-1.7
+		alpine.arm(standards,ground-UP*.23,top,.095,Color("52636d"))
+		alpine.arm(standards,top,top+arm+UP*.22,.085,Color("63747a"))
+		standards.box(top+arm+UP*.21,Vector3(.28,.12,.31),Color("7f9195"))
+		glowing.box(top+arm+UP*.075,Vector3(.24,.055,.26),Color("ffedcb"))
+		fixture(top+arm, R.at(t,sign(lateral)*2.5,.025),12.0,Color("ffe0b3"),1.12)
+	for i in range(11):
+		var t=2.582+i*.035
+		for d in [-1,1]:
+			var top=R.at(t+.015,d*4.2,5.15)
+			fixture(top,R.at(t+.015,d*3.7,.04),8.0,Color("fff1ce"),1.05)
+	for i in range(14):
+		if i==12: continue
+		var t=.32+i*.37
+		var side=-17 if i%2 else (21 if i%4 else 28)
+		var q=R.at(t,side)
+		q.y=.28 if side>0 else _ledge(t,6).y-1.4
+		for d in [-1,1]:
+			var pos=q+Vector3(0,3.65,3.9*d)
+			standards.box(pos,Vector3(.18,.16,.13),Color("5d5b53"))
+			glowing.box(pos-UP*.18,Vector3(.14,.07,.12),Color("ffcc8e"))
+			fixture(pos,q+Vector3(0,.37,4.4*d),8.0,Color("ffd09b"),1.18)
+		if side>0:
+			fixture(q+Vector3(4,2.2,0),q+Vector3(4,.5,0),6.7,Color("ffd0a1"),.8)
+	# Tower/platform and cable system endpoints are lit separately from the sweeping beam.
+	fixture(beacon.origin-UP*1.0,beacon.base+UP*2.6,14.0,Color("ffe0ad"),1.10)
+	for cable in alpine.cables:
+		for q in cable:
+			fixture(q-UP*.5,Vector3(q.x,0.,q.z),16.0,Color("e2ebff"),.6)
+	standards.emit(self,flat)
+	glowing.emit(self,bulbs)
+func _refresh_light_materials():
+	var field=port_lighting if city else lake_lighting
+	if not field.map_texture: return
+	var amount=[0.0,0.0,.24,1.0][hour]
+	var supported=["tarmac.shader","winter.shader","forest.shader","ridge.shader","range.shader","port.shader","port_leaf.shader","water.shader"]
+	for material in panels:
+		if material.shader and material.shader.resource_path.get_file() in supported:
+			field.apply(material,amount)
+	field.apply(asphalt,amount)
+	field.apply(lake,amount)
+	if port:
+		port_lighting.apply(port.stone,amount)
+		port_lighting.apply(port.greenery,amount)
+	last_light_hour=-1
+func _update_dynamic_lights(eye,tier):
+	if hour<2:
+		for spot in dynamic_lights: spot.visible=false
+		return
+	if last_light_eye.distance_squared_to(eye)<16.0 and last_light_hour==hour and previous_light_map==int(city): return
+	last_light_eye=eye
+	last_light_hour=hour
+	previous_light_map=int(city)
+	var field=port_lighting if city else lake_lighting
+	var ranked=[]
+	# A handful of actual SpotLights illuminate lit material path. The authored field
+	# supplies stable far and GLES2 coverage without light-per-lamp draw explosion.
+	for row in field.fixtures:
+		var dist=row[0].distance_squared_to(eye)
+		if dist>52.0*52.0: continue
+		var idx=0
+		while idx<ranked.size() and ranked[idx][0]<dist: idx+=1
+		ranked.insert(idx,[dist,row])
+		if ranked.size()>6: ranked.pop_back()
+	var budget=[0,1,2,3,4][tier] if gl3 else 0
+	for i in range(dynamic_lights.size()):
+		var spot=dynamic_lights[i]
+		spot.visible=i<min(budget,ranked.size())
+		if not spot.visible: continue
+		var row=ranked[i][1]
+		spot.translation=row[0]
+		spot.look_at(row[1],Vector3.BACK if abs((row[1]-row[0]).normalized().dot(UP))>.95 else UP)
+		spot.spot_range=clamp(row[0].distance_to(row[1])+row[2]*1.4,9,42)
+		spot.light_color=row[3]
+		spot.light_energy=(.25 if hour==2 else .50)*row[4]
 
 func precipitation_pool():
 	add_child(precipitation)
@@ -585,6 +702,7 @@ func precipitation_pool():
 	precipitation.emitting=false
 
 func atmosphere(weather,eye,forward,tier,under):
+	_update_dynamic_lights(eye,tier)
 	var q=weather.values
 	var wet=q[1]
 	var snow=q[3]
@@ -627,7 +745,18 @@ func atmosphere(weather,eye,forward,tier,under):
 	environment.fog_depth_end=lerp(float([780,1120,890,644][hour]),86.0,q[2])
 	environment.fog_depth_curve=lerp([1.62,2.65,1.84,1.8][hour],.82,q[2])
 	sunlight.light_energy=[1.3,1.03,1.46,.54][hour]*(1-.58*q[0])
+	var mist=environment.fog_color.linear_interpolate(Color("91afc3"),.28*q[2]) if hour!=3 else environment.fog_color.linear_interpolate(Color("657f9d"),.45*q[2])
 	for m in panels:
 		if m.shader==preload("res://basin_sky.shader"): m.set_shader_param("cloud_cover",q[0])
+		if m.shader and m.shader.resource_path.get_file() in ["tarmac.shader","winter.shader","forest.shader","ridge.shader","range.shader","water.shader","port_leaf.shader"]:
+			m.set_shader_param("world_fog",q[2])
+			m.set_shader_param("world_mist",Vector3(mist.r,mist.g,mist.b))
+	for m in [asphalt,lake]:
+		m.set_shader_param("world_fog",q[2])
+		m.set_shader_param("world_mist",Vector3(mist.r,mist.g,mist.b))
+	if port:
+		port.greenery.set_shader_param("world_fog",q[2])
+		port.greenery.set_shader_param("world_mist",Vector3(mist.r,mist.g,mist.b))
+	beacon.set_weather(q[2])
 	asphalt.set_shader_param("wet",wet)
 	asphalt.set_shader_param("snowfall",snow)

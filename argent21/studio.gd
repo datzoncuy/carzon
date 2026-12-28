@@ -149,6 +149,7 @@ func apply_camera():
 func world_update():
 	var eye=g.camera.translation
 	g.valley.update_lod(eye,quality)
+	if map_id==0: g.valley.beacon.preview(max(.016,get_process_delta_time()))
 	g.valley.atmosphere(weather,eye,-g.camera.transform.basis.z,quality,map_id==1 and Port.tunnel(Port.angle(eye)) and eye.y<Port.floor_at(eye)+7.0)
 	if map_id==1:
 		g.valley.port.update(eye,quality,0,true,g.valley.tint,hour,true)

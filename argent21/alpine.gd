@@ -13,6 +13,9 @@ const TIMBER=Color("855434")
 var overhead=B.new()
 var lakeside=B.new()
 var cabins=[]
+var cabin_windows=[]
+var cabin_light=B.flat()
+var cabin_lamps=[]
 var time=0.0
 var cables=[]
 var fine=[]
@@ -152,6 +155,10 @@ func lift():
 				arm(b,top+right*s*(1+j*.2),top-UP*5-right*s*(1+j*.2),.084,PANEL)
 			arm(b,base-right*4,base+right*4,.36,INK)
 			arm(b,base-right*3.8+UP*.43,base+right*3.8+UP*.43,.079,SIGNAL)
+			for k in range(4):
+				var wheel=base+right*s*3+Z*(k-1.5)*.76+UP*.60
+				arm(b,wheel-right*.25,wheel+right*.25,.36,Color("64797e"))
+				arm(b,wheel-right*.29,wheel+right*.29,.12,Color("bcc4bf"))
 	for i in range(2):
 		var off=right*(i*2-1)*3
 		cables.append([a+off,z+off])
@@ -160,17 +167,36 @@ func lift():
 			var q=lift_point(i,(j+1)/32.0)
 			arm(b,p,q,.057,INK)
 		var car=B.new()
-		car.box(Vector3(0,-4,0),Vector3(1.31,1.14,1.68),Color("c5351a"))
-		car.box(Vector3(0,-3.74,0),Vector3(1.336,.588,1.71),Color("253c52"))
-		car.box(Vector3(0,-2.86,0),Vector3(1.39,.121,1.77),Color("e6ece4"))
-		car.box(Vector3(0,-4.88,0),Vector3(1.34,.067,1.71),TRIM)
+		# Tapered gondola with sloped window facets and real floor/roof band.
+		var glass=B.new()
+		for side in [-1,1]:
+			car.panel(Vector3(side*1.04,-4.95,-1.45),Vector3(side*1.04,-4.95,1.45),Vector3(side*1.41,-4.23,1.70),Vector3(side*1.41,-4.23,-1.70),Color("b64730"))
+			car.panel(Vector3(-1.04,-4.95,side*1.45),Vector3(1.04,-4.95,side*1.45),Vector3(1.41,-4.23,side*1.70),Vector3(-1.41,-4.23,side*1.70),Color("c55235"))
+			glass.panel(Vector3(side*1.415,-4.21,-1.65),Vector3(side*1.415,-4.21,1.65),Vector3(side*1.22,-3.06,1.44),Vector3(side*1.22,-3.06,-1.44),Color("b8c4b5"))
+			glass.panel(Vector3(-1.39,-4.21,side*1.706),Vector3(1.39,-4.21,side*1.706),Vector3(1.22,-3.06,side*1.44),Vector3(-1.22,-3.06,side*1.44),Color("a3b9bb"))
+		car.box(Vector3(0,-2.99,0),Vector3(1.25,.13,1.49),Color("e6ece4"))
+		car.box(Vector3(0,-4.93,0),Vector3(1.06,.09,1.46),TRIM)
 		for s in [-1,1]:
 			for j in [-1,0,1]:
 				car.box(Vector3(1.33*s,-3.75,j*1.659),Vector3(.049,.651,.062),INK)
 			arm(car,Vector3(0,-2.8,s*1.07),Vector3.ZERO,.087,INK)
-		cabins.append(car.emit(self,B.flat()))
+		var body=car.emit(self,B.flat())
+		cabins.append(body)
+		cabin_windows.append(glass.emit(body,cabin_light))
+		var glow=OmniLight.new()
+		glow.translation=Vector3(0,-3.65,0)
+		glow.omni_range=2.8
+		glow.light_color=Color("ffe0ad")
+		glow.light_energy=.40
+		glow.shadow_enabled=false
+		glow.visible=false
+		body.add_child(glow)
+		cabin_lamps.append(glow)
 	b.emit(self,B.flat())
 
+func set_time(hour):
+	cabin_light.albedo_color=Color("5c7786") if hour<2 else (Color("e2c6a5") if hour==2 else Color("ffe0ae"))
+	for lamp in cabin_lamps: lamp.visible=hour>=2
 func lift_point(i,f):
 	return cables[i][0].linear_interpolate(cables[i][1],f)-UP*(31.0*f*(1-f))
 

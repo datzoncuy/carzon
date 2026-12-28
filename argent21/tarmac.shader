@@ -1,5 +1,23 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert;
+
+uniform sampler2D world_light;
+uniform float world_extent=650.;
+uniform float night_amount=0.;
+uniform float world_fog=0.;
+uniform vec3 world_mist=vec3(.55,.65,.74);
+vec3 surface_light(vec3 wp) {
+ vec2 uv=wp.xz/(2.*world_extent)+.5;
+ if(night_amount<.005 || uv.x<0. || uv.y<0. || uv.x>1. || uv.y>1.) return vec3(0.);
+ vec4 field=texture(world_light,uv);
+ float receiver=field.a*128.-32.;
+ return field.rgb*night_amount*(1.-smoothstep(3.,18.,abs(wp.y-receiver)));
+}
+vec3 weather_haze(vec3 col,vec3 wp,vec3 eye) {
+ float d=length(wp-eye);
+ float extinction=smoothstep(5.,77.,d)*world_fog;
+ return mix(col,world_mist,extinction*.96);
+}
 uniform sampler2D tar;
 uniform sampler2D relief;
 uniform sampler2D grit;
@@ -79,7 +97,9 @@ void fragment(){
  col=mix(col,mix(vec3(.59,.66,.72),vec3(.89,.94,.98),smoothstep(.22,.68,coverage))*tint,coverage);
  }
  col=mix(col,col*.54+vec3(.23,.31,.4)*tint*smoothstep(2.,22.,d)*(.46+wear),wet);
- if(city)col+=vec3(.2,.23,.21)*under*(.6+.4*cos(station*2.3));
+ // Actual fixture-centered, ground-directed light field, not transverse stripes.
+ vec3 illumination=surface_light(p);
+ col+=illumination*(vec3(.27,.25,.21)+a*.62+lane*.26+stripe*.20);
  if(low_beams){
   float lit_area=(hour>1.5&&!city)?1.-smoothstep(1.,6.4,distance(p,focus_point)):0.;
   float lights=max(headlights(p.xz,car_a),headlights(p.xz,car_b));
@@ -88,6 +108,7 @@ void fragment(){
   col+=vec3(1.,.77,.39)*lit_area*(.37+.73*a);
   col+=.14*lane*vec3(.77,.89,1.)+.15*stripe*vec3(1.,.72,.3);
  }
+ col=weather_haze(col,p,CAMERA_MATRIX[3].xyz);
  if(lit){
   NORMAL=(INV_CAMERA_MATRIX*vec4(0.0,1.0,0.0,0.0)).xyz;
   if(grade>2.5){

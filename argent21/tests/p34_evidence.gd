@@ -87,5 +87,25 @@ func run():
 			st.apply_camera()
 			st.world_update()
 			yield(capture(g,out,"weather-"+str(map_id)+"-"+str(condition)),"completed")
+	# Supplement report captures with a moving lantern from a fixed view, both renderers.
+	if active_map!=0:
+		st.leave()
+		g.command("studio")
+		st.map_id=0
+		st.quality=4
+		st.command("ds_enter")
+	st.hour=3
+	st.weather_id=4
+	st.weather.begin(4,0,0)
+	g.set_time(3)
+	st.body.translation=Vector3(-25.454935,9.457565,117.662491)
+	st.yaw=deg2rad(-114.771576)
+	st.pitch=deg2rad(-2.506124)
+	st.fov=70
+	st.apply_camera()
+	st.world_update()
+	for k in range(4):
+		for j in range(20): g.valley.beacon.preview(.1)
+		yield(capture(g,out,"beacon-motion-"+str(k)),"completed")
 	print("P34 EVIDENCE FAILURES ",failures)
 	quit(1 if failures else 0)

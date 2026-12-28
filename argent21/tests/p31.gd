@@ -114,7 +114,8 @@ func drive(id,hour):
 	control.begin(id,false,6)
 	var yielded=false
 	var previous=-1
-	var lamp_hits=0
+	var sweep_samples=0
+	var previous_aim=b.aim
 	for _i in range(2600):
 		var input=control.player.test_inputs()
 		if control.current[0]>4.37 and not yielded:
@@ -131,14 +132,15 @@ func drive(id,hour):
 		if b.target>=0:
 			expect(b.target==g.race.leader(),"leader")
 			var lead=g.race.grid[b.target]
-			if b.aim.distance_to(lead.pos)<3: lamp_hits+=1
+			if b.aim.distance_to(lead.pos)>3 and b.aim.distance_to(previous_aim)>.001: sweep_samples+=1
 			expect(b.aim.distance_to(b.shaft.to_global(Vector3.FORWARD))<.001,"beam axis")
-			if previous!=b.target and previous>=0: expect(b.aim.distance_to(lead.pos)>.05,"handoff smoothing")
+			if previous!=b.target and previous>=0: expect(b.aim.distance_to(lead.pos)>3,"handoff does not lock onto car")
 		previous=b.target
+		previous_aim=b.aim
 	var t=lab.row.tracking
-	print("TRACK ",id," ",hour," ",t.events," hits ",lamp_hits)
+	print("TRACK ",id," ",hour," ",t.events," sweep ",sweep_samples," events ",b.pass_events)
 	expect(g.laps==1 and control.times[0]>0 and control.gates[0]==8 and t.errors==0,"one lap and timing")
-	if hour>=2: expect(t.handoffs>=1 and t.exits==1 and t.last==-1 and lamp_hits>55,"lamp transitions")
+	if hour>=2: expect(t.handoffs>=1 and t.exits==1 and t.last==-1 and sweep_samples>55 and b.pass_events==1,"one contextual accent; continuous independent sweep")
 	else: expect(t.player==0 and t.cpu==0,"no day light")
 	lab.command("stop")
 	expect(g.cfg.daytime==1,"restore time")

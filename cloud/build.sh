@@ -44,6 +44,7 @@ for api in GLES2 GLES3; do
   check "P32 FAILURES 0" --resolution 1280x640 --video-driver "$api" --script res://tests/p32.gd
   check "P321 STORE FAILURES 0" --video-driver "$api" --script res://tests/p321_store.gd
   check "P33 ZIP FAILURES 0" --video-driver "$api" --script res://tests/p33_zip.gd
+  check "P34 RUNTIME FAILURES 0" --resolution 1280x640 --video-driver "$api" --script res://tests/p34_runtime.gd
   check "P321 FAILURES 0" --resolution 1280x640 --video-driver "$api" --script res://tests/p321.gd
 done
 check "HANDLING FAILURES 0" --video-driver GLES3 --script res://tests/handling.gd

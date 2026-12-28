@@ -1,5 +1,23 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+
+uniform sampler2D world_light;
+uniform float world_extent=650.;
+uniform float night_amount=0.;
+uniform float world_fog=0.;
+uniform vec3 world_mist=vec3(.55,.65,.74);
+vec3 surface_light(vec3 wp) {
+ vec2 uv=wp.xz/(2.*world_extent)+.5;
+ if(night_amount<.005 || uv.x<0. || uv.y<0. || uv.x>1. || uv.y>1.) return vec3(0.);
+ vec4 field=texture(world_light,uv);
+ float receiver=field.a*128.-32.;
+ return field.rgb*night_amount*(1.-smoothstep(3.,18.,abs(wp.y-receiver)));
+}
+vec3 weather_haze(vec3 col,vec3 wp,vec3 eye) {
+ float d=length(wp-eye);
+ float extinction=smoothstep(5.,77.,d)*world_fog;
+ return mix(col,world_mist,extinction*.96);
+}
 uniform sampler2D ripples;
 uniform sampler2D viewmap;
 uniform float detail = 1.0;
@@ -40,10 +58,11 @@ void fragment() {
 		// Port Velora's actual shore is not the small Lake Argent ring.
 		float tt=mod(t+6.283185307,6.283185307);
 		float harbour_radius=422.0+53.0*cos(2.0*t)+34.0*sin(4.0*t)-23.0*cos(6.0*t)+11.0*sin(9.0*t)+32.0*exp(-((tt-1.58)*11.0)*((tt-1.58)*11.0));
-		float outer=(tt<.7||tt>=5.21)?14.0:80.0;
+		float outer=14.0+66.0*smoothstep(.48,.70,tt)*(1.0-smoothstep(5.11,5.30,tt));
+		float inner=-124.0-15.0*sin(tt*.5)*sin(tt*.5);
 		float lateral=length(point.xz)-harbour_radius;
 		// Distance from nearest edge; no shoreline beneath the bridge.
-		surf=min(abs(lateral+107.0),abs(lateral-outer));
+		surf=min(abs(lateral-inner),abs(lateral-outer));
 		if(tt>=2.94&&tt<4.17)surf=1000.0;
 	}
 	float shallow=1.0-smoothstep(1.0,34.0,max(0.0,surf));
@@ -62,6 +81,9 @@ void fragment() {
 	float foam_edge=abs(length(point.xz-lantern.xz)-10.7+1.8*a+1.6*b);
 	if(!city)col+=vec3(.47,.64,.62)*(1.-smoothstep(.18,1.44,foam_edge))*smoothstep(-.35,.4,a+b);
 	col*=tint;
+	vec3 practical=surface_light(point);
+	col+=practical*(.10+.26*smoothstep(.10,.65,a+b));
+	
 	if(hour>1.5&&!city){
 		vec2 view=normalize(point.xz-CAMERA_MATRIX[3].xz);
 		vec2 to_light=lantern.xz-point.xz;
@@ -70,5 +92,6 @@ void fragment() {
 		float streak=(1.-smoothstep(.1,2.6,trail))*smoothstep(-3.,3.,along)*(1.-smoothstep(1.,46.,along));
 		col+=vec3(1.,.64,.26)*streak*smoothstep(.06,.46,b+a*.56);
 	}
+	col=weather_haze(col,point,CAMERA_MATRIX[3].xyz);
 	ALBEDO=OUTPUT_IS_SRGB ? col : pow(max(col,vec3(0.0)),vec3(2.2));
 }
