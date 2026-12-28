@@ -133,3 +133,6 @@ Berikutnya menunggu visual, laporan Lighthouse, Quick High dan Ultra termasuk va
 
 ## 3.2 A • Harbor Rivals
 Branch phase-3.2-harbor-rivals based on verified 24aedef. Owner authorized isolated development and test pre-release. See docs/P32_PLAN.md and docs/P32_SIGNING.md. Permanent owner certificate created, encrypted backup verified private. Never regenerate. Cloud Actions unsigned only. Next implement routes, racers and garage. No phone results or release yet.
+
+### B/D simulation after ab3413a
+Polar Velora route 2883.84 m, 14 timing sectors, modular harbor batches, three free quay entrances. Seven physical specs, six-slot grid, five seeded brains, weather state and multi-lap rankings. Initial accelerated grid test finished 14/14 with no invalid routes on llvmpipe. Some contacts and rail hits, tightened bend approach. Map and controls not yet wired to UI. Next integrate models, save, scenes and lab then repeat tests. Run python3 tools/ledger32.py from a clone containing 24aedef after edits.

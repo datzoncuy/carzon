@@ -1,5 +1,24 @@
 extends Reference
-const Road = preload("res://road.gd")
+const Lake=preload("res://road.gd")
+const Port=preload("res://velora.gd")
+var Road=Lake
+var free_drive=false
+var traction=1.0
+var manual=false
+var selected_gear=1
+var damage=0
+const MASS=[1280,1620,1160,1375,1245,1545,1810]
+const POWER=[208,302,185,409,249,323,358]
+const TORQUE=[330,480,308,531,395,465,675]
+const RED=[9.0,9.0,9.0,10.5,8.6,9.7,10.0]
+const TOP=[41,46,38,57,44,50,49]
+const TURN=[.56,.49,.59,.52,.62,.54,.47]
+const GRIP=[12.9,11.85,13.6,14.9,11.3,14.25,11.65]
+func shift(change):
+	if manual and speed>=0:
+		var n=int(clamp(selected_gear+change,1,6))
+		if speed<(n+.47)*RED[variant]: selected_gear=n
+
 const WHEELBASE = 2.68
 const STEP = 1.0/60.0
 const WIDTH = 0.99
@@ -29,6 +48,8 @@ var lane = 1.65
 
 func reset(t=0.0):
 	pos = Road.at(t,lane)
+	damage=0
+	selected_gear=1
 	yaw_rate=0
 	drift=0
 	accel=0
@@ -47,24 +68,24 @@ func forward():
 	return Vector3(-sin(yaw),0,-cos(yaw))
 
 func gear():
-	return -1 if speed < -0.12 else int(clamp(1+floor(speed/9.0),1,6))
+	return -1 if speed < -0.12 else (selected_gear if manual else int(clamp(1+floor(speed/RED[variant]),1,6)))
 
 func rpm():
-	return 915.0 + abs(speed)/(1+0.7*(abs(gear())-1))*[387,322,427][variant] + throttle*540
+	return 915.0 + abs(speed)/(1+0.7*(abs(gear())-1))*[387,322,427,505,412,375,267][variant] + throttle*540
 
 func lock_angle():
-	return [0.56,0.49,0.59][variant]/(1+abs(speed)*0.095)
+	return [0.56,0.49,0.59,.52,.62,.54,.47][variant]/(1+abs(speed)*0.095)
 
 # A bicycle model with speed-dependent rack, gravity, rolling and aero losses.
 func step(gas,pedal,wheel):
-	steer = move_toward(steer,clamp(wheel,-1,1),STEP*([3.8,2.92,4.35][variant] if wheel else 5.0))
+	steer = move_toward(steer,clamp(wheel,-1,1),STEP*([3.8,2.92,4.35,4.15,4.8,3.52,2.68][variant] if wheel else 5.0))
 	throttle = gas
 	brake = pedal > 0.0
 	var old = speed
 	var slope = (Road.floor_at(pos+forward())-Road.floor_at(pos-forward()))*0.5
 	var acc = -sign(speed)*(0.42+speed*speed*0.0029)-slope*9.81
-	var shoulder=clamp((abs(Road.lateral(pos))-3.78)*1.6,0.0,1.0)
-	var grip=[12.9,11.85,13.6][variant]*(1.0-0.25*shoulder)
+	var shoulder=clamp((abs(Road.lateral(pos))-(99 if free_drive and Road==Port else (7.4 if Road==Port else 3.78)))*1.6,0.0,1.0)
+	var grip=GRIP[variant]*traction*(1.0-0.25*shoulder)
 	# Reduced combined traction during braking and on the dusty shoulder.
 	var brake_limit=grip*sqrt(max(0.29,1-pow(clamp(speed*yaw_rate/grip,-0.93,0.93),2)))
 	if brake:
@@ -81,18 +102,25 @@ func step(gas,pedal,wheel):
 		elif abs(speed)<0.08 and gas==0:
 			speed = 0.0
 		else:
-			var drive=min(grip*(1.26-load_front),[8.65,10.8,7.95][variant]-min(abs(speed)*0.116,5.2))
-			speed = clamp(speed+(gas*drive+acc)*STEP,-8.3,[41,46,38][variant])
+			var drive=min(grip*(1.26-load_front),[8.65,10.8,7.95,13.65,9.62,12.44,12.85][variant]-min(abs(speed)*0.116,5.2))
+			if variant>=3:
+				var torque_limit=TORQUE[variant]*36.0/MASS[variant]
+				drive=min(drive,min(torque_limit,POWER[variant]*940.0/(MASS[variant]*max(1,abs(speed)))))
+			if manual:
+				var ratio=speed/RED[variant]
+				drive*=clamp(1.15-abs(selected_gear-1-ratio)*.31,.23,1)*clamp((selected_gear+.24-ratio)*7,0,1)
+			speed = clamp(speed+(gas*drive+acc)*STEP,-8.3,TOP[variant])
 	accel=lerp(accel,(speed-old)/STEP,0.23)
-	load_front=clamp([0.48,0.54,0.58][variant]-accel*0.018,0.27,0.76)
+	load_front=clamp([0.48,0.54,0.58,.43,.51,.56,.55][variant]-accel*0.018,0.27,0.76)
 	var wanted = speed*tan(steer*lock_angle())/WHEELBASE
 	var available=grip*sqrt(max(0.23,1.0-pow(accel/grip,2)))
 	var limit=available/max(1.0,abs(speed))
-	yaw_rate=lerp(yaw_rate,clamp(wanted,-limit,limit),[0.32,0.245,0.36][variant])
+	yaw_rate=lerp(yaw_rate,clamp(wanted,-limit,limit),[0.32,0.245,0.36,.38,.30,.317,.222][variant])
 	var rate=yaw_rate
 	slip=lerp(slip,clamp(abs(wanted-rate)*abs(speed)/grip,0,1),0.22)
-	drift=lerp(drift,sign(rate)*slip*[0.13,0.24,0.09][variant],0.13)
+	drift=lerp(drift,sign(rate)*slip*[0.13,0.24,0.09,.12,.46,.085,.32][variant],0.13)
 	yaw = wrapf(yaw+rate*STEP,-PI,PI)
+	var origin=pos
 	pos += forward().rotated(Vector3.UP,-drift)*speed*STEP
 	wheel_radians = fmod(wheel_radians+speed*STEP/0.345,TAU)
 	distance += abs(speed)*STEP
@@ -104,11 +132,20 @@ func step(gas,pedal,wheel):
 	var t = Road.angle(pos)
 	var side = Road.lateral(pos)
 	var push = 0.0
-	if abs(side)>3.25:
+	var edge=8.5 if Road==Port else 5.59
+	if free_drive and Road==Port:
+		if not Port.allowed(pos):
+			pos=origin
+			if impact<=0:
+				hits+=1
+				damage=min(3,damage+1)
+				impact=1
+			speed*=-.18
+	elif abs(side)>edge-2.35:
 		for x in [-WIDTH,WIDTH]:
 			for z in [-LENGTH,LENGTH]:
 				var s = Road.lateral(pos+f*z+right*x)
-				var excess = s-clamp(s,-5.59,5.59)
+				var excess = s-clamp(s,-edge,edge)
 				if abs(excess)>abs(push):
 					push = excess
 	if push!=0:
@@ -118,6 +155,7 @@ func step(gas,pedal,wheel):
 			error -= sign(error)*PI
 		if impact<=0:
 			hits += 1
+			damage=min(3,damage+1)
 			impact = 1.0
 		speed *= clamp(abs(cos(error))*0.96,0.22,0.96)
 		yaw -= 0.42*error
@@ -135,7 +173,7 @@ func suspension(acc,lateral,snap):
 			spring[i] = target
 			vertical[i] = 0.0
 		else:
-			vertical[i] += ((target-spring[i])*[410,332,365][variant]-vertical[i]*[29,25,27][variant])*STEP
+			vertical[i] += ((target-spring[i])*[410,332,365,475,352,395,318][variant]-vertical[i]*[29,25,27,32,24,30,26][variant])*STEP
 			spring[i] += vertical[i]*STEP
 	var front_y = 0.5*(spring[0]+spring[1])
 	var back_y = 0.5*(spring[2]+spring[3])
@@ -147,8 +185,17 @@ func suspension(acc,lateral,snap):
 func test_inputs(tempo=1.0):
 	var t = Road.angle(pos)
 	var look = 6.0+abs(speed)*0.52
-	var aim = Road.at(t+look/Road.radius(t),lane+0.32*sin(t*5))-pos
+	var meters=Road.radius(t)
+	if Road==Port:
+		meters=max(250.0,(Road.at(t+.005)-Road.at(t-.005)).length()*100)
+		look=7.5+abs(speed)*.56
+	var aim = Road.at(t+look/meters,lane+0.32*sin(t*5))-pos
 	var error = wrapf(atan2(-aim.x,-aim.z)-yaw,-PI,PI)
 	var curve = abs(wrapf(Road.direction(t+0.22)-Road.direction(t),-PI,PI))
 	var target = clamp(30-21*curve,14,26)*tempo
+	if Road==Port:
+		var curve2=abs(wrapf(Road.direction(t+.09)-Road.direction(t),-PI,PI))
+		target=clamp(39-35*max(curve2,.72*curve),13,37)*tempo
+		if wrapf(t,0,TAU)>1.36 and wrapf(t,0,TAU)<1.7: target=min(target,17.0)
+	target*=sqrt(traction)
 	return Vector3(clamp((target-speed)*0.85+0.26,0,1),clamp((speed-target)*0.6,0,1),clamp(atan(2*WHEELBASE*sin(error)/look)/lock_angle(),-1,1))

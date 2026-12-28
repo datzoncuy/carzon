@@ -5,6 +5,9 @@ uniform sampler2D relief;
 uniform sampler2D grit;
 uniform sampler2D occluders;
 uniform bool lit=false;
+uniform bool city=false;
+uniform float wet=0.;
+uniform float snowfall=0.;
 uniform float grade=2.0;
 uniform vec3 tint=vec3(1.);
 uniform float hour=1.;
@@ -55,10 +58,14 @@ void fragment(){
  float under=smoothstep(32.52,32.93,station)*(1.-smoothstep(37.24,37.62,station));
  float ribs=1.-smoothstep(.045,.095+spread,abs(fract(station*2.245+across*.034)-.5));
  float shade=max(canopy*.32,under*(.34+.29*ribs));
+ if(city){float angle=atan(-p.z,p.x); under=smoothstep(-1.99,-1.90,angle)*(1.-smoothstep(-1.46,-1.38,angle)); shade=under*(.52+.12*sin(station*2.3));}
  shade+=.19*smoothstep(3.86,5.21,x);
  col*=mix(vec3(1.08,1.03,.95),vec3(.38,.49,.65),shade);
  col=mix(col,vec3(.56,.67,.72),smoothstep(50.0,240.0,d)*.58);
  col*=tint;
+ col=mix(col,vec3(.86,.91,.96)*tint,snowfall*clamp(.58+wear*.5-.73*(1.-smoothstep(.25,.56,grooves)),0.,.9));
+ col=mix(col,col*.54+vec3(.23,.31,.4)*tint*smoothstep(2.,22.,d)*(.46+wear),wet);
+ if(city)col+=vec3(.2,.23,.21)*under*(.6+.4*cos(station*2.3));
  if(hour>1.5){
   float lit_area=1.-smoothstep(1.,6.4,distance(p,focus_point));
   float lights=max(headlights(p.xz,car_a),headlights(p.xz,car_b));
@@ -77,7 +84,7 @@ void fragment(){
   vec3 pavement=OUTPUT_IS_SRGB ? col : pow(max(col,vec3(.0)),vec3(2.2));
   ALBEDO=pavement*.71;
   EMISSION=pavement*.435;
-  ROUGHNESS=clamp(.76+.24*wear-.15*lane,0.54,.98);
+  ROUGHNESS=(1.-.71*wet)*clamp(.76+.24*wear-.15*lane,0.54,.98);
   SPECULAR=0.23;
  }else{
   ALBEDO=vec3(0.0);

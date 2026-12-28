@@ -80,7 +80,8 @@ func _ready():
 		for b in range(-24,24):
 			var p=Vector3(a*28,0,b*28)
 			water.quad(p,p+Vector3.RIGHT*28,p+Vector3(28,0,28),p+Vector3.BACK*28,Color.white)
-	water.emit(self,lake)
+	water_node=water.emit(self,lake)
+	precipitation_pool()
 	add_child(alpine)
 	alpine.peaks()
 	alpine.lift()
@@ -119,9 +120,10 @@ func _collect(node):
 	for child in node.get_children(): _collect(child)
 
 func set_time(index):
+	last_weather=-1.0
 	hour=index
 	beacon.light(hour)
-	lake.set_shader_param("lantern",beacon.origin)
+	lake.set_shader_param("lantern",Vector3(0,-500,0) if city else beacon.origin)
 	tint=[Vector3(1.1,.928,.817),Vector3(1,.997,.994),Vector3(1.055,.714,.535),Vector3(.266,.376,.552)][index]
 	var fog=[Color("f6dcc2"),Color("b2cddb"),Color("e4a07c"),Color("203955")][index]
 	environment.ambient_light_color=[Color("ffe7d2"),Color("deebff"),Color("edb597"),Color("a3c4ff")][index]
@@ -499,6 +501,7 @@ func _crest(t,j):
 
 func update_lod(eye,tier):
 	sky.translation=Vector3(eye.x,eye.y-0.5,eye.z)
+	if city: return
 	if eye.distance_squared_to(last_lod)<2.25 and quality==tier: return
 	beacon.lod(eye,tier)
 	alpine.update_lod(eye,tier)
@@ -511,3 +514,64 @@ func update_lod(eye,tier):
 		var distance=eye.distance_to(c[0])
 		c[1].visible=distance<NEAR[tier]+(5 if c[1].visible else 0)
 		c[2].visible=distance<FAR[tier]+(8 if c[2].visible else 0)
+
+var port=preload("res://harbor.gd").new()
+var city=false
+var local_nodes=[]
+var water_node
+var precipitation=CPUParticles.new()
+var last_weather=-1.0
+func select_map(enabled):
+	if city==enabled: return
+	city=enabled
+	if not port.get_parent():
+		for child in get_children():
+			if child is Spatial and not child in [sky,water_node,sunlight,precipitation]: local_nodes.append(child)
+		add_child(port)
+		port.build(asphalt)
+	for child in local_nodes: child.visible=not city
+	port.visible=city
+	last_lod=Vector3(999,999,999)
+	asphalt.set_shader_param("city",city)
+	lake.set_shader_param("lantern",Vector3(0,-500,0) if city else beacon.origin)
+
+func precipitation_pool():
+	add_child(precipitation)
+	var flake=QuadMesh.new()
+	var mat=B.flat()
+	mat.flags_transparent=true
+	mat.params_billboard_mode=SpatialMaterial.BILLBOARD_ENABLED
+	mat.albedo_color=Color(.81,.9,1,.54)
+	flake.material=mat
+	precipitation.mesh=flake
+	precipitation.emission_shape=CPUParticles.EMISSION_SHAPE_BOX
+	precipitation.emission_box_extents=Vector3(10,3,13)
+	precipitation.direction=Vector3(0,-1,0)
+	precipitation.spread=5
+	precipitation.emitting=false
+
+func atmosphere(weather,eye,forward,tier,under):
+	var q=weather.values
+	var wet=q[1]
+	var snow=q[3]
+	var strength=max(wet,snow)
+	precipitation.translation=eye+forward*7+UP*5
+	precipitation.emitting=strength>.18 and not under
+	var code=weather.index+q[0]*.1+q[2]*.3+tier*10+hour*100
+	if abs(code-last_weather)<.002: return
+	last_weather=code
+	var flakes=snow>.16
+	precipitation.mesh.size=Vector2(.067,.078) if flakes else Vector2(.022,.49)
+	precipitation.initial_velocity=3 if flakes else 15
+	precipitation.lifetime=2.5 if flakes else .78
+	var amount=int((160+96*tier)*(.3+.7*strength))
+	if abs(precipitation.amount-amount)>60: precipitation.amount=amount
+	environment.fog_enabled=tier>0 or q[2]>.1
+	environment.fog_depth_begin=lerp(float([68,137,92,72][hour]),4.0,q[2])
+	environment.fog_depth_end=lerp(float([780,1120,890,644][hour]),86.0,q[2])
+	environment.fog_depth_curve=lerp([1.62,2.65,1.84,1.8][hour],.82,q[2])
+	sunlight.light_energy=[1.3,1.03,1.46,.54][hour]*(1-.58*q[0])
+	for m in panels:
+		if m.shader==preload("res://basin_sky.shader"): m.set_shader_param("cloud_cover",q[0])
+	asphalt.set_shader_param("wet",wet)
+	asphalt.set_shader_param("snowfall",snow)
