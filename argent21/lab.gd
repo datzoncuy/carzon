@@ -187,7 +187,7 @@ func start():
 	g.cfg.car=car
 	g.auto_drive=not manual
 	g.qa="lab"
-	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.6.0-p34 (13)",
+	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.7.0-p35 (14)",
 		"map":g.MAPS[o.map],"weather":g.race.weather.NAMES[o.weather],"weather_mode":g.race.weather.MODES[o.climate],
 		"camera":g.CAMERAS[o.camera],"controls":g.CONTROLS[o.control] if manual else "INTERNAL",
 		"transmission":"MANUAL" if manual and o.manual else "AUTO","seed":number,
@@ -210,7 +210,7 @@ func begin_row():
 	g.metrics.duration=seconds*1000000
 	g.next_test()
 	g.shot=selection!=5
-	if selection==2: Engine.target_fps=120
+	if selection==2: g.apply_cap(120)
 	if choice==7:
 		g.world.msaa=Viewport.MSAA_2X
 		g.world.fxaa=false
@@ -238,7 +238,9 @@ func begin_row():
 	last_camera=-1
 	var size=g.world.size
 	row={"profile":g.hud.LEVELS[g.cfg.quality],"render":str(size),"scale":size.y/g.screen.y,
-		"cap":Engine.target_fps,"fxaa":g.world.fxaa,"msaa":g.world.msaa,"adaptive_changes":0,
+		"cap":Engine.target_fps,"cap_policy":"stress" if selection==2 else ("custom" if g.cfg.options.fps else "profile"),
+		"display_hz":NA,"physics_hz":Engine.iterations_per_second,"assist_pct":[0,60,82,100][g.cfg.options.assist] if manual else 0,
+		"drift_peak_deg":0.0,"fxaa":g.world.fxaa,"msaa":g.world.msaa,"adaptive_changes":0,
 		"min_scale":size.y/g.screen.y,"resolution_log":[[0,str(size)]],
 		"sensor_ms":0.0,"sensor_max_ms":0.0,"store_ms":0.0,"store_max_ms":0.0,
 		"sensor_source":"android_async" if bridge else NA,"worker_max_ms":NA,"pss_max_ms":NA,
@@ -457,7 +459,11 @@ func snapshot():
 func tick():
 	var now=OS.get_ticks_usec()
 	elapsed=(now-g.metrics.started)/1000000.0
+	if manual and g.race.player.slide>0: row.drift_peak_deg=max(row.drift_peak_deg,abs(rad2deg(g.race.player.drift)))
 	if elapsed>=next_render:
+		if not g.testing and Engine.has_singleton("CarzonLab"):
+			var hz=Engine.get_singleton("CarzonLab").displayHz()
+			if hz>0: row.display_hz=hz/1000.0
 		next_render=elapsed+1
 		var calls=Performance.get_monitor(Performance.RENDER_DRAW_CALLS_IN_FRAME)
 		var vertices=Performance.get_monitor(Performance.RENDER_VERTICES_IN_FRAME)
@@ -544,7 +550,7 @@ func advice():
 	if choice!=0 or report.status!="COMPLETE" or selection>=4: return "Tidak dinilai"
 	var pick="Coba profil lebih rendah atau ulangi setelah dingin"
 	for r in report.rows:
-		var target=min(60,r.cap)
+		var target=r.cap
 		if not qualifies(r,target): continue
 		if not r.thermal_max is String and r.thermal_max>=2: continue
 		if not r.battery_max_c is String and r.battery_max_c>=42: continue

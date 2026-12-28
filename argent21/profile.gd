@@ -53,8 +53,8 @@ func store():
 		if dir.rename(path,path+".bak")!=OK: return false
 	return dir.rename(path+".new",path)==OK
 
-const CAPS={"map":1,"laps":5,"difficulty":3,"traffic":1,"weather":5,"climate":2,"camera":3,"control":2,"manual":1,"sensitivity":4,"deadzone":4,"volume":5,"wheel_side":1}
-var options={"map":0,"laps":1,"difficulty":1,"traffic":1,"weather":0,"climate":0,"camera":0,"control":0,"manual":0,"sensitivity":2,"deadzone":1,"volume":4,"wheel_side":0}
+const CAPS={"map":1,"laps":5,"difficulty":3,"traffic":1,"weather":5,"climate":2,"camera":3,"control":2,"manual":1,"sensitivity":4,"deadzone":4,"volume":5,"wheel_side":1,"assist":3,"fps":4}
+var options={"map":0,"laps":1,"difficulty":1,"traffic":1,"weather":0,"climate":0,"camera":0,"control":0,"manual":0,"sensitivity":2,"deadzone":1,"volume":4,"wheel_side":0,"assist":0,"fps":0}
 var kits=[{},{},{},{},{},{},{}]
 var records={}
 const PARTS={"finish":2,"wheel":3,"rim":6,"caliper":6,"spoiler":2,"body":1,"height":1,"tint":3}

@@ -165,3 +165,6 @@ Integration phase-3.5-racing-city-refinement based on verified 7e2d47f (P34 rele
 
 ### Wave 2 • after d2892bd
 Twelve dry grid runs (Hard with 3 starting gaps, Normal/Easy/Expert, both routes) clear of AI rail hits after limiting lateral transitions at speed. Contact still possible. Port has continuous street parcel rails, botanical atlas, original profile-derived static cars, facade strips, shaped furniture, plaza and bridge illumination. Inspector excludes light cones and contact decals. Actual P31 simulation passed including handoff and moving shaft tracking in place of P34's no-lock expectation. Private proof/clean and proof/art are internal tuning outputs. Final capture and signing pending.
+
+### Waves 3–4 • after 6ab4d24
+Integrated 60 Hz progressive lever drift, skid ring, manual-priority Auto Gas, per-profile or 30/60/90/120 cap, OS refresh request and asynchronous read in Lab. Tested native GLES2 fixture, 7 chassis drift/recovery, old defaults, new save, six-car cadence, inspector parking and lighthouse. Signed P34 Player APK signer matched the existing owner credential. Next run the full gate with both renderers and 4 unsigned release variants at 0.7.0-p35 code 14. No public release before validation. Never place private production reports or signing credentials in Git.

@@ -37,10 +37,10 @@ static func render(l,h):
 		h.button("advanced",x+w-490,23,154,52,"SIAP" if l.advanced else "SKENARIO",l.advanced)
 		if l.advanced:
 			var o=l.settings
-			var keys=["map","grid","difficulty","role","weather","climate","camera","control","manual","seed"]
-			var names=[g.MAPS[o.map],"%d MOBIL"%l.racers,"AI   /   "+g.race.Brain.LEVELS[o.difficulty],"AI 1   /   "+("ACAK" if l.role<0 else g.race.Brain.ROLES[l.role]),g.race.weather.NAMES[o.weather],g.race.weather.MODES[o.climate],g.CAMERAS[o.camera],g.CONTROLS[o.control],"MANUAL" if o.manual else "OTOMATIS","SEED   /   %d"%l.number]
+			var keys=["map","grid","difficulty","role","weather","climate","camera","control","manual","seed","fps","assist"]
+			var names=[g.MAPS[o.map],"%d MOBIL"%l.racers,"AI   /   "+g.race.Brain.LEVELS[o.difficulty],"AI 1   /   "+("ACAK" if l.role<0 else g.race.Brain.ROLES[l.role]),g.race.weather.NAMES[o.weather],g.race.weather.MODES[o.climate],g.CAMERAS[o.camera],g.CONTROLS[o.control],"MANUAL" if o.manual else "OTOMATIS","SEED   /   %d"%l.number,"FPS   /   "+["PROFIL","30","60","90","120"][o.fps],"AUTO GAS   /   "+["OFF","60%","82%","100%"][o.assist]]
 			h.txt(x,137,"SKENARIO",48,h.MILK,true)
-			for i in range(keys.size()): h.button(keys[i],x+(i%2)*w*.5,155+int(i/2)*64,w*.5-6,58,names[i]+"   ›")
+			for i in range(keys.size()): h.button(keys[i],x+(i%2)*w*.5,151+int(i/2)*55,w*.5-6,49,names[i]+"   ›")
 			h.txt(x,508,"Kontrol dan transmisi mengikuti pilihan pada Quick Manual. Modifikasi mengikuti garasi.",16,h.MUTE)
 			h.txt(x,543,"Lighthouse memakai Lake Argent. Multi, Overtake dan Lighthouse memakai 6 mobil.",16,h.TEAL)
 			return

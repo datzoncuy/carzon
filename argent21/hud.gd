@@ -170,8 +170,10 @@ func options():
 		var actions=["control","manual","camera","volume","sensitivity","deadzone","wheel_side","calibrate"]
 		var labels=[g.CONTROLS[o.control],"MANUAL" if o.manual else "OTOMATIS",g.CAMERAS[o.camera],"VOL  %d%%"%(o.volume*20),"SENS   %d"%(o.sensitivity+1),"ZONA   %d"%o.deadzone,"POS   %d"%(o.wheel_side+1),"KALIBRASI"]
 		for j in range(8): button(actions[j],x-300+(j%4)*151,309+int(j/4)*57,146,51,labels[j])
-		txt(x-299,442,"Tahan REM untuk mundur. TILT kembali ke tombol bila sensor kosong.",15,MUTE)
-	button("back",x-300,460,600,65,"LANJUT" if g.state=="pause" else "KEMBALI",true,true)
+		button("assist",x-300,421,295,48,"AUTO GAS    /    "+["OFF","60%","82%","100%"][o.assist],o.assist>0)
+		button("fps",x+4,421,295,48,"TARGET FPS    /    "+["PROFIL","30","60","90","120"][o.fps])
+		txt(x-299,492,"REM ditahan untuk mundur. GAS untuk maju lagi. Target FPS mengikuti batas HP.",14,MUTE)
+	button("back",x-300,499,600,49,"LANJUT" if g.state=="pause" else "KEMBALI",true,true)
 
 func results():
 	box(-width,-600,width*3,1800,Color(0.01,0.032,0.05,0.59))
@@ -232,6 +234,9 @@ func play():
 		for i in [-1,1]:
 			var root=Vector2(x+i*126,529)
 			draw_line(root,root+Vector2.UP.rotated(1.2*sin(race.ticks*.097))*240,INK,4,true)
+	if g.qa=="":
+		button("assist",width-m-175,88,175,44,"AUTO GAS  "+["OFF","60%","82%","100%"][o.assist],o.assist>0)
+	button("drift",width-m-334,320 if width<1020 else 391,97,68,"DRIFT",held.values().has("drift"))
 	button("brake",width-m-228,437,103,115,"REM / R")
 	button("gas",width-m-116,403,116,149,"GAS",false,true)
 	if held.values().has("gas"): box(width-m-112,544,85,3,MILK)
@@ -257,7 +262,7 @@ func touch(id,position,pressed,drag=false):
 		if key=="wheel":
 			held[id]=key
 			g.wheel_input=clamp((zones[key].position.x+94-p.x)/72.0,-1,1)
-		elif key in ["left","right","gas","brake"]:
+		elif key in ["left","right","gas","brake","drift"]:
 			held[id]=key
 		elif not drag:
 			g.command(key)

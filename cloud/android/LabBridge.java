@@ -25,7 +25,50 @@ public final class LabBridge extends Godot.SingletonBase implements SensorWorker
     }
     private LabBridge(Activity a) {
         activity = a;
-        registerClass("CarzonLab", new String[]{"sdk", "sample", "snapshot", "shareText", "saveFile"});
+        registerClass("CarzonLab", new String[]{"sdk", "sample", "snapshot", "shareText", "saveFile", "requestRefresh", "displayHz"});
+    }
+    // Never query WindowManager or wait on the UI thread in the render loop.
+    // A window preference is a hint, not evidence of delivered frame rate.
+    private volatile int refreshMilliHz;
+    private volatile boolean reading;
+    private void readDisplay() {
+        try {
+            float hz = activity.getWindowManager().getDefaultDisplay().getRefreshRate();
+            refreshMilliHz = hz > 0 ? Math.round(hz * 1000) : 0;
+        } catch (RuntimeException ignored) { refreshMilliHz = 0; }
+    }
+    public int displayHz() {
+        if (!reading) {
+            reading = true;
+            activity.runOnUiThread(() -> {
+                try { readDisplay(); } finally { reading = false; }
+            });
+        }
+        return refreshMilliHz;
+    }
+    public void requestRefresh(final int target) {
+        activity.runOnUiThread(() -> {
+            try {
+                android.view.Window window = activity.getWindow();
+                android.view.WindowManager.LayoutParams p = window.getAttributes();
+                // Reset previous requests, avoid unsupported or resolution-changing modes.
+                p.preferredRefreshRate = 0;
+                if (Build.VERSION.SDK_INT >= 23 && target > 60) {
+                    android.view.Display display = activity.getWindowManager().getDefaultDisplay();
+                    android.view.Display.Mode current = display.getMode();
+                    float best = 0;
+                    for (android.view.Display.Mode m : display.getSupportedModes()) {
+                        if (m.getPhysicalWidth() != current.getPhysicalWidth() ||
+                            m.getPhysicalHeight() != current.getPhysicalHeight()) continue;
+                        float rate = m.getRefreshRate();
+                        if (rate + .6f >= target && (best == 0 || rate < best)) best = rate;
+                    }
+                    p.preferredRefreshRate = best;
+                }
+                window.setAttributes(p);
+            } catch (RuntimeException ignored) { /* OS default remains valid */ }
+            readDisplay();
+        });
     }
     public int sdk() { return Build.VERSION.SDK_INT; }
     public int thermal() {

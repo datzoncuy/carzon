@@ -2,6 +2,9 @@ extends Node
 var R=preload("res://road.gd")
 const Coach=preload("res://coach.gd")
 var cfg=preload("res://profile.gd").new()
+var aid=preload("res://driver.gd").new()
+var skid=preload("res://skids.gd").new()
+const FPS=[0,30,60,90,120]
 var race=preload("res://race.gd").new()
 var valley=preload("res://valley.gd").new()
 var markers=preload("res://markers.gd").new()
@@ -107,6 +110,7 @@ func _ready():
 	poses=[player_pose,cpu_pose,Pose.new(),Pose.new(),Pose.new(),Pose.new()]
 	views=race.grid.duplicate()
 	world.add_child(camera)
+	world.add_child(skid)
 	camera.current=true
 	camera.near=0.12
 	camera.far=765
@@ -146,9 +150,14 @@ func set_time(hour):
 	for model in cars: model.set_time(cfg.daytime,valley.tint,valley.sun_dir)
 	hud.update()
 
+func apply_cap(limit):
+	Engine.target_fps=limit
+	if Engine.has_singleton("CarzonLab"):
+		Engine.get_singleton("CarzonLab").requestRefresh(limit)
+
 func set_quality(level):
 	cfg.quality=int(clamp(level,0,4))
-	Engine.target_fps=CAPS[cfg.quality]
+	apply_cap(FPS[cfg.options.fps] if cfg.options.fps else CAPS[cfg.quality])
 	zoom=1.0
 	frames=0
 	window=0
@@ -210,6 +219,8 @@ func change(next):
 	picker_touch=-1
 	cut_motion()
 	state=next
+	if next!="play": aid.clear()
+	skid.visible=next in ["play","pause","results"]
 	plate_entry.visible=state=="custom"
 	paint_picker.visible=state=="custom"
 	if state=="custom":
@@ -265,6 +276,8 @@ func save():
 		dropped=true
 
 func configure_grid(size):
+	aid.clear()
+	skid.reset()
 	var o=cfg.options
 	valley.select_map(o.map==1)
 	markers.visible=not valley.city
@@ -312,6 +325,7 @@ func change_option(key):
 	o[key]=(o[key]+1)%(cfg.CAPS[key]+1)
 	if key=="laps": o.laps=max(1,o.laps)
 	if key in ["weather","climate","map"]: configure_preview()
+	if key=="fps": set_quality(cfg.quality)
 	if key=="control": tilt_zero=Input.get_accelerometer().x
 	save()
 
@@ -390,6 +404,8 @@ func command(key):
 		"reset":
 			if state=="play":
 				race.restore(0)
+				aid.clear()
+				skid.reset()
 				cut_motion()
 				message="RESET" if free else "RESET    +2 dtk"
 				timer=75
@@ -510,10 +526,13 @@ func _physics_process(_dt):
 	for i in range(race.count): poses[i].remember(race.grid[i])
 	if qa=="lab": lab.before_step()
 	var axes=race.player.test_inputs() if auto_drive else hud.axes()
+	if not auto_drive:
+		axes=aid.apply(race,axes,hud.held.values().has("drift") or Input.is_key_pressed(KEY_SPACE),cfg.options.assist)
 	if qa=="lab" and lab.selection==6: axes=lab.lighthouse_inputs(race,axes)
 	if qa=="lab" and lab.selection==10: axes=lab.free_inputs(race,axes)
 	if qa=="lab" and lab.selection==8: axes=lab.rival_inputs(race,axes)
 	race.step(axes)
+	if not auto_drive and cfg.quality>0: skid.sample(race.player)
 	if race.invalid:
 		if qa=="lab":
 			lab.finish("INVALID ROUTE")
@@ -695,7 +714,7 @@ func next_test():
 	contacts=0
 	impacts=0
 	set_quality(queue.pop_front())
-	if qa=="pressure": Engine.target_fps=120
+	if qa=="pressure": apply_cap(120)
 	capture_started=OS.get_ticks_usec()
 	start_race(true)
 	metrics.begin(OS.get_ticks_usec())

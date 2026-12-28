@@ -40,6 +40,9 @@ var throttle = 0.0
 var wheel_radians = 0.0
 var distance = 0.0
 var variant = 0
+var handbrake=false
+var slide=0.0
+var slide_side=0.0
 var requested_speed=0.0
 var drift = 0.0
 var yaw_rate = 0.0
@@ -51,6 +54,9 @@ func reset(t=0.0):
 	pos = Road.at(t,lane)
 	damage=0
 	selected_gear=1
+	handbrake=false
+	slide=0
+	slide_side=0
 	yaw_rate=0
 	drift=0
 	accel=0
@@ -113,13 +119,30 @@ func step(gas,pedal,wheel):
 			speed = clamp(speed+(gas*drive+acc)*STEP,-8.3,TOP[variant])
 	accel=lerp(accel,(speed-old)/STEP,0.23)
 	load_front=clamp([0.48,0.54,0.58,.43,.51,.56,.55][variant]-accel*0.018,0.27,0.76)
+	# Rear axle breakaway. Grip and mass limit rotation, countersteer
+	# arrests yaw, and tyre recovery continues after the lever is released.
+	var release=handbrake and speed>5 and not brake
+	var entry=smoothstep(5.0,14.0,speed)*smoothstep(.09,.61,abs(steer))
+	if release and slide<.04 and entry>.01: slide_side=sign(steer)
+	var counter=max(0,-steer*slide_side)
+	var loose=clamp(1.14-.016*GRIP[variant]+(1-traction)*.23,.75,1.15)
+	slide=move_toward(slide,entry*loose if release and counter==0 else 0.0,STEP*(2.44 if release else 1.87)+counter*.07)
+	if release: speed=max(0,speed-STEP*(2.72+slide*1.68))
 	var wanted = speed*tan(steer*lock_angle())/WHEELBASE
 	var available=grip*sqrt(max(0.23,1.0-pow(accel/grip,2)))
 	var limit=available/max(1.0,abs(speed))
 	yaw_rate=lerp(yaw_rate,clamp(wanted,-limit,limit),[0.32,0.245,0.36,.38,.30,.317,.222][variant])
 	var rate=yaw_rate
+	if slide>0.0:
+		var balance=[.77,.65,.55,.72,1.0,.48,.91][variant]
+		var extra=slide*balance*slide_side*min(.56,limit*.76)*clamp(1440.0/MASS[variant],.78,1.13)
+		rate=clamp(yaw_rate+extra,-1.32,1.32)
 	slip=lerp(slip,clamp(abs(wanted-rate)*abs(speed)/grip,0,1),0.22)
 	drift=lerp(drift,sign(rate)*slip*[0.13,0.24,0.09,.12,.46,.085,.32][variant],0.13)
+	if slide>0:
+		var peak=[.31,.26,.22,.30,.48,.20,.39][variant]
+		slip=max(slip,slide*.91)
+		drift=lerp(drift,slide_side*peak*slide,.28)
 	yaw = wrapf(yaw+rate*STEP,-PI,PI)
 	var origin=pos
 	pos += forward().rotated(Vector3.UP,-drift)*speed*STEP
@@ -150,6 +173,8 @@ func step(gas,pedal,wheel):
 				if abs(excess)>abs(push):
 					push = excess
 	if push!=0:
+		slide=0
+		drift=0
 		pos -= Vector3(cos(t),0,-sin(t))*(push+sign(push)*0.025)
 		var error = wrapf(yaw-Road.direction(t),-PI,PI)
 		if abs(error)>PI/2:
