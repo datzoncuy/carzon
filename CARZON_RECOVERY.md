@@ -171,3 +171,6 @@ Integrated 60 Hz progressive lever drift, skid ring, manual-priority Auto Gas, p
 
 ### Wave 5 • packaging gate after 9daa802
 The first CI run passed the runtime tests on both renderers but failed the 16-texture gate. An independent Android export-pack reproduced omission of the new coast atlas and three shaders from the scenes-only export. Added explicit export globs to all four presets and byte checks for every shader plus compiled script and atlas checks. Local export-pack verified. No changes to simulation or rendering source since the matched captures. Never sign the first artifacts.
+
+### Wave 5 • wet surface regression after 77654cd
+Packaging and tests succeeded in Actions 52278033697 and local payload verification. Additional two-lap Hard runs with a leading player exposed repeated Bravon rail impacts in Port snow (seed 87). Keep these unsigned test artifacts out of distribution. Reduce the rate of lane changes, reserve acceleration grip and coast near the rail in reduced traction on Port for Hard and Expert. Eight Port runs with seeds 32,55,66,87 on heavy rain and snow reached 28 gates for all six entries without sampled AI rail strikes. Added a 2700-tick snow regression. Dry tuning, both maps' art and inspector captures are unchanged. Rebuild required because this changes the shipped AI.

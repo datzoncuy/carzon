@@ -28,6 +28,8 @@ func racing_inputs(r,me,pace):
 	var bend=r.pace_map.curvature[k]
 	var speed_limit=lerp(envelope[k],envelope[(k+1)%r.pace_map.N],fposmod(index,1.0))
 	target_speed=min(me.TOP[me.variant],speed_limit*sqrt(me.traction)*clamp(1+(pace-1)*.62,.88,1.0 if me.GRIP[me.variant]<12 else 1.032))
+	if r.port and me.traction<1:
+		target_speed*=1.0-0.34*(1.0-me.traction)
 	if me.GRIP[me.variant]<12:
 		# Leave recovery grip for the heavier and oversteering chassis.
 		target_speed*=1.0-.09*smoothstep(.16,.62,abs(me.steer))
@@ -36,6 +38,8 @@ func racing_inputs(r,me,pace):
 	var aim=r.R.at(next,me.lane)-me.pos
 	var error=wrapf(atan2(-aim.x,-aim.z)-me.yaw,-PI,PI)
 	var steer=clamp(atan(2*me.WHEELBASE*sin(error)/max(3.0,aim.length()))/me.lock_angle(),-1,1)
+	if r.port and me.traction<1 and (abs(r.R.lateral(me.pos))>5.7 or me.impact>0):
+		return Vector3(0 if me.speed>4 else .32,0,steer)
 	var diff=target_speed-me.speed
 	return Vector3(clamp(.55+diff*.69,0,1),clamp(-diff*.57,0,1),steer)
 
@@ -135,6 +139,9 @@ func drive(r,i):
 	if r.ticks==1 or (r.ticks+3*i)%delay==0: decide(r,i)
 	var lateral_speed=2.3+style*1.9
 	if not envelope.empty(): lateral_speed*=1.0-.56*smoothstep(24.0,37.0,me.speed)
+	if r.port and not envelope.empty() and me.traction<1:
+		# Leave grip for braking and steering when crossing lanes on wet pavement.
+		lateral_speed*=me.traction*me.traction
 	me.lane=move_toward(me.lane,goal,lateral_speed/60.0)
 	var pace=tempo*(.72 if r.free_drive else 1.0)
 	if role==4 and sin(.013*r.ticks+wiggle)>.96: pace*=.88

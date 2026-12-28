@@ -79,7 +79,21 @@ func race_clock():
 			expect(race.ticks==480 and result==expected,"identical fixed steps")
 		print("CLOCK ",city," ",expected)
 
+# Port snow exposed repeated rail strikes by the V8 on the first hairpin.
+func snow_entry():
+	var r=Race.new()
+	r.begin(4,true,6,2,2,87)
+	r.weather.begin(5,0,87)
+	r.player.reset(.42)
+	r.current[0]=.42
+	r.last[0]=.42
+	for k in range(2700): r.step(r.player.test_inputs())
+	for i in range(1,6):
+		expect(r.grid[i].hits==0 and r.minds[i].ticks_driven==2700,"snow approach")
+		expect(r.current[i]>1.4,"snow pace")
+
 func run():
+	snow_entry()
 	handling()
 	race_clock()
 	var g=preload("res://main.tscn").instance()
