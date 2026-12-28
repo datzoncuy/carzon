@@ -50,21 +50,21 @@ func gear():
 	return -1 if speed < -0.12 else int(clamp(1+floor(speed/9.0),1,6))
 
 func rpm():
-	return 915.0 + abs(speed)/(1+0.7*(abs(gear())-1))*[387,322][variant] + throttle*540
+	return 915.0 + abs(speed)/(1+0.7*(abs(gear())-1))*[387,322,427][variant] + throttle*540
 
 func lock_angle():
-	return [0.56,0.49][variant]/(1+abs(speed)*0.095)
+	return [0.56,0.49,0.59][variant]/(1+abs(speed)*0.095)
 
 # A bicycle model with speed-dependent rack, gravity, rolling and aero losses.
 func step(gas,pedal,wheel):
-	steer = move_toward(steer,clamp(wheel,-1,1),STEP*([3.8,2.92][variant] if wheel else 5.0))
+	steer = move_toward(steer,clamp(wheel,-1,1),STEP*([3.8,2.92,4.35][variant] if wheel else 5.0))
 	throttle = gas
 	brake = pedal > 0.0
 	var old = speed
 	var slope = (Road.floor_at(pos+forward())-Road.floor_at(pos-forward()))*0.5
 	var acc = -sign(speed)*(0.42+speed*speed*0.0029)-slope*9.81
 	var shoulder=clamp((abs(Road.lateral(pos))-3.78)*1.6,0.0,1.0)
-	var grip=[12.9,11.85][variant]*(1.0-0.25*shoulder)
+	var grip=[12.9,11.85,13.6][variant]*(1.0-0.25*shoulder)
 	# Reduced combined traction during braking and on the dusty shoulder.
 	var brake_limit=grip*sqrt(max(0.29,1-pow(clamp(speed*yaw_rate/grip,-0.93,0.93),2)))
 	if brake:
@@ -81,17 +81,17 @@ func step(gas,pedal,wheel):
 		elif abs(speed)<0.08 and gas==0:
 			speed = 0.0
 		else:
-			var drive=min(grip*(1.26-load_front),[8.65,10.8][variant]-min(abs(speed)*0.116,5.2))
-			speed = clamp(speed+(gas*drive+acc)*STEP,-8.3,[41,46][variant])
+			var drive=min(grip*(1.26-load_front),[8.65,10.8,7.95][variant]-min(abs(speed)*0.116,5.2))
+			speed = clamp(speed+(gas*drive+acc)*STEP,-8.3,[41,46,38][variant])
 	accel=lerp(accel,(speed-old)/STEP,0.23)
-	load_front=clamp([0.48,0.54][variant]-accel*0.018,0.27,0.76)
+	load_front=clamp([0.48,0.54,0.58][variant]-accel*0.018,0.27,0.76)
 	var wanted = speed*tan(steer*lock_angle())/WHEELBASE
 	var available=grip*sqrt(max(0.23,1.0-pow(accel/grip,2)))
 	var limit=available/max(1.0,abs(speed))
-	yaw_rate=lerp(yaw_rate,clamp(wanted,-limit,limit),[0.32,0.245][variant])
+	yaw_rate=lerp(yaw_rate,clamp(wanted,-limit,limit),[0.32,0.245,0.36][variant])
 	var rate=yaw_rate
 	slip=lerp(slip,clamp(abs(wanted-rate)*abs(speed)/grip,0,1),0.22)
-	drift=lerp(drift,sign(rate)*slip*[0.13,0.24][variant],0.13)
+	drift=lerp(drift,sign(rate)*slip*[0.13,0.24,0.09][variant],0.13)
 	yaw = wrapf(yaw+rate*STEP,-PI,PI)
 	pos += forward().rotated(Vector3.UP,-drift)*speed*STEP
 	wheel_radians = fmod(wheel_radians+speed*STEP/0.345,TAU)
@@ -135,7 +135,7 @@ func suspension(acc,lateral,snap):
 			spring[i] = target
 			vertical[i] = 0.0
 		else:
-			vertical[i] += ((target-spring[i])*[410,332][variant]-vertical[i]*[29,25][variant])*STEP
+			vertical[i] += ((target-spring[i])*[410,332,365][variant]-vertical[i]*[29,25,27][variant])*STEP
 			spring[i] += vertical[i]*STEP
 	var front_y = 0.5*(spring[0]+spring[1])
 	var back_y = 0.5*(spring[2]+spring[3])

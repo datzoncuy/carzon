@@ -13,7 +13,7 @@ func _init():
 	for i in range(1000): length+=Road.at(TAU*i/1000).distance_to(Road.at(TAU*(i+1)/1000))
 	print("Length ",length)
 	expect(Road.at(0).distance_to(Road.at(TAU))<0.0001,"closed curve")
-	for model in range(2):
+	for model in range(3):
 		var v=Car.new()
 		v.variant=model
 		v.reset()

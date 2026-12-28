@@ -20,14 +20,14 @@ void fragment() {
 		b += 0.42*(texture(ripples,p.yx*5.2-TIME*0.021).r-0.5);
 	}
 	vec3 ray=normalize(point-CAMERA_MATRIX[3].xyz);
-	vec3 n=normalize(vec3(a*0.27,1.0,b*0.45));
+	vec3 n=normalize(vec3(a*0.19,1.0,b*0.25));
 	vec3 r=reflect(ray,n);
 	float v=atan(r.x,-r.z)*0.15915494+0.5;
 	vec3 sky=texture(viewmap,vec2(v,clamp(0.5-asin(clamp(r.y,-1.0,1.0))*0.31831,0.04,0.63))).rgb;
 	float fresnel=pow(clamp(1.0+ray.y,0.0,1.0),4.0);
 	float glint=pow(max(0.0,dot(r,normalize(vec3(-0.25,0.34,-1.0)))),210.0);
-	vec3 col=mix(vec3(0.018,0.35,0.39),vec3(0.055,0.195,0.248),fresnel);
-	col=mix(col,sky,0.12+fresnel*0.57*detail)+a*0.08+b*0.07+glint*vec3(1.0,0.88,0.59);
+	vec3 col=mix(vec3(0.012,0.30,0.34),vec3(0.046,0.214,0.29),fresnel);
+	col=mix(col,sky,0.18+fresnel*0.65*detail)+a*0.06+b*0.05+glint*vec3(1.0,0.88,0.59);
 	col+=smoothstep(0.40,0.67,a+b)*0.32*detail;
 	float t=atan(-point.z,point.x);
 	float shore=114.0+14.0*cos(2.0*t)+6.0*sin(3.0*t)-3.0*sin(6.0*t);
@@ -35,6 +35,10 @@ void fragment() {
 	float shallow=1.0-smoothstep(1.0,34.0,max(0.0,surf));
 	col=mix(col,vec3(.13,.54,.49)+.23*a,.48*shallow);
 	if(rich){
+		float chop=texture(ripples,vec2(p.x*3.2+TIME*.025,p.y*12.2-TIME*.068)).r;
+		col+=smoothstep(.55,.91,chop)*.092;
+		float foam=abs(surf-3.6+sin(p.x*8.3+TIME*1.26)*.67+1.8*a+chop);
+		col+=vec3(.33,.43,.39)*(1.-smoothstep(.04,.58,foam))*chop;
 		float sparkle=pow(max(0.0,dot(r,normalize(vec3(.67,.39,-.61)))),110.0);
 		col+=vec3(.89,.78,.52)*sparkle*.68;
 		col+=.18*smoothstep(.45,.64,a+b)*shallow;

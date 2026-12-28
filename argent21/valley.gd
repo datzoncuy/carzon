@@ -17,7 +17,7 @@ var grassbank=B.flat(preload("res://art/aerial_grass_rock-Diffuse.jpg"))
 var dirt=B.flat(preload("res://art/brown_mud_leaves_01-Diffuse.jpg"))
 var extra=[]
 var crown_detail=[]
-var mist_points=[]
+var alpine=preload("res://alpine.gd").new()
 var shade=B.flat(preload("res://art/shade.png"))
 var needles=B.flat(preload("res://art/canopy.png"))
 var rng=RandomNumberGenerator.new()
@@ -37,6 +37,7 @@ func _ready():
 	asphalt.shader=preload("res://tarmac.shader")
 	asphalt.set_shader_param("tar",preload("res://art/asphalt_02-Diffuse.jpg"))
 	asphalt.set_shader_param("relief",preload("res://art/asphalt_02-nor_gl.jpg"))
+	asphalt.set_shader_param("occluders",preload("res://art/canopy.png"))
 	asphalt.set_shader_param("grit",preload("res://art/brown_mud_leaves_01-Diffuse.jpg"))
 	sky=Spatial.new()
 	add_child(sky)
@@ -46,14 +47,18 @@ func _ready():
 		for i in range(128):
 			var a=PI*(i/128.0-1.0+half)
 			var b=PI*((i+1)/128.0-1.0+half)
-			var p=Vector3(sin(a),0,-cos(a))*402
-			var q=Vector3(sin(b),0,-cos(b))*402
+			var p=Vector3(sin(a),0,-cos(a))*552
+			var q=Vector3(sin(b),0,-cos(b))*552
 			for h in range(12):
-				var y=402*tan(0.786*(1.0-h/12.0))-32
-				var v=402*tan(0.786*(1.0-(h+1)/12.0))-32
-				if h==11: v=-53
+				var y=552*tan(0.786*(1.0-h/12.0))-44
+				var v=552*tan(0.786*(1.0-(h+1)/12.0))-44
+				if h==11: v=-74
 				horizon.quad(p+UP*y,q+UP*y,q+UP*v,p+UP*v,Color.white,Vector2(i/128.0,h/12.0),Vector2((i+1)/128.0,(h+1)/12.0))
-		horizon.emit(sky,B.flat(tiles[half]))
+		var clouds=ShaderMaterial.new()
+		clouds.shader=preload("res://basin_sky.shader")
+		clouds.set_shader_param("panorama",tiles[half])
+		clouds.set_shader_param("vapor",preload("res://art/granite.png"))
+		horizon.emit(sky,clouds)
 	lake=ShaderMaterial.new()
 	lake.shader=preload("res://water.shader")
 	lake.set_shader_param("ripples",preload("res://art/wave.png"))
@@ -64,9 +69,12 @@ func _ready():
 			var p=Vector3(a*28,0,b*28)
 			water.quad(p,p+Vector3.RIGHT*28,p+Vector3(28,0,28),p+Vector3.BACK*28,Color.white)
 	water.emit(self,lake)
+	add_child(alpine)
+	alpine.peaks()
+	alpine.lift()
 	for sector in range(20):
 		_sector(sector)
-	_roadside()
+	casters.append(alpine.gallery())
 	_landmarks()
 	var weather=WorldEnvironment.new()
 	weather.environment=environment
@@ -76,15 +84,15 @@ func _ready():
 	environment.ambient_light_color=Color("dce4ff")
 	environment.ambient_light_energy=0.42
 	environment.fog_color=Color("aec6d2")
-	environment.fog_depth_begin=85
-	environment.fog_depth_end=900
+	environment.fog_depth_begin=118
+	environment.fog_depth_end=1080
 	environment.fog_depth_curve=2.75
 	environment.fog_sun_amount=0.08
-	sunlight.rotation_degrees=Vector3(-41,-196,0)
+	sunlight.rotation_degrees=Vector3(-37,-153,0)
 	sunlight.light_color=Color("ffebce")
 	sunlight.light_energy=1.04
 	sunlight.directional_shadow_max_distance=53
-	sunlight.shadow_bias=0.054
+	sunlight.shadow_bias=0.031
 	add_child(sunlight)
 
 func _sector(sector):
@@ -99,27 +107,36 @@ func _sector(sector):
 	var grass=B.new()
 	var ao=B.new()
 	var shade_cards=B.new()
+	var sprays=B.new()
 	var fill=B.new()
 	var verge=B.new()
 	for i in range(sector*16,(sector+1)*16):
 		var t=TAU*i/SEGMENTS
 		var n=TAU*(i+1)/SEGMENTS
 		var v=i*0.25
-		var col=Color.white.darkened(0.035+0.04*sin(9*t))
+		var col=Color.white
 		for side in [-1,1]:
+			# UV keeps the surveyed station. Red encodes the inward side for verge shading.
+			col.r=1.0 if side==-1 else 0.0
 			tar.quad(R.at(t,0),R.at(t,5.22*side),R.at(n,5.22*side),R.at(n,0),col,Vector2(0,v),Vector2(1,v+0.25))
-			if i%6==0:
+			# Recessed fasteners and alternating runoff kerbs on the raised bends.
+			var bend=i%80
+			if bend>=23 and bend<49 and (side==1 if i<160 else side==-1):
+				var stripe=Color("e3dfce") if i%2==0 else Color("cb4828")
+				_strip(paint,t,n,side*4.89,side*5.213,.025,stripe)
+			elif i%6==0:
 				_strip(paint,t,n,side*4.96,side*5.1,0.022,Color("e7ddbb"))
 			# Shoulder and continuous folded steel barriers.
 			verge.quad(R.at(t,5.2*side,-0.006),R.at(t,8*side,-0.12),R.at(n,8*side,-0.12),R.at(n,5.2*side,-0.006),Color("e2d9bd"),Vector2(0,v),Vector2(1,v+0.25))
 			var a=R.at(t,5.68*side)
 			var b=R.at(n,5.68*side)
-			paint.quad(a+UP*0.42,b+UP*0.42,b+UP*0.68,a+UP*0.68,Color("51595b"))
+			paint.quad(a+UP*0.42,b+UP*0.42,b+UP*0.68,a+UP*0.68,Color("384453"))
 			for h in [0.44,0.6]:
 				var lip=Vector3(cos(t),0,-sin(t))*0.051*side
-				paint.quad(a+UP*h-lip,b+UP*h-lip,b+UP*(h+0.06)-lip,a+UP*(h+0.06)-lip,Color("939d9b"))
+				paint.quad(a+UP*h-lip,b+UP*h-lip,b+UP*(h+0.06)-lip,a+UP*(h+0.06)-lip,Color("86939c"))
 			var offset=Vector3(cos(t),0,-sin(t))*0.13*side
-			paint.quad(a+UP*0.683,b+UP*0.683,b+UP*0.683+offset,a+UP*0.683+offset,Color("d0ceba"))
+			paint.quad(a+UP*0.683,b+UP*0.683,b+UP*0.683+offset,a+UP*0.683+offset,Color("b5c1c3"))
+			paint.quad(a+UP*.5,b+UP*.5,b+UP*.565-offset*.33,a+UP*.565-offset*.33,Color("606870"))
 			if i%2==0:
 				paint.box(a+UP*.55-offset*.49,Vector3(.034,.032,.038),Color("53595e"))
 				paint.box(a+offset+UP*0.32,Vector3(0.07,0.42,0.067),Color("757978"))
@@ -150,11 +167,13 @@ func _sector(sector):
 		for j in range(2):
 			var row=1 if j==0 else 8
 			var base=_ledge(t,row)-UP*0.5
-			var h=rng.randf_range(5.4,16.8)
+			var h=rng.randf_range(4.6,15.2)
 			if (i+2*j)%7!=0 and (i%54<35 or j>0):
 				var species=(13*i+7*j+int(sin(i*8.21)*7+8))%4
+				if species==3 and i%2==0: species=1
 				_tree(trees,base,h,species)
 				if j==0:
+					_crowns(sprays,base,h,species,i)
 					bark.box(base+UP*h*.18,Vector3(.105,h*.18,.105),Color("49332a"))
 					if i%3==0: _tree(trees,base+Vector3(0.25,0.0,1.75),2.2+sin(t*74),2)
 					for b in range(7):
@@ -176,9 +195,9 @@ func _sector(sector):
 		for j in range(23):
 			var s=1 if j%2==0 else -1
 			var p=R.at(rng.randf_range(t,n),s*rng.randf_range(5.95,7.96),-0.13)
-			var g=rng.randf_range(0.15,0.53)
+			var g=rng.randf_range(0.24,0.72)
 			var dx=Vector3(cos(t),0,-sin(t))*g*0.112
-			var c=Color("af884d").linear_interpolate(Color("737f43"),rng.randf())
+			var c=Color("d6af67").linear_interpolate(Color("6e9849"),rng.randf())
 			for axis in [dx,dx.rotated(UP,1.57)]:
 				var tip=p+axis*(sin(j*2+i)*2.5)+UP*g
 				grass.vertex(p-axis,Vector2.ZERO,c.darkened(0.44))
@@ -186,6 +205,13 @@ func _sector(sector):
 				grass.vertex(tip,Vector2.ZERO,c.lightened(0.15))
 			if j%6==0:
 				_rock(fill,p,g*0.85)
+		if i%3==0:
+			for k in range(4):
+				var cliff=R.at(t+.004*k,-8.91-.28*k,.17)
+				_rock(fill,cliff-UP*.61,.67+.63*abs(sin(i+k*6.72)))
+				var foot=R.at(t+.006*k,8+R.height(t)*.322+.72*k)
+				foot.y=-.37
+				_rock(cliffs,foot,.64+1.1*abs(sin(i*1.21+k)))
 		if i%40==5:
 			_sign(paint,t)
 	tar.emit(self,asphalt)
@@ -199,6 +225,8 @@ func _sector(sector):
 	var detail=Spatial.new()
 	add_child(detail)
 	grass.emit(detail,flat)
+	var fronds=sprays.emit(detail,fir)
+	if fronds: alpine.fine.append([R.at((sector+.5)*TAU/20),fronds,65])
 	fill.emit(detail,stone)
 	ao.emit(detail,shade)
 	shade_cards.emit(detail,needles)
@@ -216,19 +244,32 @@ func _strip(mesh,t,n,x1,x2,y,c):
 	mesh.quad(R.at(t,x1,y),R.at(t,x2,y),R.at(n,x2,y),R.at(n,x1,y),c)
 
 func _tree(mesh,p,h,i):
-	var w=h*rng.randf_range(0.199,0.331)
+	var w=h*rng.randf_range(.225,.405)*(1.16 if i==2 else 1.0)
 	var spin=fmod(abs(p.x*7+p.z*5),PI)
 	for a in [spin,spin+1.57]:
 		var dx=Vector3(cos(a),0,sin(a))*w
-		mesh.quad(p-dx+UP*h,p+dx+UP*h,p+dx,p-dx,Color("fff5e3").darkened(rng.randf()*0.22),Vector2(i*0.25+0.003,0),Vector2((i+1)*0.25-0.003,1))
+		mesh.quad(p-dx+UP*h,p+dx+UP*h,p+dx,p-dx,Color("fff5d7").darkened(rng.randf()*0.29),Vector2(i*0.25+0.003,0),Vector2((i+1)*0.25-0.003,1))
+
+func _crowns(mesh,p,h,species,index):
+	# Radial boughs break up the crossed distant silhouettes. Crop a canopy lobe.
+	for k in range(7):
+		var az=k*2.4+index*.6
+		var radius=h*(.13-.009*k)
+		var arm=Vector3(cos(az),0,sin(az))*radius
+		var axis=Vector3(-sin(az),0,cos(az))*radius*1.1
+		var root=p+UP*h*(.247+.073*k)
+		var edge=root+arm
+		var rise=UP*radius*1.39
+		var tint=Color("ddd6ae").darkened(.15-.13*cos(az))
+		mesh.quad(root-axis+rise,root+axis+rise,edge+axis-rise*.51,edge-axis-rise*.51,tint,Vector2(species*.25+.015,.19),Vector2(species*.25+.235,.78))
 
 func _rock(mesh,p,size):
-	var top=p+UP*size*0.72
+	var top=p+UP*size*(.71+.21*sin(p.x))+Vector3(.12,0,-.12)*size
 	for i in range(5):
 		var a=Vector3.RIGHT.rotated(UP,i*TAU/5)*size
 		var b=Vector3.RIGHT.rotated(UP,(i+1)*TAU/5)*size
-		mesh.quad(p+a,p+b,top+b*0.51,top+a*0.42,Color("978471").darkened(0.08*i))
-		mesh.quad(top+a*0.42,top+b*0.51,top,top,Color("d1c8ae"))
+		mesh.quad(p+a,p+b,top+b*.53,top+a*.53,Color("928976").darkened(.21+.18*sin(i*1.256+p.x)))
+		mesh.quad(top+a*.53,top+b*.53,top,top,Color("d1c8ae"))
 
 func _sign(mesh,t):
 	var pos=R.at(t,6.05)
@@ -245,29 +286,13 @@ func _sign(mesh,t):
 	for s in [-1,1]:
 		mesh.quad(pos-x*0.46,pos-x*0.05,pos+x*0.43+UP*s*0.56,pos+x*0.02+UP*s*0.56,Color("1a222c"))
 
-func _roadside():
-	# Slender avalanche shed ribs over a short section.
-	var bridge=B.new()
-	for i in range(9):
-		var t=2.61+i*0.037
-		var p=R.at(t,-6.6)
-		var q=R.at(t,6.6)
-		for corner in [p,q]:
-			bridge.box(corner+UP*2.7,Vector3(0.22,3.0,0.25),Color("beb8a9"))
-		var offset=Vector3(sin(t),0,cos(t))*0.48
-		p+=UP*5.42
-		q+=UP*5.42
-		bridge.quad(p,q,q+UP*0.62,p+UP*0.62,Color("686d6e"))
-		bridge.quad(p,q,q+offset,p+offset,Color("3e4345"))
-	casters.append(bridge.emit(self,flat))
-
 func configure(driver,tier):
 	gl3=driver=="GLES3"
 	var lit=gl3 and tier>=2
 	asphalt.set_shader_param("lit",lit)
 	asphalt.set_shader_param("grade",float(tier))
 	fir.set_shader_param("wind",0.25+0.22*tier)
-	sunlight.directional_shadow_max_distance=[24,32,38,48,62][tier]
+	sunlight.directional_shadow_max_distance=[24,32,38,48,52][tier]
 	for item in extra: item.visible=tier>=2
 	environment.fog_enabled=tier>0
 	sunlight.shadow_enabled=lit and tier>=3
@@ -276,6 +301,7 @@ func configure(driver,tier):
 	environment.glow_intensity=0.24
 	environment.glow_bloom=0.018
 	lake.set_shader_param("rich",lit)
+	lake.set_shader_param("detail",[0.26,0.47,0.68,0.9,1.0][tier])
 	for mesh in casters:
 		if mesh: mesh.cast_shadow=GeometryInstance.SHADOW_CASTING_SETTING_DOUBLE_SIDED if lit else GeometryInstance.SHADOW_CASTING_SETTING_OFF
 
@@ -296,10 +322,22 @@ func _landmarks():
 		p.y=0.28 if side>0 else _ledge(t,6).y-1.4
 		var w=3.5+rng.randf()*2.2
 		if side>0:
+			alpine.pontoon(p,w,i)
 			for j in range(-3,4):
 				cabins.box(p+Vector3(j,0,0),Vector3(0.47,0.27,7),pine)
 			cabins.box(p-Vector3(0,0.2,0),Vector3(w+1,0.45,4.3),Color("504f43"))
 		var h=4.1+float(i%3)*0.76
+		for sidewall in [-1,1]:
+			var beam=p+Vector3(0,h-.22,3.117*sidewall)
+			cabins.box(beam,Vector3(w,.194,.125),Color("473833"))
+			for support in [-1,1]:
+				var corner=p+Vector3(support*(w-.19),h*.5,3.081*sidewall)
+				cabins.box(corner,Vector3(.131,h*.5,.108),pine)
+				var beam_end=beam+Vector3(w*.92*support,0,.13*sidewall)
+				alpine.arm(fine,beam_end,beam_end+Vector3(-support*1.38,-1.39,0),.077,pine)
+			for k in range(6):
+				var y=3.11+.17*k
+				if y<h-.4: fine.box(p+Vector3(0,y,sidewall*3.074),Vector3(w,.021,.034),pine)
 		walls.box(p+UP*(h*0.5-0.4),Vector3(w,h*0.5+0.4,3.05),[Color("fffade"),Color("b5a698"),Color("e6cbad")][i%3])
 		cabins.box(p-UP*1.48,Vector3(w+.09,1.7,3.12),Color("645f55"))
 		for s in [-1,1]:
@@ -353,7 +391,7 @@ func _landmarks():
 			var u=t+rng.randf_range(-0.006,0.006)
 			var p=_crest(u,1+l)
 			if p.y>0.8 and density>-1.28:
-				_tree(woods,p-UP*2.4,rng.randf_range(5.4,12.7)+0.91*l,(i+l)%2)
+				_tree(woods,p-UP*2.4,rng.randf_range(4.2,9.6)+1.32*l,(i+l)%2)
 	for i in range(245):
 		var t=i*TAU/245
 		var p=R.at(t,-6.99,-0.31)
@@ -369,6 +407,8 @@ func _landmarks():
 				var v=q+Vector3(sin(i+k*2)*1.53,1.26,cos(i+k*2)*1.53)
 				cabins.quad(q,q+UP*0.22,v+UP*0.09,v,pine)
 				_tree(woods,v-UP*2.1,5.9,2)
+	alpine.lakeside.emit(self,flat)
+	alpine.lakeside=null
 	casters.append(cabins.emit(self,flat))
 	var range_mat=ShaderMaterial.new()
 	range_mat.shader=preload("res://range.shader")
@@ -381,18 +421,19 @@ func _landmarks():
 
 func _crest(t,j):
 	var r=216+19*j+13*sin(t*9)
-	var h=[-6,2.3,5.5,10,16,13,-9][j]
+	var h=[-6,1.2,4.3,8,13,10,-9][j]
 	var relief=1.45*sin(t*5-1.9)+1.04*sin(t*13+j)+0.54*sin(t*37+j)+0.38*sin(t*77-j)+0.26*sin(t*145+j)
-	h+=min(j,4)*relief
+	h+=min(j,4)*relief*.76
 	# A lower bound on the ridgeline hides the panorama seam at water level.
 	if j==4: h=max(15.2+2.4*sin(t*17)+0.65*sin(t*53)+0.44*sin(t*117),h+3.6)
 	if j==6: h=-9
 	return Vector3(cos(t)*r,h,-sin(t)*r)
 
 func update_lod(eye,tier):
+	alpine.update_lod(eye,tier)
 	sky.translation=Vector3(eye.x,eye.y-0.5,eye.z)
 	quality=tier
-	lake.set_shader_param("detail",[0.12,0.35,0.68,0.9,1.0][tier])
+
 	for b in crown_detail:
 		if b[1]: b[1].visible=tier>=3 and eye.distance_to(b[0])<(85 if tier==3 else 135)
 	for c in chunks:

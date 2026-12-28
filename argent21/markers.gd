@@ -22,6 +22,7 @@ func _ready():
 		var gate=B.new()
 		for s in [-1,1]:
 			var a=R.at(t,5.24*s)
+			if i>0: _board(posts,t,s,i)
 			var f=Vector3(sin(t),0,cos(t))
 			var right=Vector3(cos(t),0,-sin(t))
 			var foot=R.at(t,6.22*s,-.26)+f*2.75
@@ -82,3 +83,19 @@ func select(i):
 	for j in range(8):
 		beacons[j].material_override=null
 		beacons[j].mesh.surface_get_material(0).albedo_color=TEAL if j==i%8 else Color("e97c42")
+# Paired timing boards sit on the existing gate, outside the playable lane.
+func _board(mesh,t,s,index):
+	var right=Vector3(cos(t),0,-sin(t))
+	var facing=Vector3(sin(t),0,cos(t))
+	var pos=R.at(t,s*5.76,3.85)+facing*.35
+	var p=pos-right*.52-UP*.66
+	mesh.quad(p,p+right*1.04,p+right*1.04+UP*1.32,p+UP*1.32,COAL)
+	p+=facing*.018
+	mesh.quad(p,p+right*1.04,p+right*1.04+UP*.082,p+UP*.082,TEAL)
+	var mask=[0,6,91,79,102,109,125,7][index]
+	for i in range(7):
+		if not (mask & (1<<i)): continue
+		var center=pos+facing*.032+right*[0,.22,.22,0,-.22,-.22,0][i]+UP*[.444,.22,-.22,-.444,-.22,.22,0][i]
+		var dx=right*(.224 if i in [0,3,6] else .043)
+		var dy=UP*(.041 if i in [0,3,6] else .213)
+		mesh.quad(center-dx-dy,center+dx-dy,center+dx+dy,center-dx+dy,ICE)

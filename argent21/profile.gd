@@ -4,16 +4,19 @@ var car=0
 var quality=2
 var muted=false
 var adaptive=true
-var best=[0.0,0.0]
+var best=[0.0,0.0,0.0]
 
 func load_settings():
 	var cfg=ConfigFile.new()
 	if cfg.load(FILE)!=OK and cfg.load(FILE+".bak")!=OK: return
-	car=int(clamp(int(cfg.get_value("v1","car",0)),0,1))
+	read_values(cfg)
+
+func read_values(cfg):
+	car=int(clamp(int(cfg.get_value("v1","car",0)),0,best.size()-1))
 	quality=int(clamp(int(cfg.get_value("v1","quality",2)),0,4))
 	muted=bool(cfg.get_value("v1","muted",false))
 	adaptive=bool(cfg.get_value("v1","adaptive",true))
-	for i in range(2):
+	for i in range(best.size()):
 		var s=float(cfg.get_value("v1","best"+str(i),0))
 		best[i]=s if s>=10 and s<36000 else 0.0
 
@@ -23,7 +26,7 @@ func store():
 	cfg.set_value("v1","quality",quality)
 	cfg.set_value("v1","muted",muted)
 	cfg.set_value("v1","adaptive",adaptive)
-	for i in range(2): cfg.set_value("v1","best"+str(i),best[i])
+	for i in range(best.size()): cfg.set_value("v1","best"+str(i),best[i])
 	if cfg.save(FILE+".new")!=OK: return false
 	var dir=Directory.new()
 	if dir.file_exists(FILE):

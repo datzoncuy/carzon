@@ -50,10 +50,13 @@ func filename(report,ext):
 
 func summary(d):
 	var text="CARZON %s / %s / %s / %s / %s / %s\n" % [d.version,d.os,d.renderer,d.car,d.scenario,d.status]
+	text+="Diagnosis "+d.get("diagnostic","STANDAR")+" / adaptif "+str(d.adaptive)+"\n"
 	for r in d.rows:
 		text+="%s %s  %.1fs  %.1f FPS  low1 %.1f  p95/99 %.1f/%.1f ms  >50ms %d  baterai %s C  termal %s\n" % [r.profile,r.render,r.seconds,r.fps,r.low1_fps,r.p95_ms,r.p99_ms,r.stalls,str(r.battery_max_c),str(r.thermal_max)]
 	if not d.partial.empty(): text+="Parsial %s / %.1fs / %d interval\n" % [d.partial.profile,d.partial.seconds,d.partial.n]
-	return text+"Saran: "+d.advice+" | Auto internal, bukan uji sentuh."
+	for r in d.rows:
+		text+="MSAA enum %d / FXAA %s / perubahan resolusi %d / sensor maks %.2f ms / simpan maks %.2f ms\n" % [r.msaa,str(r.fxaa),r.adaptive_changes,r.get("sensor_max_ms",0),r.get("store_max_ms",0)]
+	return text+"Saran: "+d.advice+" | Tidak mengukur latensi sentuh."
 
 func export_report(d,ext):
 	var path=filename(d,ext)
@@ -61,8 +64,8 @@ func export_report(d,ext):
 	var f=File.new()
 	if f.open(path,File.WRITE)!=OK: return ""
 	if ext=="csv":
-		var fields=PoolStringArray(["version","id","os","api","engine","gpu","muted","adaptive","renderer","car","scenario","status","requested_s","screen","method","advice"])
-		var keys=PoolStringArray(["profile","render","scale","cap","seconds","n","fps","fps_min","fps_max","low1_fps","min_ms","median_ms","p95_ms","p99_ms","max_ms","over_16_67","over_33_33","stalls","over_100","laps","checkpoints","ai_gates","hits","contacts","resets","pss_peak_kib","engine_peak_bytes","battery_max_c","thermal_max","adaptive_changes","sensors","physics"])
+		var fields=PoolStringArray(["version","id","os","api","engine","gpu","muted","adaptive","manual","diagnostic","renderer","car","scenario","status","requested_s","screen","method","advice"])
+		var keys=PoolStringArray(["profile","render","scale","cap","seconds","n","fps","fps_min","fps_max","low1_fps","min_ms","median_ms","p95_ms","p99_ms","max_ms","over_16_67","over_33_33","stalls","over_100","laps","checkpoints","ai_gates","hits","contacts","resets","pss_peak_kib","engine_peak_bytes","battery_max_c","thermal_max","adaptive_changes","resolution_log","min_scale","msaa","fxaa","sensor_ms","sensor_max_ms","store_ms","store_max_ms","post_sensor_stalls","post_store_stalls","sensors","physics"])
 		var head=PoolStringArray(fields)
 		head.append_array(keys)
 		f.store_csv_line(head)
@@ -70,8 +73,8 @@ func export_report(d,ext):
 		if not d.partial.empty(): rows.append(d.partial)
 		for r in rows:
 			var line=PoolStringArray()
-			for k in fields: line.append(str(d[k]))
-			for k in keys: line.append(JSON.print(r[k]) if k in ["sensors","physics"] and r.has(k) else str(r.get(k,"unavailable")))
+			for k in fields: line.append(str(d.get(k,"unavailable")))
+			for k in keys: line.append(JSON.print(r[k]) if k in ["resolution_log","sensors","physics"] and r.has(k) else str(r.get(k,"unavailable")))
 			f.store_csv_line(line)
 	else:
 		if ext=="txt": f.store_string(summary(d)+"\n\n")

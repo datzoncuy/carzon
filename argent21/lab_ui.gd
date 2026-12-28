@@ -8,6 +8,13 @@ static func render(l,h):
 		var left=max(0,l.seconds+5-l.elapsed)
 		var eta=left+g.queue.size()*(l.seconds+5)
 		var progress=1.0-eta/float(l.total*(l.seconds+5))
+		if l.manual:
+			h.play()
+			h.box(x,390,w,6,h.FOG)
+			h.box(x,390,w*progress,6,h.TEAL)
+			h.panel(h.width*.5-154,339,308,41,h.FOG)
+			h.txt(h.width*.5,367,"UJI MANUAL   /   %d dtk   /   II Stop"%ceil(eta),16,h.MILK,false,1)
+			return
 		h.panel(x,30,w-174,70,h.FOG)
 		h.txt(x+22,59,l.MODES[l.selection].to_upper()+"    /    "+l.row.profile,23,h.MILK,true)
 		h.txt(x+22,84,"%s    %s    /    %s    /    %d FPS" % [g.driver,l.row.render,"PEMANASAN" if l.elapsed<5 else "AUTO",Engine.get_frames_per_second()],16,h.TEAL)
@@ -32,20 +39,23 @@ static func render(l,h):
 			h.button("mode"+str(i),x,165+i*56,a,51,"0%d     %s"%[i+1,l.MODES[i].to_upper()],i==l.selection)
 		h.box(b,165,c,330,Color(0.035,0.08,0.13,0.94))
 		h.box(b,165,c,3,h.TEAL)
-		h.txt(b+20,195,"KETUK UNTUK MENGUBAH",14,h.MUTE)
+		if l.selection==0:
+			h.button("check",b+15,173,c-30,46,"DIAGNOSIS     /     "+l.CHECKS[l.choice]+"    ›")
+		else: h.txt(b+20,195,"KETUK UNTUK MENGUBAH",14,h.MUTE)
 		var s=l.TIMES[l.selection][l.duration_index]
-		h.button("car",b+15,209,c-30,52,"MOBIL     /     "+h.MODELS[l.car]+"    ›")
-		h.button("tier",b+15,268,c-30,52,"SEMUA PROFIL" if l.selection==1 else "GRAFIS     /     "+h.LEVELS[l.tier]+"    ›")
-		h.button("time",b+15,327,c-30,52,"DURASI     /     %d DETIK    ›"%s)
+		h.button("car",b+15,224,c-30,47,"MOBIL     /     "+h.MODELS[l.car]+"    ›")
+		h.button("tier",b+15,276,c-30,47,"SEMUA PROFIL" if l.selection==1 else "GRAFIS     /     "+h.LEVELS[l.tier]+"    ›")
+		h.button("time",b+15,328,c-30,47,"DURASI     /     %d DETIK    ›"%s)
 		h.txt(b+20,413,"Pemanasan 5 dtk   /   Total ~%d dtk"%[(s+5)*(5 if l.selection==1 else 1)],16,h.MUTE)
 		h.button("run",b+15,429,c-30,55,"MULAI UJI    ›",true,true)
-		h.txt(x,537,["Balap otomatis dengan batas FPS profil.","Lima profil, mobil dan rute sama, resolusi tetap per profil.","Beban balap dengan kamera berganti dan batas 120 FPS.","Cek kestabilan jangka panjang. Awasi panas perangkat.","Uji rem, tabrakan, reset, lawan dan finis.","Simpan PNG otomatis dari kamera pada tick 150."][l.selection],18,h.MILK)
+		var description=["Balap otomatis, resolusi tetap dan AA profil.","Auto dengan resolusi adaptif permainan normal.","Resolusi tetap, MSAA dan FXAA mati.","Resolusi tetap, FXAA saja.","PSS hanya di awal dan akhir. Proteksi panas tetap aktif.","Kendarai sendiri pada resolusi tetap. II untuk berhenti.","Kendarai sendiri dengan adaptif. II untuk berhenti."]
+		h.txt(x,537,[description[l.choice],"Lima profil, mobil dan rute sama, resolusi tetap per profil.","Beban balap dengan kamera berganti dan batas 120 FPS.","Cek kestabilan jangka panjang. Awasi panas perangkat.","Uji rem, tabrakan, reset, lawan dan finis.","Simpan PNG otomatis dari kamera pada tick 150."][l.selection],18,h.MILK)
 		h.txt(x,570,l.note if l.note!="" else "Hentikan jika HP panas. Jangan pindah aplikasi saat pengujian.",16,h.FIRE)
 	else:
 		var d=l.store.history[l.page]
 		h.txt(x,132,d.scenario.to_upper(),43,h.MILK,true)
 		h.txt(x+w,130,d.status,25,h.TEAL if d.status=="COMPLETE" else h.FIRE,true,2)
-		h.txt(x,167,d.version+"    /    "+d.renderer+"    /    "+d.car+"    /    #"+d.id,16,h.MUTE)
+		h.txt(x,167,d.version+"    /    "+d.renderer+"    /    "+d.car+"    /    "+d.get("diagnostic","STANDAR")+"    /    #"+d.id,16,h.MUTE)
 		var columns=["PROFIL","RENDER","FPS","1% LOW","P95 ms","P99 ms","LAP"]
 		var offsets=[0.02,0.19,0.40,0.51,0.65,0.79,0.93]
 		h.box(x,187,w,38,h.SOFT)

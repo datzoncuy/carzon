@@ -83,3 +83,27 @@ Commit 2c31a27, run 52122800342: ekspor dan tanda tangan lolos, artefak ditahan 
 ## Phase 2.2 • checkpoint 04 — READY FOR OWNER DEVICE TEST
 Sumber APK 07fd027ae5b5ac2bb7cbe9160d2ce358db9ee9bf. Branch phase-2.2-lab. CI https://github.com/datzoncuy/carzon/actions/runs/52123332503 PASS, artefak 17981591968 (retensi satu hari), verifikasi lokal kedua APK PASS. Lihat docs/P22_REGRESSION.md untuk checksum, cakupan dan batasan. Full Graphics Comparison cloud 5 × 30 detik selesai. docs/P22_OWNER.md memuat langkah HP dan docs/P22_TECHNICAL.md memuat metode. Direktori build lokal berisi APK, demo, gambar, laporan dan verifikasi. Arsip sumber tidak menyertakan produk build atau kunci.
 Berikutnya tunggu hasil pengujian HP dan keputusan pemilik. Jangan merge, menerbitkan rilis, menghapus aplikasi lama atau memulai Phase 3. Titik rollback main b36a949. Bila perlu reproduksi gunakan runner terpisah dengan signing sementara baru, yang dapat berbeda dari pasangan QA ini.
+
+## Phase 3.0 • A • arah produksi
+Izin pemilik menggantikan batas Phase 2.2 sebelumnya. Branch phase-3.0-argent dari 5ba3669, main b36a949 tetap. Rekam 16 pose GLES3 High 1440×810 dengan P30_BASE=1 dan tests/review.gd sebelum perubahan. Selesaikan kendaraan, dunia, diagnosis Ultra, lalu QA dual renderer. Risiko batas GPU Ultra dan tampilan vegetasi. Gate mencakup kamera sama, fisika tiga mobil, validasi aset, APK ARM64 terpisah dan review HP. Rollback melalui checkout terpisah 5ba3669.
+HP pemilik, Infinix HOT 60 Pro GLES3 P22 High 40 detik: 59,07 FPS, P95 18,503 ms, P99 19,403 ms, low1 39,40 FPS, baterai 40,8 °C dan termal 1. Comparison tetap 29,98 / 29,93 / 59,72 / 58,97 / 47,84. Rasa manual sekitar 60 di Ultra belum merupakan hasil pengukuran.
+
+### B • kendaraan
+Setelah b6bea93, Nivra S terhubung ke race, save, suara, garasi dan Lab, 3 model dengan dua LOD, bodywork, kaca dan roda baru. Uji handling tiga model lulus termasuk reset CP3. Kamera pembanding bisa dirender. Berikutnya Lake Argent, Lab dan pembaruan ledger sebelum CI. Jangan gunakan hash P22 untuk perubahan P30.
+
+### C • Lake Argent
+Setelah d563508, pegunungan, atmosfer, air, dahan, galeri, gondola, dermaga, gerbang dan aspal berubah. Pemeriksaan 19 render High memperlihatkan dua masalah awal berupa goresan langit dan bidang salju, sudah diperhalus. Lintasan kedua ditunda sampai beban grafis diuji di HP. Berikutnya uji Ultra dan APK.
+
+### D • diagnosis dan kandidat QA
+Setelah 920a302, Quick menambah variasi terkontrol resolusi, AA, PSS dan kontrol manual. Pencatatan durasi sensor dan penyimpanan tetap menghitung seluruh waktu. Mesh lingkungan diindeks. Paket QA org.carzon.argentqa3 dan org.carzon.argentqa2 terpisah. Uji lokal cloud/build.sh --test-only selesai tanpa kegagalan tes, ada pesan impor lama aerial_grass_rock. Berikutnya gate Android, pemeriksaan APK dari artefak, bukti visual, laporan dan review HP. Belum untuk rilis.
+
+### E • ketepatan laporan
+Kandidat b8cff61 digantikan untuk membedakan label rute manual dan otomatis serta menghitung kedua operasi bila sensor dan simpan terjadi dalam frame yang sama. Penghitung tersebut tidak boleh dijumlahkan. Tes lokal GLES3 P30 termasuk pemeriksaan baru lulus. Gunakan hanya APK dari run setelah koreksi ini.
+
+### F • READY FOR OWNER VISUAL & DEVICE REVIEW
+
+Branch phase-3.0-argent dari 5ba366911104407bf1a4607e83ed6e5b7eeaea73. Main b36a949 tetap. Urutan pemulihan b6bea93 kamera → d563508 kendaraan → 920a302 lingkungan → b8cff61 diagnosis dan QA → dc6b56eb5f79c44973afa8767e892aec4bd69db1 koreksi laporan dan sumber APK. Commit dokumentasi berikutnya hanya menambah laporan dan checkpoint. PR draft https://github.com/datzoncuy/carzon/pull/1 ke phase-2.2-lab. Tidak ada merge atau rilis.
+
+Run https://github.com/datzoncuy/carzon/actions/runs/52128309703 PASS. Artefak 17983568740 berumur satu hari. build/CARZON-P30-GLES3-arm64-qa.apk dan build/CARZON-P30-GLES2-arm64-qa.apk telah diunduh dan diperiksa. Checksum, ID, batas pengujian, pesan impor, cara reproduksi dan hasil lengkap di docs/P30_REGRESSION.md. Desain, metode dan catatan Ultra di docs/P30_DESIGN.md. Ledger docs/ASSETS_P30.csv. Panduan docs/P30_OWNER.md. Bukti lokal di build/p30, termasuk Review.html, Nivra.mp4, before, after, gles2 dan diagnostics. Arsip sumber serta bukti di build, tanpa kunci.
+
+Berikutnya minta hasil High dan pasangan Ultra dengan konfigurasi dicatat, gambar Nivra S, hasil pengujian instalasi dan komentar visual. Periksa P95, P99, low1, skala, AA, temperatur, interval sesudah probe dan beban gameplay. Jangan simpulkan sebab sebelum membandingkan kondisi HP. Status fisik PENDING. Belum ada persetujuan produksi atau lintasan kedua. Pertahankan APK lama dan data pengguna. Untuk rollback gunakan checkout terpisah pada 5ba3669 tanpa menulis ulang riwayat.

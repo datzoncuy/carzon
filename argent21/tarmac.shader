@@ -3,13 +3,14 @@ render_mode cull_disabled, diffuse_lambert;
 uniform sampler2D tar;
 uniform sampler2D relief;
 uniform sampler2D grit;
+uniform sampler2D occluders;
 uniform bool lit=false;
 uniform float grade=2.0;
 varying vec3 p;
 void vertex(){p=VERTEX;}
 void fragment(){
  float x=abs(UV.x)*5.22;
- vec2 tile=UV*vec2(0.78,0.86);
+ vec2 tile=vec2(UV.x*.78+UV.y*.065,UV.y*.86);
  vec3 a=texture(tar,tile).rgb;
  float d=distance(p,CAMERA_MATRIX[3].xyz);
  float spread=clamp(0.009+d*d*0.000051,0.009,0.34);
@@ -17,16 +18,29 @@ void fragment(){
  float stripe=(1.0-smoothstep(0.054-spread,0.054+spread,abs(x-0.109)))*(1.0-smoothstep(35.0,130.0,d));
  float wear=texture(grit,UV*vec2(2.0,1.95)).g;
  float shoulder=smoothstep(4.83,5.23,x+(wear-0.4)*0.34);
- vec3 col=(a*vec3(.69,.76,.86)+vec3(.022,.028,.037));
+ vec3 col=(a*vec3(.79,.80,.82)+vec3(.022,.028,.037));
  float grooves=abs(abs(x-2.34)-0.86);
- col*=0.88+0.14*smoothstep(0.0,0.49,grooves);
+ col*=0.83+0.17*smoothstep(0.0,0.49,grooves);
  if(grade>2.5){
-  float patch=texture(tar,vec2(tile.y*.46,tile.x*.70)).r;
+  float patch=texture(tar,p.xz*.033).r;
   col*=0.86+0.39*patch+0.18*(wear-0.3);
  }
  col=mix(col,vec3(.42,.35,.25)*(wear+.57),shoulder);
  col=mix(col,vec3(.99,.74,.29),stripe*(.75+.25*a.g));
  col=mix(col,vec3(.96,.96,.9),lane*(.79+.21*a.g));
+ // Broad leaf and gallery shade on the ribbon, also on GLES2 without shadow maps.
+ float across=mix(-x,x,COLOR.r);
+ float station=UV.y;
+ float canopy=0.;
+ if(grade>.5){
+  vec2 tc=vec2(.251+.247*fract(station*.86+across*.049),clamp(.61+across*.071,.12,.98));
+  canopy=texture(occluders,tc).a*smoothstep(-2.8,4.2,across+2.7*sin(station*.83));
+ }
+ float under=smoothstep(32.52,32.93,station)*(1.-smoothstep(37.24,37.62,station));
+ float ribs=1.-smoothstep(.045,.095+spread,abs(fract(station*2.245+across*.034)-.5));
+ float shade=max(canopy*.32,under*(.34+.29*ribs));
+ shade+=.19*smoothstep(3.86,5.21,x);
+ col*=mix(vec3(1.08,1.03,.95),vec3(.38,.49,.65),shade);
  col=mix(col,vec3(.56,.67,.72),smoothstep(50.0,240.0,d)*.58);
  if(lit){
   NORMAL=(INV_CAMERA_MATRIX*vec4(0.0,1.0,0.0,0.0)).xyz;
@@ -36,8 +50,8 @@ void fragment(){
   }
   // Keep both lighting paths in the colour space requested by the viewport.
   vec3 pavement=OUTPUT_IS_SRGB ? col : pow(max(col,vec3(.0)),vec3(2.2));
-  ALBEDO=pavement*.62;
-  EMISSION=pavement*.50;
+  ALBEDO=pavement*.71;
+  EMISSION=pavement*.435;
   ROUGHNESS=clamp(.76+.24*wear-.15*lane,0.54,.98);
   SPECULAR=0.23;
  }else{

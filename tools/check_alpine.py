@@ -7,7 +7,7 @@ parser.add_argument("revision")
 arg=parser.parse_args()
 out=root/"build"/"p21"/("r"+arg.revision)
 out.mkdir(exist_ok=True,parents=True)
-ledger="ASSETS_P22.csv"
+ledger="ASSETS_P30.csv"
 with (root/"docs"/ledger).open(encoding="utf-8-sig") as stream:
     rows=list(csv.DictReader(stream))
 for row in rows:
@@ -16,7 +16,7 @@ for row in rows:
 print("Source ledger hashes verified",len(rows))
 records=[]
 for driver in ("GLES2","GLES3"):
-    apk=root/"build"/f"CARZON-P22-{driver}-arm64-qa.apk"
+    apk=root/"build"/f"CARZON-P30-{driver}-arm64-qa.apk"
     sha=hashlib.sha256(apk.read_bytes()).hexdigest()
     assert sha==Path(str(apk)+'.sha256').read_text().split()[0]
     with zipfile.ZipFile(apk) as z:
@@ -24,10 +24,10 @@ for driver in ("GLES2","GLES3"):
         files=z.namelist()
         assert any(b'org/carzon/lab/LabBridge;' in z.read(n) for n in files if n.endswith('.dex'))
         assert b'org.carzon.lab.LabBridge' in z.read('assets/project.binary')
-        for script in ['lab','lab_ui','lab_store','metrics']:
+        for script in ['lab','lab_ui','alpine','coach','valley','lab_store','metrics']:
             assert 'assets/'+script+'.gdc' in files,script
         assert not any(p.endswith(('.pem','.key','.keystore','.jks','.p12','.env')) or p.startswith('assets/tests/') for p in files)
-        for name in ('elara','vanta','wind','gravel','bump','motor'):
+        for name in ('elara','vanta','nivra','wind','gravel','bump','motor'):
             assert z.read('assets/art/'+name+'.raw')==(root/'argent21/art'/(name+'.raw')).read_bytes()
         for name in ('Godot-LICENSE.txt','Godot-COPYRIGHT.txt','Barlow-OFL.txt'):
             assert z.read('assets/licenses/'+name)==(root/'argent21/licenses'/name).read_bytes()

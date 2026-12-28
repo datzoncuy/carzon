@@ -12,7 +12,7 @@ var lab=preload("res://lab.gd").new()
 var camera=Camera.new()
 var world=Viewport.new()
 var output=TextureRect.new()
-var cars=[Coach.new(),Coach.new()]
+var cars=[Coach.new(),Coach.new(),Coach.new()]
 var driver=""
 var screen=Vector2.ZERO
 var state="garage"
@@ -62,7 +62,7 @@ func _ready():
 	add_child(world)
 	world.add_child(valley)
 	world.add_child(markers)
-	for i in range(2):
+	for i in range(cars.size()):
 		world.add_child(cars[i])
 		cars[i].build(i)
 	world.add_child(camera)
@@ -184,7 +184,7 @@ func command(key):
 		save()
 		return
 	match key:
-		"model0","model1":
+		"model0","model1","model2":
 			cfg.car=int(key.right(5))
 			open_garage()
 			save()
@@ -281,6 +281,9 @@ func _physics_process(_dt):
 	if qa=="lab": lab.before_step()
 	race.step(race.player.test_inputs() if auto_drive else hud.axes())
 	if race.invalid:
+		if qa=="lab":
+			lab.finish("INVALID ROUTE")
+			return
 		if qa!="":
 			stop_test(true)
 			return
@@ -345,7 +348,8 @@ func refresh(dt):
 	camera.fov=fov if lock_pose else lerp(camera.fov,fov,min(1,dt*9))
 	cars[cfg.car].visible=true
 	cars[cfg.car].sync(v,camera.translation,cfg.quality,driver=="GLES3")
-	var enemy=cars[1-cfg.car]
+	var enemy=cars[race.cpu.variant]
+	cars[3-cfg.car-race.cpu.variant].visible=false
 	enemy.visible=not garage and race.times[1]==0
 	if enemy.visible: enemy.sync(race.cpu,camera.translation,cfg.quality,driver=="GLES3")
 	valley.update_lod(camera.translation,cfg.quality)
@@ -365,7 +369,7 @@ func _process(dt):
 	sounds.sync(race.player,cfg.muted or not state in ["play","count"])
 	if qa=="lab": lab.tick()
 	elif qa!="": sample()
-	elif state=="play" and cfg.adaptive and not recording:
+	if state=="play" and cfg.adaptive and not recording:
 		window+=dt
 		frames+=1
 		if window>=3:
@@ -373,7 +377,9 @@ func _process(dt):
 			var old=zoom
 			if ratio<0.84: zoom=max(0.84 if cfg.quality<=1 else 0.7,zoom-0.1)
 			elif ratio>0.98: zoom=min(1.0,zoom+0.05)
-			if zoom!=old: resize()
+			if zoom!=old:
+				resize()
+				if qa=="lab": lab.resized()
 			window=0
 			frames=0
 	hud.update()
