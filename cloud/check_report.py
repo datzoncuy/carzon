@@ -17,7 +17,7 @@ with (base/'sample.csv').open(newline='') as f:
     assert json.loads(record['sensors'])==row['sensors']
 assert (base/'sample.png').read_bytes().startswith(b'\x89PNG')
 print('Lab exports verified')
-assert report['version']=='0.4.1-p31 (9)' and report['diagnostic']=='STANDAR'
+assert report['version']=='0.4.2-p32 (10)' and report['diagnostic']=='STANDAR'
 assert not report['manual'] and not report['adaptive']
 assert row['sensor_ms']>=row['sensor_max_ms']>=0
 assert row['store_ms']>=row['store_max_ms']>=0
@@ -29,4 +29,8 @@ assert row['worker_max_ms']=='unavailable' and row['sensor_source']=='unavailabl
 for key in ('resize_events','lighting','tracking','stall_trace'):
     assert json.loads(record[key])==row[key]
 assert len(row['stall_trace'])==min(row['stalls'],24)
-print('P31 exports verified')
+print('P32 exports verified')
+assert report['map']=='LAKE ARGENT' and report['seed']==32 and report['racers']==6
+assert len(row['rivals'])==6 and len({x['personality'] for x in row['rivals'][1:]})==5
+for key in ('rivals','cameras','transitions','prior_grids','archived_weather'):
+    assert json.loads(record[key])==row[key]

@@ -1,4 +1,4 @@
-"""Prepare only an isolated, portable editor with a fresh disposable debug key."""
+"""Godot 3.6.3 requires a disposable debug key to validate any preset. Release export is unsigned."""
 from pathlib import Path
 import json, os, secrets, subprocess, sys
 base=Path(__file__).resolve().parents[1]

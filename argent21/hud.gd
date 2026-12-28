@@ -8,7 +8,7 @@ const TEAL=Color("4affe0")
 const FIRE=Color("ff8256")
 const FOG=Color(0.025,0.05,0.09,0.82)
 const SOFT=Color(0.55,0.74,0.87,0.19)
-const MODELS=["VANTA R","ELARA GT","NIVRA S"]
+const MODELS=["VANTA R","ELARA GT","NIVRA S","AUREX X1","KAIRO DRS","RAVEX RS","BRAVON V8"]
 const LEVELS=["LEGACY","LOW","MEDIUM","HIGH","ULTRA"]
 var g
 var fonts={}
@@ -64,7 +64,7 @@ func button(action,x,y,w,h,label,active=false,big=false):
 func logo():
 	for i in range(3): panel(m+i*11,36,16,24,TEAL,9)
 	txt(m+48,61,"CARZON",36,MILK,true)
-	txt(m+171,58,"/    LAKE ARGENT",14,MUTE)
+	txt(m+171,58,"/    "+g.MAPS[g.cfg.options.map],14,MUTE)
 
 func _draw():
 	if not g: return
@@ -74,6 +74,8 @@ func _draw():
 		return
 	match g.state:
 		"garage": garage()
+		"setup": setup()
+		"custom": custom()
 		"results": results()
 		"pause","options": options()
 		_: play()
@@ -94,26 +96,56 @@ func garage():
 	draw_polygon(PoolVector2Array([Vector2(left,-margin),Vector2(right,-margin),Vector2(right,600+margin),Vector2(left,600+margin)]),PoolColorArray([deep,clear,clear,deep]))
 	draw_polygon(PoolVector2Array([Vector2(0,445),Vector2(width,445),Vector2(width,600+margin),Vector2(0,600+margin)]),PoolColorArray([clear,clear,deep,deep]))
 	logo()
-	button("hour",width-m-554,27,162,52,g.HOURS[g.cfg.daytime]+"     ›",true)
-	button("lab",width-m-385,27,205,52,"PERFORMANCE LAB")
-	button("options",width-m-172,27,172,52,"PENGATURAN")
+	button("hour",width-m-482,27,112,50,g.HOURS[g.cfg.daytime]+"   ›",true)
+	button("lab",width-m-363,27,194,50,"PERFORMANCE LAB")
+	button("options",width-m-162,27,162,50,"PENGATURAN")
 	var id=g.cfg.car
-	txt(m,125,"GARASI     /     0%d   —   03" % (id+1),16,TEAL)
-	txt(m,209,MODELS[id],86,MILK,true)
-	txt(m,243,["KUPE  /  Respons lincah","GRAND TOURER  /  Torsi tinggi","HATCH RALI  /  Grip tinggi"][id],18)
+	txt(m,126,"MY GARAGE     /     0%d   —   07" % (id+1),16,TEAL)
+	txt(m,194,MODELS[id],63,MILK,true)
+	txt(m,226,["KUPE    /    SPORT","GRAND TOURER","RALLY    /    TURBO","MID ENGINE    /    SUPER","DRIFT    /    RWD","SPORT SEDAN    /    AWD","MUSCLE    /    V8"][id],17)
+	var v=g.race.player
 	for i in range(3):
-		var y=290+i*35
+		var y=269+i*30
 		txt(m,y,["TENAGA","KEMUDI","GRIP"][i],14,MUTE)
-		var fraction=[[0.75,0.94,0.91],[0.95,0.75,0.83],[0.68,1.0,0.97]][id][i]
-		for j in range(16):
-			panel(m+97+j*11,y-10,10,8,(TEAL if id==0 else FIRE) if j/16.0<fraction else SOFT,2)
-	txt(m,407,"REKOR PRIBADI",14,MUTE)
-	txt(m,453,g.race.clock(g.cfg.best[id]) if g.cfg.best[id]>0 else "--:--.---",43,MILK,true)
-	for i in range(3): button("model"+str(i),m+i*134,490,127,66,MODELS[i],id==i,true)
-	button("start",width-m-245,483,245,76,"MULAI BALAP    ›",true,true)
-	if width>=1010:
-		txt(width-m-264,515,"739 M    /    1 PUTARAN",17,MILK,false,2)
-		txt(width-m-264,538,"7 CHECKPOINT  +  FINIS",14,MUTE,false,2)
+		var fraction=[v.POWER[id]/420.0,v.TURN[id]/.63,v.GRIP[id]/15][i]
+		for j in range(16): panel(m+97+j*11,y-10,10,8,TEAL if j/16.0<fraction else SOFT,2)
+	txt(m,367,"%s kW    /    %s Nm    /    %s kg"%[v.POWER[id],v.TORQUE[id],v.MASS[id]],16,MILK)
+	txt(m,401,"REKOR    "+(g.race.clock(g.cfg.personal()) if g.cfg.personal()>0 else "--:--.---"),16,MUTE)
+	var w=(width-2*m)/7
+	for i in range(7): button("model"+str(i),m+i*w,424,w-3,55,MODELS[i],id==i)
+	button("custom",m,497,171,62,"CUSTOMIZE")
+	button("rotate",m+178,497,121,62,"PUTAR 45°")
+	button("explore",width-m-436,497,200,62,"FREE DRIVE",false,true)
+	button("quick",width-m-228,497,228,62,"QUICK RACE   ›",true,true)
+
+func setup():
+	var o=g.cfg.options
+	var w=g.race.weather
+	box(0,0,414,600,FOG)
+	txt(m,68,"FREE DRIVE" if g.free else "QUICK RACE",46,MILK,true)
+	txt(m,103,MODELS[g.cfg.car]+"    /    "+("2.884 M" if o.map else "739 M"),17,TEAL)
+	var actions=["map","traffic" if g.free else "laps","difficulty","hour","climate","weather"]
+	var labels=[g.MAPS[o.map],("AI LALU LINTAS" if o.traffic else "SENDIRI") if g.free else "%d PUTARAN   /   6 MOBIL"%o.laps,"AI    /    "+g.race.Brain.LEVELS[o.difficulty],g.HOURS[g.cfg.daytime],"CUACA    /    "+w.MODES[o.climate],w.NAMES[o.weather] if o.climate!=1 else "ACAK SAAT MULAI"]
+	for i in range(6): button(actions[i],m,125+i*56,310,50,labels[i]+"    ›",i==0)
+	button("back",m,488,115,63,"KEMBALI")
+	button("start",m+119,488,191,63,"MULAI    ›",true,true)
+
+func custom():
+	box(0,0,m+334,600,FOG)
+	txt(m,63,"CUSTOMIZE",44,MILK,true)
+	txt(m,95,MODELS[g.cfg.car]+"     /     OTOMATIS DISIMPAN",15,TEAL)
+	var d=g.cfg.kits[g.cfg.car]
+	var keys=["finish","wheel","rim","caliper","spoiler","body","height","tint"]
+	var labels=["CAT","VELG","WARNA","KALIPER","SAYAP","KIT","TINGGI","KACA"]
+	for i in range(8):
+		var value=d.get(keys[i],0)
+		var label=["GLOSS","METAL","MATTE"][value] if i==0 else str(value)
+		button(keys[i],m+(i%2)*158,115+int(i/2)*60,154,54,labels[i]+"   /   "+label)
+	txt(m,386,"WARNA BODI",14,MUTE)
+	txt(m+152,386,"PLAT    /    7 KARAKTER",14,MUTE)
+	button("defaults",m,466,153,49,"RESET MOD")
+	button("rotate",m+159,466,153,49,"PUTAR 45°")
+	button("back",m,522,312,53,"SELESAI",true,true)
 
 func options():
 	box(-width,-600,width*3,1800,Color(0.01,0.02,0.04,0.6))
@@ -130,9 +162,11 @@ func options():
 		button("restart",x-300,311,600,54,"ULANGI BALAPAN")
 		button("garage",x-300,382,600,54,"KEMBALI KE GARASI")
 	else:
-		txt(x-299,343,"Tahan GAS untuk maju dan panah untuk berbelok.",19)
-		txt(x-299,382,"Tahan REM setelah berhenti untuk mundur.",19)
-		txt(x-299,421,"RESET mengembalikan mobil ke gerbang terakhir (+2 detik).",18)
+		var o=g.cfg.options
+		var actions=["control","manual","camera","volume","sensitivity","deadzone","wheel_side","calibrate"]
+		var labels=[g.CONTROLS[o.control],"MANUAL" if o.manual else "OTOMATIS",g.CAMERAS[o.camera],"VOL  %d%%"%(o.volume*20),"SENS   %d"%(o.sensitivity+1),"ZONA   %d"%o.deadzone,"POS   %d"%(o.wheel_side+1),"KALIBRASI"]
+		for j in range(8): button(actions[j],x-300+(j%4)*151,309+int(j/4)*57,146,51,labels[j])
+		txt(x-299,442,"Tahan REM untuk mundur. TILT kembali ke tombol bila sensor kosong.",15,MUTE)
 	button("back",x-300,460,600,65,"LANJUT" if g.state=="pause" else "KEMBALI",true,true)
 
 func results():
@@ -142,12 +176,12 @@ func results():
 	var color=TEAL if won else FIRE
 	box(x-301,64,602,467,INK)
 	box(x-301,64,602,4,color)
-	txt(x,116,"LAKE ARGENT    /    "+MODELS[g.cfg.car],17,color,false,1)
-	txt(x,212,"JUARA 1" if won else "POSISI 2",90,MILK,true,1)
+	txt(x,116,g.MAPS[g.cfg.options.map]+"    /    "+MODELS[g.cfg.car],17,color,false,1)
+	txt(x,212,"JUARA 1" if won else "POSISI %d"%g.race.rank_of(0),90,MILK,true,1)
 	txt(x,267,g.race.clock(g.race.times[0]),42,color,true,1)
-	txt(x,306,"7 / 7 CHECKPOINT     •     PENALTI +%d dtk" % g.race.penalty,16,MUTE,false,1)
+	txt(x,306,"%d LAP   /   %d GERBANG   /   PENALTI +%d dtk"%[g.race.rounds,g.race.gates[0],g.race.penalty],16,MUTE,false,1)
 	txt(x,358,"REKOR BARU" if g.record else "REKOR PRIBADI",15,MUTE,false,1)
-	txt(x,398,g.race.clock(g.cfg.best[g.cfg.car]) if g.cfg.best[g.cfg.car]>0 else "--:--.---",32,MILK,true,1)
+	txt(x,398,g.race.clock(g.cfg.personal()) if g.cfg.personal()>0 else "--:--.---",32,MILK,true,1)
 	button("garage",x-256,433,247,62,"GARASI",false,true)
 	button("restart",x+5,433,250,62,"BALAP LAGI",true,true)
 
@@ -156,27 +190,44 @@ func play():
 	var v=race.player
 	var x=width/2
 	panel(m,24,254,81,FOG)
-	txt(m+21,57,"P%d / 2" % (1 if race.leading() else 2),28,TEAL,true)
-	txt(m+101,56,"GERBANG   %d / 7" % min(7,race.gates[0]),16)
-	txt(m+21,92,race.clock(race.elapsed()),31,MILK,true)
+	var o=g.cfg.options
+	txt(m+21,57,"FREE" if g.free else "P%d / %d"%[race.rank_of(0),race.count],27,TEAL,true)
+	txt(m+110,55,g.MAPS[o.map] if g.free else "LAP  %d / %d"%[1+int(race.gates[0]/race.SECTORS),race.rounds],15)
+	txt(m+21,92,"%d m"%v.distance if g.free else race.clock(race.elapsed()-race.laps_start[0]),29,MILK,true)
+	minimap(race)
 	button("cam",width-m-261,24,82,56,"CAM")
 	button("reset",width-m-173,24,94,56,"RESET")
 	button("pause",width-m-72,24,72,56,"II",false,true)
 	panel(x-127,29,254,44,FOG)
-	var dist=round(max(0,(race.gates[0]+1)*TAU/8.0-race.current[0])*117.67)
-	txt(x,58,("FINIS" if race.gates[0]>=7 else "CP  0%d" % (race.gates[0]+1))+"    /    %d m" % dist,19,TEAL,false,1)
-	var progress=clamp(race.current[0]/TAU,0,1)
+	var next=(race.gates[0]+1)%race.SECTORS
+	var dist=max(0,(race.gates[0]+1)*TAU/race.SECTORS-race.current[0])*g.R.radius(g.R.angle(v.pos))
+	txt(x,58,race.weather.NAMES[race.weather.index] if g.free else ("FINIS" if next==0 else "CP  %02d"%next)+"   /   ~%d m"%dist,19,TEAL,false,1)
 	box(x-113,71,226,3,SOFT)
-	box(x-113,71,226*progress,3,TEAL)
-	for i in range(2):
-		var pos=m+i*115
-		var id="left" if i==0 else "right"
-		zones[id]=Rect2(pos,437,105,115)
-		var active=held.values().has(id)
-		panel(pos,437,105,115,TEAL if active else FOG)
-		var d=1 if i==0 else -1
-		for s in [-1,1]:
-			draw_line(Vector2(pos+52-d*10,493),Vector2(pos+52+d*12,493+s*22),INK if active else MILK,6,true)
+	box(x-113,71,226*clamp(race.current[0]/(TAU*race.rounds),0,1),3,TEAL)
+	if o.control==1:
+		var hub=Vector2(m+94+o.wheel_side*60,464)
+		zones.wheel=Rect2(hub-Vector2.ONE*94,Vector2.ONE*188)
+		draw_circle(hub,92,FOG)
+		draw_arc(hub,79,0,TAU,42,TEAL,6,true)
+		for j in range(3): draw_line(hub,hub+Vector2.DOWN.rotated(-g.wheel_input*1.6+j*TAU/3)*77,MILK,7,true)
+	elif o.control==2 and g.tilt_ok:
+		button("calibrate",m,470,175,60,"KALIBRASI")
+	else:
+		for i in range(2):
+			var pos=m+i*115
+			var id="left" if i==0 else "right"
+			zones[id]=Rect2(pos,437,105,115)
+			var active=held.values().has(id)
+			panel(pos,437,105,115,TEAL if active else FOG)
+			var d=1 if i==0 else -1
+			for s in [-1,1]: draw_line(Vector2(pos+52-d*10,493),Vector2(pos+52+d*12,493+s*22),INK if active else MILK,6,true)
+	if v.manual:
+		button("down",width-m-224,337,101,57,"−",false,true)
+		button("up",width-m-116,337,116,57,"+",false,true)
+	if g.mode in [1,2] and race.weather.values[1]>.25 and not (race.port and g.R.tunnel(g.R.angle(v.pos))):
+		for i in [-1,1]:
+			var root=Vector2(x+i*126,529)
+			draw_line(root,root+Vector2.UP.rotated(1.2*sin(race.ticks*.097))*240,INK,4,true)
 	button("brake",width-m-228,437,103,115,"REM / R")
 	button("gas",width-m-116,403,116,149,"GAS",false,true)
 	if held.values().has("gas"): box(width-m-112,544,85,3,MILK)
@@ -199,7 +250,10 @@ func touch(id,position,pressed,drag=false):
 	var p=(position-rect_position)/k
 	for key in zones:
 		if not zones[key].has_point(p): continue
-		if key in ["left","right","gas","brake"]:
+		if key=="wheel":
+			held[id]=key
+			g.wheel_input=clamp((zones[key].position.x+94-p.x)/72.0,-1,1)
+		elif key in ["left","right","gas","brake"]:
 			held[id]=key
 		elif not drag:
 			g.command(key)
@@ -207,4 +261,44 @@ func touch(id,position,pressed,drag=false):
 
 func axes():
 	var a=held.values()
-	return Vector3(float(a.has("gas") or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)),float(a.has("brake") or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)),float(a.has("left") or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))-float(a.has("right") or Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)))
+	var o=g.cfg.options
+	var steer=0.0
+	if o.control==1 and a.has("wheel"): steer=g.wheel_input*(.6+.2*o.sensitivity)
+	if o.control==2:
+		var sensor=Input.get_accelerometer()
+		g.tilt_ok=sensor.length_squared()>.01
+		if g.tilt_ok:
+			var d=sensor.x-g.tilt_zero
+			var raw=sign(d)*max(0,abs(d)-.14*o.deadzone)*(.16+.06*o.sensitivity)
+			g.tilt_value=lerp(g.tilt_value,clamp(raw,-1,1),.22)
+			steer=g.tilt_value
+	return Vector3(float(a.has("gas") or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)),float(a.has("brake") or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)),steer+float(a.has("left") or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))-float(a.has("right") or Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)))
+
+var map_points=PoolVector2Array()
+var map_id=-1
+func minimap(r):
+	var c=Vector2(m+74,186)
+	var scale_map=.12 if r.port else .454
+	if map_id!=int(r.port):
+		map_id=int(r.port)
+		map_points=PoolVector2Array()
+		for j in range(129):
+			var p=r.R.at(j*TAU/128)
+			map_points.append(Vector2(p.x,p.z)*scale_map)
+	draw_circle(c,69,Color(.01,.04,.08,.64))
+	draw_set_transform(c,0,Vector2.ONE)
+	draw_polyline(map_points,MUTE,2,true)
+	if r.port and g.free:
+		var prev=r.R.at(.044,-48)
+		for j in range(1,25):
+			var pt=r.R.at(.044+.616*j/24,-48)
+			draw_line(Vector2(prev.x,prev.z)*scale_map,Vector2(pt.x,pt.z)*scale_map,TEAL,2)
+			prev=pt
+		for t in r.R.EXITS:
+			var p=r.R.at(t)
+			var q=r.R.at(t,-48)
+			draw_line(Vector2(p.x,p.z)*scale_map,Vector2(q.x,q.z)*scale_map,TEAL,2)
+	for i in range(r.count-1,-1,-1):
+		var p=r.grid[i].pos
+		draw_circle(Vector2(p.x,p.z)*scale_map,4 if i==0 else 2.6,TEAL if i==0 else FIRE)
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)

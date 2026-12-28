@@ -23,8 +23,8 @@ func verify():
 	for page in ["garage","options","play","pause","results"]:
 		if page=="play": app.start_race(true)
 		if page=="results":
-			app.race.times=[40.0,41.5]
-			app.race.gates=[8,8]
+			app.race.times=[40.0,41.5,42.0,43.0,44.0,45.0]
+			app.race.gates=[8,8,8,8,8,8]
 		app.change(page)
 		yield(self,"idle_frame")
 		yield(self,"idle_frame")

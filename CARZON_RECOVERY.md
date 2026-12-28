@@ -130,3 +130,29 @@ Branch phase-3.1-lighting-performance dari b2317cb. Main b36a949 dan Phase 3.0 t
 Run https://github.com/datzoncuy/carzon/actions/runs/52183552323 PASS. Artefak 18006255677 retensi satu hari, paket terverifikasi di build/CARZON-P31-GLES3-arm64-qa.apk dan build/CARZON-P31-GLES2-arm64-qa.apk. Bukti di build/p31, termasuk Review.html, Mercusuar.mp4, leader.csv, ekspor dan log. Arsip dan checksum di build. Sumber dan aset pada branch, ledger docs/ASSETS_P31.csv. Lihat docs/P31_REGRESSION.md untuk hash APK, pengujian dan keterbatasan, docs/P31_INVESTIGATION.md untuk angka Infinix P30 serta metode P31, docs/P31_OWNER.md untuk pengujian.
 
 Berikutnya menunggu visual, laporan Lighthouse, Quick High dan Ultra termasuk variasi MSAA, adaptif dan interpolasi dari HP. PENDING untuk sensor Android nyata, target 30/60 FPS, input, thermal, penyimpanan dan persetujuan pemilik. Jangan memulai fase baru. Jangan hapus aplikasi atau data. Rollback melalui checkout terpisah b2317cb tanpa menulis ulang Git.
+
+## 3.2 A • Harbor Rivals
+Branch phase-3.2-harbor-rivals based on verified 24aedef. Owner authorized isolated development and test pre-release. See docs/P32_PLAN.md and docs/P32_SIGNING.md. Permanent owner certificate created, encrypted backup verified private. Never regenerate. Cloud Actions unsigned only. Next implement routes, racers and garage. No phone results or release yet.
+
+### B/D simulation after ab3413a
+Polar Velora route 2883.84 m, 14 timing sectors, modular harbor batches, three free quay entrances. Seven physical specs, six-slot grid, five seeded brains, weather state and multi-lap rankings. Initial accelerated grid test finished 14/14 with no invalid routes on llvmpipe. Some contacts and rail hits, tightened bend approach. Map and controls not yet wired to UI. Next integrate models, save, scenes and lab then repeat tests. Run python3 tools/ledger32.py from a clone containing 24aedef after edits.
+
+### C/E after b0996f9
+Garage, original procedural lofts, cockpit, SFX synthesis, setup, six racers, Free Drive, vehicle kits, four cameras and three controls integrated. Lab now has a second scenario page and per-driver histories. Cloud dry route grid retest all 14 finishes zero player wall hits. First scripted service road test stuck at second turn. Retuned turn-in, verified 7/7 entered service road and stopped at >0.56 rad with zero hits. P21/P30/P31 tests on GLES2 passed first run. Final shaders, tests and release evidence still in progress.
+
+### F • Android candidate after f8bd963
+P32 suite added. Seed 32 on Velora, Aurex X1, six racers. AI 5 attempted at tick 161, cancelled at 194 and retried at 282. AI 2 cleared AI 3 at 720. GLES2/GLES3 P32 test and first local predecessor gates passed. Improved wet road headlights and far wheel batching, excluded custom plate text from reports. Run full Actions on this source. Inspect both unsigned builds before private signing. No external asset imports. Device acceptance remains PENDING.
+
+### F • signed pre-release staged
+Source 7b7bd6b validated by Actions 52197556294. Original archive 18010323505 SHA-256 4294e7fea1785d71e6d952449ca87d2433f88f4218f1ea1dbdb64d64ffd7cf29. Permanent signatures v1–3 and 211 payload entries checked, IDs game and compat, code 10. 2654d92 staging job 52198232823 uploaded five verified files to draft 500184660. Keep procedure in docs/P32_SIGNING.md. Never regenerate identity or commit sensitive material. Next publish verified pre-release at source SHA, check public URLs and record final gate.
+
+### F • Harbor Rivals published for owner review • after b910649
+
+Branch phase-3.2-harbor-rivals. Baseline phase-3.1-lighting-performance 24aedef, main b36a949 preserved. [Draft PR 3](https://github.com/datzoncuy/carzon/pull/3) stays open. [Pre-release v0.4.2-p32](https://github.com/datzoncuy/carzon/releases/tag/v0.4.2-p32) points at 7b7bd6bc724041f8293b853a1da2bb1dad475dbc, the exact APK source. Later commits only handle delivery and documentation. No merge. [Build and regression](https://github.com/datzoncuy/carzon/actions/runs/52197556294) and [staging](https://github.com/datzoncuy/carzon/actions/runs/52198232823) passed. All five public asset digests checked, both direct APK URLs HTTP 200. No further compilation needed for this milestone.
+
+* CARZON GLES3 org.carzon.game code 10 SHA-256 d67e592c5efeb82019ec488eae584347d14733eb36ec9753805d7376ae41b6ad
+* CARZON Compat GLES2 org.carzon.compat code 10 SHA-256 972cff02bd5c943aa4bbd90a320035602edf36e6ebea6cea1baba107d79db1ae
+* Keep the same private owner signer for both identities. Increment code for any subsequent replacement. Keep the access file and private encrypted backup separate. See [release runbook](docs/P32_SIGNING.md).
+* Drive private archive CARZON-P32-evidence.zip verified SHA-256 5e7a9d4f9fe6da23a2f62d1800a574ab17b20e262978e16574ab13756e4709aa. Includes interactive gallery, four paired cameras, replay, real Lab exports, verification logs and docs. Production Skills v2 backed up separately. Tracked sources include editable generators and assets.
+* Read [report](docs/P32_REPORT.md), [technical notes](docs/P32_TECHNICAL.md) and [phone guide](docs/P32_OWNER.md). Four generations of regression gates passed on both renderers. 14 valid car/map finishes and both five-lap simulations complete. Rival contacts remain possible. Inspect visibility, controls, traffic and stutter on hardware.
+* CLOUD PRODUCTION COMPLETE for this pre-release. READY FOR OWNER VISUAL & DEVICE REVIEW. PRODUCTION APPROVAL PENDING. Request Overtake & Retry JSON, Aurex X1, Port Velora, High, Normal, seed 32. Await device performance, motion, audio, share, thermal and visual review. Update-in-place verification requires a subsequent higher code. Preserve older installations and data. Do not proceed to another phase.

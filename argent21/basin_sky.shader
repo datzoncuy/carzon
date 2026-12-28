@@ -5,6 +5,7 @@ uniform sampler2D vapor;
 uniform vec3 tint=vec3(1.);
 uniform vec3 source=vec3(.5,.2,.75);
 uniform float hour=1.;
+uniform float cloud_cover=0.;
 varying vec3 ray;
 void vertex(){ray=VERTEX;}
 void fragment(){
@@ -28,5 +29,6 @@ void fragment(){
 		sky=mix(glow,sky,.19+.81*height);
 		sky+=vec3(1.,.81,.51)*(.53*pow(angle,21.)+.47*pow(angle,314.)+smoothstep(.9994,.9998,angle));
 	}
+	sky=mix(sky,vec3(.37,.44,.54)*tint*(.6+cloud*.72),cloud_cover*.9);
 	ALBEDO=OUTPUT_IS_SRGB?sky:pow(max(sky,vec3(.0)),vec3(2.2));
 }

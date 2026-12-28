@@ -26,9 +26,9 @@ var rotor=Spatial.new()
 
 
 static func leader(r):
-	if r.invalid or r.times[0]>0 or r.times[1]>0: return -1
-	var i=0 if r.leading() else 1
-	return i if r.current[i]>=START and r.current[i]<=END else -1
+	if r.port or r.invalid or r.times[r.leader()]>0: return -1
+	var i=r.leader()
+	return i if wrapf(r.current[i],0,TAU)>=START and wrapf(r.current[i],0,TAU)<=END else -1
 
 static func shift(old,desired,delta):
 	return old.linear_interpolate(desired,1.0-exp(-min(.08,delta)*10.0))

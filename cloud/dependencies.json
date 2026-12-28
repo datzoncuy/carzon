@@ -7,14 +7,15 @@
     "Godot_v3.6.3-stable_x11.64.zip": "9080483f1f9b1d05d6fb92d87a6cdae8d5aad5f52ae76ab1208759aa271b2895",
     "Godot_v3.6.3-stable_win64.exe.zip": "80616a2621025b508a5ed14a5066630fb6c0c384ecab87277bf33569e965eec3",
     "Godot_v3.6.3-stable_export_templates.tpz": "6a1402616f061b22cd3ba0960d9294a16e6225cc313363d16cd4ee36a4d0c410",
-    "templates/android_debug.apk": "b08fc4911b419f44925813a1573357d6b1ca39323304d15875b9c53babd79c01"
+    "templates/android_debug.apk": "b08fc4911b419f44925813a1573357d6b1ca39323304d15875b9c53babd79c01",
+    "templates/android_release.apk": "de7d5e91418906f273612a843a4d11f5520d3bd8f6afff650fe38ba993ebc175"
   },
   "jdk": "17",
   "android_build_tools": "36.1.0",
   "target_sdk": 36,
   "min_sdk": 21,
   "abi": "arm64-v8a",
-  "runtime_assets": "docs/ASSETS_P21_R04.csv",
+  "runtime_assets": "docs/ASSETS_P32.csv",
   "external_runtime_assets": [],
   "optional_masters": [
     {

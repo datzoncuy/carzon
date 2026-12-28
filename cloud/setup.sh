@@ -7,4 +7,5 @@ if ! command -v xvfb-run >/dev/null || ! command -v xauth >/dev/null; then
   apt-get update -qq
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xvfb xauth libgl1-mesa-dri libgl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libasound2t64
 fi
+if [[ "${1:-}" == --test-only ]]; then shift; fi
 python3 cloud/bootstrap.py "$@"

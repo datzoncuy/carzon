@@ -1,0 +1,61 @@
+name: Stage verified Harbor Rivals APKs
+on:
+  push:
+    branches: [phase-3.2-harbor-rivals]
+    paths: ['.github/workflows/stage-qa.yml']
+permissions: {}
+concurrency:
+  group: stage-carzon-10
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && contains(github.event.head_commit.message, '[stage-10]') && (github.actor == 'datzoncuy' || github.actor == 'datahorizonmodz')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_REPO: datzoncuy/carzon
+      REL: '500184660'
+      SOURCE: 7b7bd6bc724041f8293b853a1da2bb1dad475dbc
+    steps:
+      # No checkout, third-party actions, PR input or signing key. Read immutable
+      # CI bytes and a hash-pinned delta containing only public APK differences.
+      - name: Verify immutable draft and original Actions artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/releases/$REL" >draft.json
+          jq -e '.draft and .prerelease and .target_commitish==env.SOURCE and .tag_name=="v0.4.2-p32" and (.assets|length)==0' draft.json
+          jq -jr .body draft.json > public.txt
+          echo "acbbd19ff00177fbff660463888746c98eed78b6aa6ede1ba9166cbea48fe7d1  public.txt" | sha256sum -c
+          gh api "repos/$GH_REPO/actions/artifacts/18010323505/zip" >ci.zip
+          echo "4294e7fea1785d71e6d952449ca87d2433f88f4218f1ea1dbdb64d64ffd7cf29  ci.zip" | sha256sum -c
+      - name: Apply public signing changes and verify Android packages
+        run: |
+          set -euo pipefail
+          python3 -c 'import zlib,base64,pathlib; p=pathlib.Path; p("public.patch").write_bytes(zlib.decompress(base64.b64decode(p("public.txt").read_bytes())))'
+          echo "fdb086fde28e150780d8a575ccd46c9a8dfe080448aaed5868d183d4a3cebbc0  public.patch" | sha256sum -c
+          for d in GLES2 GLES3; do unzip -p ci.zip "CARZON-P32-$d-arm64-unsigned.apk" > "CARZON-$d-arm64.apk"; done
+          git apply --no-index -p2 public.patch
+          cat > SHA256SUMS.txt <<'SUMS'
+          972cff02bd5c943aa4bbd90a320035602edf36e6ebea6cea1baba107d79db1ae  CARZON-GLES2-arm64.apk
+          d67e592c5efeb82019ec488eae584347d14733eb36ec9753805d7376ae41b6ad  CARZON-GLES3-arm64.apk
+          SUMS
+          sha256sum -c SHA256SUMS.txt
+          for d in GLES2 GLES3; do
+            apk=CARZON-$d-arm64.apk
+            sdk="$ANDROID_SDK_ROOT/build-tools/36.1.0"
+            "$sdk/apksigner" verify --verbose --print-certs "$apk" > "$d-signature.txt"
+            grep -F "certificate SHA-256 digest: ab3e59dabff8ba3134adbf2c427290f2fb57c375b26647e97d6cb6e58df2d7a7" "$d-signature.txt"
+            "$sdk/zipalign" -c -P 16 4 "$apk"
+          done
+      - name: Upload to private draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/releases/$REL" | jq -e '.draft and .prerelease and .target_commitish==env.SOURCE and .tag_name=="v0.4.2-p32"'
+          gh release upload v0.4.2-p32 CARZON-GLES3-arm64.apk CARZON-GLES2-arm64.apk SHA256SUMS.txt GLES3-signature.txt GLES2-signature.txt

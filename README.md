@@ -1,4 +1,18 @@
-# CARZON
+# CARZON • Harbor Rivals
+
+**Phase 3.2 · Android ARM64 · Godot 3.6.3 · 0.4.2-p32 (10) · pre-release for owner review**
+
+[Download GLES3](https://github.com/datzoncuy/carzon/releases/download/v0.4.2-p32/CARZON-GLES3-arm64.apk) · [GLES2 compatibility build](https://github.com/datzoncuy/carzon/releases/download/v0.4.2-p32/CARZON-GLES2-arm64.apk) · [Checksums and verification](https://github.com/datzoncuy/carzon/releases/tag/v0.4.2-p32)
+
+Race five rivals or explore Port Velora and Lake Argent in Free Drive. Seven cars, per-car customization, four cameras, weather transitions and a 13-scenario offline Performance Lab are included. Device performance and owner approval are pending.
+
+Use GLES3 first. Keep prior QA apps and their data. This is the first install for the stable package IDs. Releases use private owner signing after unsigned CI builds. An update requires the same package, signer and a higher version code.
+
+* [Owner test guide](docs/P32_OWNER.md) · [Cloud report and known issues](docs/P32_REPORT.md) · [Technical guide](docs/P32_TECHNICAL.md)
+* [Source project](argent21/project.godot) · [Asset ledger](docs/ASSETS_P32.csv) · [Dependencies](cloud/dependencies.json) · [Production skills v2](.agents/skills/carzon-studio/SKILL.md)
+* [Build, signing and release](docs/P32_SIGNING.md) · [Recovery log, newest entry last](CARZON_RECOVERY.md)
+
+## Historical baseline
 
 Lake Argent · Godot 3.6.3 Standard · Android ARM64 · **Phase 2.1 / R04 / 0.3.5-p21 (6)**
 
@@ -21,6 +35,6 @@ bash cloud/setup.sh
 bash cloud/build.sh --test-only
 ```
 
-Use the Android workflow for signed test builds. Each CI job generates a new disposable **debug** certificate. It cannot update the production reference in place. Do not uninstall the reference or erase its data. The original signing key must stay outside Git and the artifacts.
+The historic QA workflow used disposable debug certificates. The current workflow produces unsigned builds. Follow the Phase 3.2 signing runbook above.
 
-This project is public for review. The original game content has no blanket redistribution grant. Third-party materials retain their own license terms. No approval for Phase 3 or public releases is implied.
+This project is public for review. The original game content has no blanket redistribution grant. Third-party materials retain their own license terms. Owner review is required before a production release.

@@ -30,10 +30,19 @@ var full=true
 var last_quality=-1
 var extent=2.22
 
-func build(which):
+const PALETTE=["f13e12","086881","f3cb13","19d3ac","8b58e9","2364bf","b42c33"]
+const ACCENT=["c8d1dc","252835","cc8149","e82d25","e9cf43","23ded3"]
+const SEAT=[1.089,1.166,1.237,1.016,1.112,1.208,1.157]
+var kit={}
+var steering
+var scars
+var reverse
+var road=R
+func build(which,style={}):
+	kit=style.duplicate(true)
 	type=which
-	color=[Color("f13e12"),Color("086881"),Color("f3cb13")][type]
-	extent=[2.221,2.343,2.066][type]
+	color=kit.get("paint",Color(PALETTE[type]))
+	extent=[2.221,2.343,2.066,2.305,2.192,2.386,2.451][type]
 	add_child(body)
 	paint.shader=preload("res://coach.shader")
 	paint.set_shader_param("landscape",SKY)
@@ -51,6 +60,7 @@ func build(which):
 		_loft()
 		_fascia()
 		if full: coachwork()
+		identity()
 		_cabin()
 		shell.emit(detail,paint).cast_shadow=GeometryInstance.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 		windows.emit(detail,glass)
@@ -60,6 +70,7 @@ func build(which):
 		var wheelset=[]
 		for z in [-1.34,1.34]:
 			for side in [-1,1]:
+				if not full: continue
 				var wheel=Spatial.new()
 				detail.add_child(wheel)
 				wheel.translation=Vector3(side*0.883,0.352,z)
@@ -79,6 +90,10 @@ func build(which):
 	var mat=B.flat(preload("res://art/shade.png"))
 	mat.flags_transparent=true
 	shade=shadow.emit(self,mat)
+	body.translation.y=kit.get("height",0)*.032
+	glass.set_shader_param("smoke",kit.get("tint",0)*.102)
+	cockpit()
+	plate(kit.get("plate","CARZON"))
 	full=true
 
 func _curve(a,b,z):
@@ -92,13 +107,13 @@ func sections(z,side):
 	var fender=exp(-pow((a-1.34)/.49,2))
 	var opening=.386*.386-pow(a-1.34,2)
 	var lower=.34+sqrt(opening) if opening>0 else .148+.042*end
-	var width=[.926,.946,.908][type]+.074*fender-.105*end
-	var crown=[.751,.806,.876][type]+.038*z+.105*fender-.092*end
-	var cabin=_curve([-1.32,-1.09,-1.39][type],[-.09,.21,-.22][type],z)
-	cabin*=1-_curve([.32,.79,1.31][type],[1.55,2.12,2.06][type],z)
-	var deck=[.764,.841,.867][type]+.043*z+.024*fender-.097*end
-	var roof=lerp(deck,[1.235,1.342,1.485][type]-.044*z*z,cabin)
-	var waist=lerp(.738,[.613,.639,.686][type],cabin)
+	var width=[.926,.946,.908,.97,.964,.941,.986][type]+.074*fender-.105*end
+	var crown=[.751,.806,.876,.712,.786,.855,.881][type]+.038*z+.105*fender-.092*end
+	var cabin=_curve([-1.32,-1.09,-1.39,-1.59,-1.07,-1.28,-.997][type],[-.09,.21,-.22,-.18,.016,-.102,.17][type],z)
+	cabin*=1-_curve([.32,.79,1.31,.23,.58,.924,.527][type],[1.55,2.12,2.06,1.38,1.58,1.84,1.73][type],z)
+	var deck=[.764,.841,.867,.712,.799,.858,.906][type]+.043*z+.024*fender-.097*end
+	var roof=lerp(deck,[1.235,1.342,1.485,1.164,1.298,1.46,1.342][type]-.044*z*z,cabin)
+	var waist=lerp(.738,[.613,.639,.686,.59,.672,.698,.683][type],cabin)
 	var flare=.053*fender
 	var line=[
 		Vector2(width*.82,lower),Vector2(width*.978,lower),
@@ -131,12 +146,12 @@ func _loft():
 			normals.append(row)
 		for j in range(n):
 			var z=rings[j][0].z+extent/n
-			var front=[-1.07,-.84,-1.14][type]
-			var rear=[1.12,1.56,1.66][type]
-			var pillar=[.48,.54,.39][type]
+			var front=[-1.07,-.84,-1.14,-1.32,-.84,-1.02,-.821][type]
+			var rear=[1.12,1.56,1.66,1.03,1.24,1.48,1.29][type]
+			var pillar=[.48,.54,.39,.32,.43,.25,.53][type]
 			for k in range(15):
 				var sideglass=k==9 and z>front and z<rear
-				var top=k>=12 and ((z>front-.09 and z<[-.18,.12,-.29][type]) or (z>[.46,.88,1.38][type] and z<[1.38,1.89,1.95][type]))
+				var top=k>=12 and ((z>front-.09 and z<[-.18,.12,-.29,-.26,-.08,-.19,.086][type]) or (z>[.46,.88,1.38,.35,.65,1.02,.64][type] and z<[1.38,1.89,1.95,1.29,1.45,1.73,1.63][type]))
 				var trim=sideglass and abs(z-pillar)<.062
 				var mesh=windows if (sideglass or top) and not trim else shell
 				var tint=color
@@ -184,12 +199,12 @@ func _fascia():
 	dark.box(Vector3(0,.146,0),Vector3(.815,.023,extent-.097),BLACK)
 	var chrome=Color("99aabb")
 	var red=Color("ff331f")
-	var h=[.575,.666,.729][type]
-	var lamp=[.486,.559,.606][type]
+	var h=[.575,.666,.729,.545,.65,.734,.751][type]
+	var lamp=[.486,.559,.606,.445,.521,.573,.596][type]
 	for s in [-1,1]:
 		# Deep intake with inner radiator, sill and daylight signature.
-		var w=[.49,.534,.545][type]
-		var lip=[.38,.48,.506][type]
+		var w=[.49,.534,.545,.415,.524,.52,.562][type]
+		var lip=[.38,.48,.506,.355,.422,.49,.52][type]
 		ribbon(dark,true,s,0,w,.183,.203,lip-.183,lip-.233,.04,BLACK)
 		ribbon(dark,true,s,0,w,.15,.169,.033,.039,.079,CARBON)
 		ribbon(dark,true,s,w,.842,.169,.133,.037,.027,.074,Color("222936"))
@@ -256,7 +271,7 @@ func _fascia():
 		var b=p+Z*.878+X*.041*s
 		shell.panel(a,b,b+UP*.138,a+UP*.031,color)
 		dark.quad(a+X*s*.006,b+X*s*.006,b+UP*.014+X*s*.006,a+UP*.014+X*s*.006,STEEL if type==1 else BLACK)
-		var m=Vector3(s*1.01, [.907,.958,1.038][type],[-.722,-.526,-.805][type])
+		var m=Vector3(s*1.01, [.907,.958,1.038,.853,.926,.999,1.0][type],[-.722,-.526,-.805,-.82,-.58,-.665,-.55][type])
 		dark.quad(m-X*s*.25-UP*.061,m-X*s*.25,m+UP*.02,m-UP*.015,CARBON)
 		for i in range(12):
 			var v=TAU*i/12
@@ -284,6 +299,17 @@ func _fascia():
 	_aero()
 
 func _aero():
+	if kit.get("spoiler",0)==1: return
+	if kit.get("spoiler",0)==2:
+		var h=1.59 if type==2 else 1.22
+		for d in [-1,1]:
+			dark.box(Vector3(.59*d,h-.184,extent-.43),Vector3(.026,.194,.065),STEEL)
+			dark.box(Vector3(d,h,extent-.43),Vector3(.016,.081,.148),CARBON)
+		dark.box(Vector3(0,h,extent-.43),Vector3(1,.026,.148),BLACK)
+		return
+	if type in [5,6]:
+		dark.box(Vector3(0,.932,extent-.12),Vector3(.82,.035,.103),CARBON)
+		return
 	if type==1:
 		for s in [-1,1]:
 			ribbon(shell,false,s,0,.759,.852,.806,.022,.012,.023,color)
@@ -359,7 +385,7 @@ func coachwork():
 				var a=Vector3(s*.934,.32+.073*j,.369)
 				dark.quad(a,a+Z*.403+X*s*.025+UP*.084,a+Z*.401+X*s*.025+UP*.139,a+UP*.012,BLACK)
 	# Instrument binnacle, console, rear shelf, seats and steering.
-	var dash=Vector3(0,.84+type*.045,-.427)
+	var dash=Vector3(0,.84+(SEAT[type]-1.09)*10*.045,-.427)
 	dark.box(dash,Vector3(.117,.071,.025),BLACK)
 	dark.box(dash+Z*.029,Vector3(.099,.053,.004),Color("367790"))
 	dark.box(dash-X*.353,Vector3(.148,.05,.089),CARBON)
@@ -384,19 +410,30 @@ func _cabin():
 	dark.box(Vector3(0,0.677,0),Vector3(0.72,0.055,1.18),CARBON)
 	for s in [-1,1]:
 		for z in [-1.34,1.34]:
-			dark.box(Vector3(.992*s,.39,z+.131),Vector3(.005,.074,.044),Color("ce391a"))
-		var p=Vector3(.39*s,.845+type*.056,.188)
+			dark.box(Vector3(.992*s,.39,z+.131),Vector3(.005,.074,.044),Color(ACCENT[kit.caliper-1]) if kit.get("caliper",0) else Color("ce391a"))
+		var p=Vector3(.39*s,.845+(SEAT[type]-1.09)*10*.056,.188)
 		for r in [-1,1]:
 			dark.box(p+X*.15*r,Vector3(.04,.166,.063),CARBON)
 		dark.box(p-Z*.031,Vector3(.158,.145,.033),Color("262932"))
-	if not full: return
-	var shift=[.0,.168,.07][type]
+	if not full:
+		for s in [-1,1]:
+			for z in [-1.34,1.34]:
+				var base=Vector3(.88*s,.35,z)
+				var edge=X*s*.13
+				for j in range(14):
+					var a=UP.rotated(X,j*TAU/14)*.347
+					var b=UP.rotated(X,(j+1)*TAU/14)*.347
+					dark.quad(base+a-edge,base+b-edge,base+b+edge,base+a+edge,BLACK)
+					dark.quad(base+edge+a,base+edge+b,base+edge+b*.68,base+edge+a*.68,BLACK)
+					dark.quad(base+edge,base+edge+b*.68,base+edge+a*.68,base+edge,STEEL.darkened(.47))
+		return
+	var shift=[.0,.168,.07,-.068,.045,.097,.121][type]
 	for s in [-1,1]:
-		var base=Vector3(s*0.352,0.809+type*.066,0.237+shift)
+		var base=Vector3(s*0.352,0.809+(SEAT[type]-1.09)*10*.066,0.237+shift)
 		dark.box(base,Vector3(0.187,0.182,0.079),Color("382c29"))
 		dark.box(base+UP*0.209,Vector3(0.113,0.073,0.061),BLACK)
 		for dx in [-0.138,0.138]: dark.box(base+X*dx-Z*0.09,Vector3(0.011,0.185,0.022),color)
-	_ring(dark,Vector3(-0.352,0.925,-0.46+shift),0.148,0.122,BLACK)
+
 	dark.box(Vector3(0,0.815,-0.67+shift),Vector3(0.68,0.067,0.12),CARBON)
 
 # Layered wheel with a recessed rotor and bevelled split spokes. Drive shaft along X.
@@ -404,7 +441,8 @@ func _tire(node,s):
 	var b=B.new()
 	var n=48 if full else 16
 	var axis=X*s
-	var rim=[Color("b7c8d0"),Color("dba967"),Color("eeeeea")][type]
+	var rim=[Color("b7c8d0"),Color("dba967"),Color("eeeeea"),STEEL,Color("eacd9e"),STEEL,Color("606271")][type]
+	if kit.get("rim",0): rim=Color(ACCENT[kit.rim-1])
 	var ring=[.348,.35,.342,.317,.282,.254,.248,.238,.227,.223,.19,.08,.04]
 	var offset=[-.11,.082,.111,.123,.121,.119,.128,.128,.122,.098,.099,.098,.12]
 	var tone=[BLACK,Color("16171a"),Color("23242a"),Color("19191b"),Color("141416"),BLACK,rim,rim.darkened(.32),BLACK,CARBON,Color("626269"),Color("474948")]
@@ -427,17 +465,18 @@ func _tire(node,s):
 			var p=axis*.121
 			var u=a.rotated(X,.06)
 			b.quad(a*.346+p*.79,u*.346+p*.79,u*.35-p*.67,a*.35-p*.67,Color("15171c"))
-	var spokes=[5,9,6][type]
+	var spokes=[5,9,6,8,5,10,6][type]
+	if kit.get("wheel",0): spokes=[0,4,7,12][kit.wheel]
 	for i in range(spokes):
 		var a=UP.rotated(X,TAU*i/spokes)
 		var tangent=axis.cross(a)
 		var foot=axis*.133+a*.028
 		var knee=axis*.141+a*.122+tangent*(.012 if type==1 else .0)
-		var width=[.034,.021,.029][type]
+		var width=[.034,.021,.029,.021,.038,.018,.041][type]
 		var toe=tangent*width
 		b.quad(foot-toe*.72,foot+toe*.72,knee+toe,knee-toe,rim.darkened(.23))
 		for j in [-1,1]:
-			var tip=a.rotated(axis,j*[.235,.124,.075][type])*.239+axis*.126
+			var tip=a.rotated(axis,j*[.235,.124,.075,.182,.083,.145,.021][type])*.239+axis*.126
 			var start=knee+toe*j
 			var d=tangent*j*width*.52
 			b.quad(knee,start,tip+d,tip-d,rim.darkened(.07 if j==1 else .32))
@@ -463,18 +502,102 @@ func sync(v,eye,tier,advanced):
 	full=eye.distance_to(v.pos)<DISTANCE[tier]+(2.0 if full else -1.0)
 	variants[0].visible=full
 	variants[1].visible=not full
+	steering.rotation.z=v.steer*2.17
+	scars.visible=v.damage>0 and full
+	reverse.visible=v.speed<-.1 and full
 	if tier!=last_quality:
 		last_quality=tier
-		paint.set_shader_param("polish",[0.38,0.56,0.74,0.89,1.0][tier])
+		paint.set_shader_param("polish",[0.38,0.56,0.74,0.89,1.0][tier]*[1.0,1.26,.24][kit.get("finish",0)])
 		paint.set_shader_param("advanced",advanced and tier>=2)
 	translation=v.pos
 	rotation.y=v.yaw
 	body.rotation=Vector3(v.pitch,0,v.roll)
 	shade.rotation=body.rotation
 	shade.translation.y=0.077
-	for i in range(4):
-		var w=wheels[0 if full else 1][i]
+	for i in range(4 if full else 0):
+		var w=wheels[0][i]
 		var p=body.to_global(w.translation)
-		w.translation.y+=R.floor_at(p)+0.35-p.y
+		w.translation.y+=road.floor_at(p)+0.35-p.y
 		w.rotation=Vector3(-v.wheel_radians,v.steer*v.lock_angle() if i<2 else 0.0,0)
 	lens.albedo_color=Color(1.6,4.2,3.4) if v.brake else (Color(1.18,1.05,.89) if dark_hour else Color("d85b4c"))
+
+func identity():
+	for d in [-1,1]:
+		if kit.get("body",0):
+			dark.box(Vector3(d*1.0,.145,0),Vector3(.066,.042,.884),CARBON)
+			shell.box(Vector3(d*.54,.147,-extent+.026),Vector3(.44,.027,.103),color)
+		match type:
+			3:
+				var q=Vector3(d*.973,.27,.22)
+				dark.quad(q,q+UP*.26+Z*.19,q+UP*.42+Z*.74,q+Z*.46,BLACK)
+				for j in range(3): ribbon(headlights,true,d,.53+.091*j,.59+.091*j,.48,.62,.017,.029,.099,Color("d7fffc"))
+				ribbon(lights,false,d,0,.74,.612,.587,.019,.033,.083,Color.red)
+			4:
+				for j in range(2):
+					var q=_face(true,d*(.47+j*.19),.556,.106)
+					_ring(dark,q,.102,.083,BLACK)
+					_ring(headlights,q-Z*.009,.082,.059,Color("fff1c8"))
+					_ring(lights,_face(false,d*(.42+j*.173),.633,.105),.078,.04,Color.red)
+				for j in range(5):
+					dark.box(Vector3(d*1.026,.432+.062*j,.57+.047*j),Vector3(.02,.016,.12),BLACK)
+			5:
+				var ring=sections(.27,d)
+				for j in range(1,9):
+					var q=ring[j]+X*.008*d
+					var u=ring[j+1]+X*.008*d
+					dark.quad(q,u,u+Z*.014,q+Z*.014,BLACK)
+				for w in [.09,.713]: dark.box(Vector3(d*.94,.717,w),Vector3(.012,.018,.09),STEEL)
+				ribbon(lights,false,d,.16,.76,.76,.741,.018,.035,.09,Color("ff1d13"))
+			6:
+				for j in range(16):
+					var q=sections(-2.18+j*.077,d)[14]+UP*.012
+					var u=sections(-2.103+j*.077,d)[14]+UP*.012
+					dark.quad(q,u,u+X*d*.15,q+X*d*.15,CARBON)
+				ribbon(dark,true,d,0,.69,.487,.501,.129,.123,.09,BLACK)
+				_ring(headlights,_face(true,d*.568,.552,.119),.097,.068,Color("fff8d5"))
+				dark.box(Vector3(.12*d,.876,-1.4),Vector3(.128,.048,.24),CARBON)
+
+func cockpit():
+	var h=SEAT[type]
+	var dash=B.new()
+	dash.box(Vector3(0,h-.257,-.586),Vector3(.722,.065,.146),CARBON)
+	dash.box(Vector3(-.33,h-.185,-.534),Vector3(.232,.08,.064),BLACK)
+	for i in range(18): dash.box(Vector3(-.505+i*.02,h-.19,-.467),Vector3(.007,.019+i*.001,.003),Color("57e3e1") if i<14 else Color("ff7139"))
+	for i in range(3): dash.box(Vector3(.23+i*.115,h-.23,-.429),Vector3(.043,.025,.015),STEEL)
+	dash.emit(variants[0],solid)
+	steering=Spatial.new()
+	variants[0].add_child(steering)
+	steering.translation=Vector3(-.325,h-.226,-.325)
+	var disk=B.new()
+	_ring(disk,Vector3.ZERO,.162,.135,Color("252a32"))
+	disk.box(Vector3.ZERO,Vector3(.066,.043,.018),CARBON)
+	disk.box(UP*.146,Vector3(.01,.015,.006),Color("fc7032"))
+	for j in range(3):
+		var v=Vector3.DOWN.rotated(Z,j*2.09)
+		var w=v.cross(Z)*.016
+		disk.quad(w,v*.15+w,v*.15-w,-w,STEEL)
+	disk.emit(steering,solid)
+	var scratch=B.new()
+	var lamp=B.new()
+	for d in [-1,1]:
+		for j in range(5):
+			var a=_face(false,d*(.51+.014*j),.293+j*.017,.115)
+			var u=_face(false,d*.77,.324+j*.014,.116)
+			scratch.quad(a,u,u+UP*.008,a+UP*.004,STEEL)
+		lamp.box(Vector3(.38*d,.456,extent+.096),Vector3(.06,.023,.01),Color.white)
+	scars=scratch.emit(variants[0],solid)
+	reverse=lamp.emit(variants[0],projector)
+
+const FONT=[31599,11415,29671,29647,23497,31183,31215,29257,31727,31695,23533,27566,31015,27438,31271,31268,31087,23533,29847,4686,23213,18727,24557,24429,31599,31716,31611,31661,31183,29842,23407,23378,23549,23213,23186,29351]
+func plate(label):
+	var frame=B.new()
+	var center=Z*(extent+.115)+UP*.466
+	frame.box(center,Vector3(.244,.063,.006),Color("152534"))
+	for j in range(label.length()):
+		var n="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".find(label[j])
+		if n<0: continue
+		for k in range(15):
+			if FONT[n]&(1<<(14-k)):
+				var q=center+Z*.008+X*((j-label.length()*.5)*.061+.015*(k%3+1))+UP*(2-k/3)*.017
+				frame.quad(q,q+X*.014,q+X*.014+UP*.016,q+UP*.016,Color.white)
+	frame.emit(variants[0],solid)
