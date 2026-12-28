@@ -59,8 +59,10 @@ for edition in ("PLAYER","DEVELOPER"):
             records.append((label,asset,w,h,'ETC' if etc else 'StreamTexture',flags,hex(fmt),len(b)))
         assert sum(r[4]=='ETC' and r[0]==label for r in records)==12
         print(label,sha,apk.stat().st_size)
-for driver in ('GLES2','GLES3'):
-    assert len([r for r in records if r[0]==driver])==15
+for edition in ('PLAYER','DEVELOPER'):
+    for driver in ('GLES2','GLES3'):
+        label=edition+'-'+driver
+        assert len([r for r in records if r[0]==label])==15,label
 with (out/'apk-textures.csv').open('w',newline='') as f:
     w=csv.writer(f)
     w.writerow(("driver","asset","width","height","container","flags","format","bytes"))
