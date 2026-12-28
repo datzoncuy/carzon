@@ -188,3 +188,6 @@ Branch phase-3.6-living-world-drift-optimization from 989be3b, APK ancestor 56f8
 
 ### P36 FX checkpoint
 After e91fcc2. Original smoke field and twin exhaust on shared Coach sockets. Isolated GLES2 sample 4 particles, P35 suite still passes. GLES3 close-up confirmed flame center on actual rims. First side recording showed hard cuts at road plane. Added a ground-relative billboard center bound. Recheck both APIs after world changes. No per-puff nodes or dynamic lights. No release yet.
+
+### P36 living world and release candidate
+After 14faf7c. Layered wind-driven palm crowns and deciduous leaves on the same sector draw. Added planted bays, marquee and Lake joinery. Split street, parking, facade, ship and village detail bounds without changing simulation. Cached tint updates. Skip dry snow work. Adaptive opt-in pressure ceiling uses the selected profile, independent of high refresh requests. Extended Lab JSON with axle, pool and scene counters. Existing IDs, code 15. A/B camera sweep shows 247,453 vs 258,498 mean submitted vertices on GLES3 with ~2 more draws per view. Not a device FPS claim. P36 tests passed both renderers after centering the mirrored fixture. Recheck final via Actions. No new keys, owner approval pending.

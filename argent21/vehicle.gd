@@ -17,7 +17,9 @@ const GRIP=[12.9,11.85,13.6,14.9,11.3,14.25,11.65]
 func shift(change):
 	if manual and speed>=0:
 		var n=int(clamp(selected_gear+change,1,6))
-		if speed<(n+.47)*RED[variant]: selected_gear=n
+		if speed<(n+.47)*RED[variant]:
+			shifted=n!=selected_gear
+			selected_gear=n
 
 const WHEELBASE = 2.68
 const STEP = 1.0/60.0
@@ -49,6 +51,7 @@ var pulse_time=0.0
 var pulse_peak=0.0
 var exhaust_clock=0.0
 var loaded=false
+var shifted=false
 var requested_speed=0.0
 var drift = 0.0
 var yaw_rate = 0.0
@@ -64,6 +67,7 @@ func reset(t=0.0):
 	pulse_time=0
 	exhaust_clock=0
 	loaded=false
+	shifted=false
 	selected_gear=1
 	handbrake=false
 	slide=0
@@ -94,7 +98,6 @@ func rpm():
 func lock_angle():
 	return [0.56,0.49,0.59,.52,.62,.54,.47][variant]/(1+abs(speed)*0.095)
 
-# A bicycle model with speed-dependent rack, gravity, rolling and aero losses.
 # Ignition events advance only with physics. No random stream shared with rivals.
 func exhaust(old_gear,gas):
 	var engine_load=gas*clamp(rpm()/6000.0,.18,1.1)
@@ -104,15 +107,21 @@ func exhaust(old_gear,gas):
 	if not moving:
 		pulse_time=0
 		burn=0
-	elif (loaded and (gas<.3 or old_gear!=gear())) or (engine_load>.61 and exhaust_clock<=0):
-		var overrun=gas<.3 or old_gear!=gear()
+	elif speed<4 and gas>.76 and accel>1.0 and exhaust_clock<=0:
+		pulse_time=.115
+		pulse_peak=.31*gas
+		exhaust_clock=.31
+	elif (loaded and (gas<.3 or shifted or old_gear!=gear())) or (engine_load>.61 and exhaust_clock<=0):
+		var overrun=gas<.3 or shifted or old_gear!=gear()
 		pulse_time=.20 if overrun else .14
 		pulse_peak=1.0 if overrun else clamp(.25+.56*engine_load+.04*accel,.3,.88)
 		exhaust_clock=.34+.13*sin(distance*1.7+variant)+.2*(1-engine_load)
 	if moving:
 		burn=pulse_peak*smoothstep(.0,.095,pulse_time)*(1-smoothstep(.125,.21,pulse_time))*(.86+.14*sin(174*pulse_time+variant))
+	shifted=false
 	loaded=moving and engine_load>.48
 
+# A bicycle model with speed-dependent rack, gravity, rolling and aero losses.
 func step(gas,pedal,wheel):
 	var old_gear=gear()
 	steer = move_toward(steer,clamp(wheel,-1,1),STEP*([3.8,2.92,4.35,4.15,4.8,3.52,2.68][variant] if wheel else 5.0))

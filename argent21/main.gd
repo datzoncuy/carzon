@@ -648,9 +648,12 @@ func adapt(dt):
 	window+=dt
 	frames+=1
 	cooldown=max(0.0,cooldown-dt)
-	if dt*Engine.target_fps>1.12: slow_frames+=1
+	# Adaptive is opt-in. A high refresh request alone does not raise
+	# the pressure threshold above this profile's sustainable goal.
+	var goal=min(Engine.target_fps,CAPS[cfg.quality])
+	if dt*goal>1.12: slow_frames+=1
 	if window<1.999: return
-	var ratio=frames/window/Engine.target_fps
+	var ratio=frames/window/goal
 	var pressure=slow_frames>frames*.20 and ratio<.951
 	stable_windows=stable_windows+1 if ratio>.989 and slow_frames<=frames*.03 else 0
 	var old=zoom

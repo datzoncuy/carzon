@@ -9,6 +9,7 @@ var jets=MultiMeshInstance.new()
 var heat=[0.0,0.0,0.0,0.0,0.0,0.0]
 var credit=[0.0,0.0,0.0,0.0,0.0,0.0]
 var pool=[]
+var remaining=0.0
 var active=0
 var emitted=0
 var peak=0
@@ -64,6 +65,7 @@ func clear():
 		heat[i]=0
 		credit[i]=0
 	active=0
+	remaining=0
 	peak=0
 	emitted=0
 	cursor=0
@@ -102,6 +104,7 @@ func sample(v,i,weather,tier):
 		p.ground=floor_y
 		p.age=0.0
 		p.life=2.14+.29*cos(seed_value)-1.5*water-.67*snow
+		remaining=max(remaining,p.life)
 		p.spin=seed_value
 		var h=heat[i]
 		p.velocity=f.rotated(Y,-v.drift)*v.speed*.093+right*(.21*side+.32*sin(seed_value))+Y*(.39+.57*h+.25*water)
@@ -125,7 +128,8 @@ func render(dt,race,cars,cam,dark):
 			jets.multimesh.set_instance_color(count,Color(1,1,1,v.burn))
 			count+=1
 	jets.multimesh.visible_instance_count=count
-	if not emitted: return
+	if remaining<=0 and active==0: return
+	remaining=max(0,remaining-dt)
 	var axis=cam.transform.basis
 	var wind=Vector3(.53,0,.23)*(1+race.weather.values[0]*1.25)
 	active=0
