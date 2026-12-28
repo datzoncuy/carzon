@@ -32,6 +32,11 @@ for edition in ("PLAYER","DEVELOPER"):
         other_feature=b'developer_edition' if edition=='PLAYER' else b'player_edition'
         project_bin=z.read('assets/project.binary')
         assert expected_feature in project_bin and other_feature not in project_bin, label
+        # Scene dependency discovery can miss nested shader and atlas preloads.
+        for shader in (root/'argent21').glob('*.shader'):
+            assert z.read('assets/'+shader.name)==shader.read_bytes(),(label,shader.name)
+        for gd in (root/'argent21').glob('*.gd'):
+            assert 'assets/'+gd.name+'c' in files,(label,gd.name)
         for script in ['lab','lab_ui','alpine','coach','valley','lab_store','metrics','visual_pose','lighthouse','harbor','climate','velora','rival','vehicle','race','studio','inspector_collision','inspector_store','report_zip','lightfield','pace','driver','skids']:
             assert 'assets/'+script+'.gdc' in files,script
         assert not any(p.endswith(('.pem','.key','.keystore','.jks','.p12','.env')) or p.startswith('assets/tests/') for p in files)
@@ -57,6 +62,8 @@ for edition in ("PLAYER","DEVELOPER"):
             else:
                 assert asset in ('canopy.png','cloth.png','shade.png','coast.png')
             records.append((label,asset,w,h,'ETC' if etc else 'StreamTexture',flags,hex(fmt),len(b)))
+        actual={r[1] for r in records if r[0]==label and r[4]=='StreamTexture'}
+        assert actual=={'coast.png','shade.png','cloth.png','canopy.png'},(label,actual)
         assert sum(r[4]=='ETC' and r[0]==label for r in records)==12
         print(label,sha,apk.stat().st_size)
 for edition in ('PLAYER','DEVELOPER'):

@@ -168,3 +168,6 @@ Twelve dry grid runs (Hard with 3 starting gaps, Normal/Easy/Expert, both routes
 
 ### Waves 3–4 • after 6ab4d24
 Integrated 60 Hz progressive lever drift, skid ring, manual-priority Auto Gas, per-profile or 30/60/90/120 cap, OS refresh request and asynchronous read in Lab. Tested native GLES2 fixture, 7 chassis drift/recovery, old defaults, new save, six-car cadence, inspector parking and lighthouse. Signed P34 Player APK signer matched the existing owner credential. Next run the full gate with both renderers and 4 unsigned release variants at 0.7.0-p35 code 14. No public release before validation. Never place private production reports or signing credentials in Git.
+
+### Wave 5 • packaging gate after 9daa802
+The first CI run passed the runtime tests on both renderers but failed the 16-texture gate. An independent Android export-pack reproduced omission of the new coast atlas and three shaders from the scenes-only export. Added explicit export globs to all four presets and byte checks for every shader plus compiled script and atlas checks. Local export-pack verified. No changes to simulation or rendering source since the matched captures. Never sign the first artifacts.
