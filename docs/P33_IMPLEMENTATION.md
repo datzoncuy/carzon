@@ -10,3 +10,6 @@ Baseline documentation 223bcd0; published APK source c47455b. Owner report inven
 - Native model/version selector not exposed in active session; no claim of Astra activation.
 ## Gates
 Cloud tests pending. Local pinned Godot 3.6.3 headless P321 smoke succeeded with server-renderer image warnings; not actual renderer QA. ZIP fixtures 0,1,12,17 passed standard Python ZIP reader, CRC, counts, IDs, SHA and content; native Android picker not yet tested. Before/after screenshots pending CI; no APK yet. APK signing and player/developer branch advancement gated. No claims of physical-device benchmark.
+
+## Remediation after first CI
+Both runtime regression jobs and screenshot jobs succeeded, but inspection of actual results rejected the GLES2 Ultra black captures and the unresolved floating Lake-only detail in Port. Root cause: configure() re-enabled all extra Lake mesh nodes after select_map() hid them. Now visibility checks map before enabling those meshes; new evidence test asserts every Lake-local node remains hidden in Port. GLES2 MSAA disabled due black framebuffer; FXAA GLES3 unchanged. Larger deterministic snow patches, palm accumulation, denser setback plazas, forecastle, bridge windows and ship deck equipment; new 12 actual screenshot ZIP test and nonblack frame assertion. QA on new checkpoint pending.

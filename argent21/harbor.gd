@@ -12,7 +12,7 @@ const BOXES=["b54132","176685","e9a434","205e60","e36243","305387","c3d3d5"]
 var stone=ShaderMaterial.new()
 var lit=B.flat()
 var signals=B.new()
-var greenery=B.flat(preload("res://art/canopy.png"),true)
+var greenery=ShaderMaterial.new()
 var sectors=[]
 var gates=[]
 var blockers
@@ -56,6 +56,8 @@ func band(mesh,t,n,u,v,y,h,col):
 
 func build(tar):
 	stone.shader=preload("res://port.shader")
+	greenery.shader=preload("res://port_leaf.shader")
+	greenery.set_shader_param("base_tex",preload("res://art/canopy.png"))
 	stone.set_shader_param("surface_tex",preload("res://art/asphalt_02-Diffuse.jpg"))
 	var barrier=B.new()
 	for chunk in range(32):
@@ -77,6 +79,11 @@ func build(tar):
 				var edge=14 if shore else 80
 				band(a,t,n,-107,edge,-.13,-.13,Color("68717a"))
 				band(a,t,n,edge,edge,-.13,-4,STEEL)
+				if not R.exit_at(t) and not R.apron(t):
+					band(a,t,n,-10.1,-13.0,.04,.04,Color("8e999b"))
+					band(a,t,n,10.1,13.0,.04,.04,Color("8e999b"))
+					band(b,t,n,-10.1,-10.1,-.13,.04,Color("ccd0cc"))
+					band(b,t,n,10.1,10.1,-.13,.04,Color("ccd0cc"))
 			else:
 				band(a,t,n,-10,10,-.45,-.45,STEEL)
 				if i%10==0: block(a,0,-origin.y*.51,0,5,origin.y*.51-.17,1.25,Color("91a7b1"))
@@ -180,6 +187,13 @@ func build(tar):
 				elif i%13==0 and not R.apron(t):
 					frame(t,-85)
 					tower(i,20+i%31)
+			if not yard and not under and not R.exit_at(t) and not R.apron(t):
+				if i%8==0:
+					frame(t,-23)
+					urban_lot(i)
+				if t>4.17 and t<5.21 and i%9==0:
+					frame(t,23)
+					urban_lot(i+3)
 			if t>4.2 and i%12==0:
 				frame(t,-69)
 				tower(i,29+i%74)
@@ -341,6 +355,34 @@ func street_lot(i):
 		block(b,j*1.52,1.25,0,.82,.33,.72,Color("687e52"))
 		block(b,j*1.55,.67,3.4,.42,.50,.45,Color("516d6c"))
 
+func urban_lot(i):
+	# Sidewalk plaza with parking spaces, planted beds, service fixtures and shelter.
+	var color=Color(["797e80","8d8980","777c82"][i%3])
+	block(a,0,.02,0,5.9,.16,7.1,color)
+	block(a,-3.8,.21,0,1.8,.2,6.1,Color("707972"))
+	block(a,-3.8,.45,0,1.57,.10,5.8,Color("626f4a"))
+	for k in [-1,1]:
+		var base=p(-3.8,.55,k*3.7)
+		rod(b,base,base+Y*2.8,.13,Color("765343"))
+		for branch in range(5):
+			var arm=x.rotated(Y,branch*TAU/5+i*.31)
+			var tip=base+Y*(3.1+.18*(branch%2))+arm*1.15
+			var v=arm.cross(Y)*.83
+			leaves.quad(tip-v,tip+v,tip+Y*1.15+v*.35,tip+Y*1.15-v*.35,Color("8ba86e"),Vector2(0,.19),Vector2(.25,.82))
+	for j in range(4):
+		var w=-5.5+j*3.1
+		block(b,2.2,.197,w,2.35,.018,.06,MILK)
+		block(b,4.52,.22,w+1.2,.085,.03,1.25,Color("a0acae"))
+	if i%3==0:
+		block(a,-.8,1.65,0,1.2,1.49,1.38,Color("c0c5c7"))
+		block(b,.43,2.3,0,.05,.59,1.02,Color("31546c"))
+		block(a,-.8,3.22,0,1.55,.14,1.68,Color("476170"))
+		for k in [-1,1]: block(b,-.7,.45,k*2.0,.32,.46,.31,ORANGE)
+	else:
+		for k in [-1,1]:
+			block(b,-1.2,.64,k*2.7,.58,.085,1.22,Color("977c56"))
+			block(b,-1.66,.87,k*2.7,.10,.29,1.22,Color("977c56"))
+			block(b,-1.2,.27,k*2.7,.09,.28,.91,STEEL)
 func palm(i):
 	var q=p(.86,7+i%4,0)
 	rod(a,origin,q,.24,Color("765345"))
@@ -383,10 +425,18 @@ func boat(i,sail):
 	origin=old
 
 func vessel():
-	hull(a,11.0,43,-4.8,-3.34,Color("ae3e33"),.63,false)
-	hull(a,11.0,43,-3.34,3.15,Color("1e3c50"),1.0,true)
+	hull(a,11.0,43,-4.8,-3.0,Color("ae3e33"),.63,false)
+	hull(a,11.0,43,-3.0,3.15,Color("31566c"),1.0,true)
 	# deck equipment and separated container stacks; bow and stern remain open.
 	block(a,0,3.18,0,8.9,.18,33,Color("64737a"))
+	# Forecastle tapers with hull rather than another rectangular bow.
+	var bow=p(0,4.8,-42.7)
+	for side in [-1,1]:
+		a.panel(p(0,3.15,-43),p(side*7.4,3.15,-30),p(side*7.0,4.8,-31),bow,Color("365b70"))
+		a.panel(bow,p(side*7.0,4.8,-31),p(0,4.8,-31),bow,Color("708b91"))
+		block(b,side*5.2,5.25,-33,.57,.45,.58,STEEL)
+		rod(b,p(side*2,4.8,-34),p(side*6.2,4.8,-31),.09,MILK)
+	block(a,0,3.5,23,4.8,.24,4.5,Color("687b7f"))
 	for j in range(5):
 		for k in range(4):
 			var u=(k-1.5)*3.8
@@ -398,6 +448,16 @@ func vessel():
 				block(b,u-1.75,4.65,w+n*1.15-3.45,.045,1.05,.07,c.lightened(.28))
 	block(a,0,6,31,7.6,2.8,5.8,MILK)
 	block(a,0,10,32,6.6,1.45,4.5,Color("e8e9e3"))
+	for side in [-1,1]:
+		for deck in [5.4,7.1]:
+			for k in range(4):
+				block(b,side*7.65,deck,27.8+k*2.45,.075,.43,.79,Color("253c49"))
+		for k in range(6):
+			rod(b,p(side*7.8,3.9+k*.65,26+k*.52),p(side*7.8,3.9+k*.65,27.0+k*.52),.063,MILK)
+		block(b,side*8.1,8.7,32,1.5,.15,2.8,STEEL)
+		block(b,side*8.1,9.3,32,1.25,.45,2.3,Color("d56b36"))
+		rod(b,p(side*6.5,11.8,28),p(side*9,11.8,28),.071,MILK)
+		rod(b,p(side*9,11.8,28),p(side*9,11.8,36),.071,MILK)
 	block(a,0,12.0,32,8.1,.52,5.6,STEEL)
 	for d in [-1,1]:
 		for j in range(7):
@@ -420,7 +480,7 @@ func update(eye,tier,gate,free,tone,hour,inspection=false):
 	signals.visible=free
 	blockers.visible=not free
 	stone.set_shader_param("tint",tone)
-	greenery.albedo_color=Color(tone.x,tone.y,tone.z)
+	greenery.set_shader_param("tint",tone)
 	lit.albedo_color=Color(1.15,.92,.7) if hour>=2 else Color(.76,.86,.94)
 	if focus!=gate:
 		focus=gate

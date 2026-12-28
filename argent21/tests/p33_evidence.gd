@@ -10,7 +10,16 @@ func snap(g,path):
 	yield(VisualServer,"frame_post_draw")
 	var image=g.world.get_texture().get_data()
 	expect(image!=null and not image.is_empty(),"actual viewport")
-	if image: expect(image.save_png(path)==OK,"write PNG")
+	if image:
+		image.lock()
+		var lit=0
+		for x in range(8):
+			for y in range(5):
+				var c=image.get_pixel(int((x+.5)*image.get_width()/8),int((y+.5)*image.get_height()/5))
+				if c.r+c.g+c.b>.07: lit+=1
+		image.unlock()
+		expect(lit>4,"not black viewport "+path)
+		expect(image.save_png(path)==OK,"write PNG")
 func run():
 	var root=ProjectSettings.globalize_path("res://../build/p33-evidence")
 	Directory.new().make_dir_recursive(root)
@@ -28,6 +37,8 @@ func run():
 	st.map_id=1
 	st.quality=4
 	st.command("ds_enter")
+	if g.driver=="GLES3": st.store.root="user://p33-actual-reports-"+str(OS.get_ticks_usec())+"/inspection_reports"
+	var actual_count=0
 	for v in views:
 		st.body.translation=Vector3(v.pos[0],v.pos[1],v.pos[2])
 		st.pitch=deg2rad(v.rot[0])
@@ -42,7 +53,28 @@ func run():
 		for row in g.valley.port.sectors:
 			if row[1].visible: visible+=1
 		expect(visible==32,"inspector structural coverage")
-		yield(snap(g,root+"/"+g.driver+"-"+v.id+".png"),"completed")
+		for n in g.valley.local_nodes: expect(not n.is_visible_in_tree(),"other-map geometry hidden")
+		var capture=root+"/"+g.driver+"-"+v.id+".png"
+		yield(snap(g,capture),"completed")
+		if g.driver=="GLES3" and actual_count<12:
+			var image=Image.new()
+			expect(image.load(capture)==OK,"actual screenshot for export")
+			var metadata=st.metadata()
+			metadata.kind="issue"
+			metadata.owner_description="QA actual rendered view "+str(actual_count+1)
+			expect(st.store.save_report(image,metadata)!="","save actual report")
+			actual_count+=1
+	if g.driver=="GLES3":
+		st.command("ds_gallery")
+		st.command("ds_exportall")
+		var until=OS.get_ticks_msec()+90000
+		while st.export_worker and OS.get_ticks_msec()<until:
+			yield(self,"idle_frame")
+			st.tick(.01)
+		expect(st.export_worker==null and st.zip_path!="" and st.store.list_reports().size()==12,"one click actual 12 report export")
+		if st.zip_path!="":
+			expect(Directory.new().copy(st.zip_path,root+"/actual-12-reports.zip")==OK,"export artifact")
+		st.command("ds_galleryback")
 	st.reset_camera()
 	st.world_update()
 	g.hud.update()
@@ -54,6 +86,11 @@ func run():
 	st.touch(12,Vector2(g.hud.width-92,280),true,true)
 	expect(st.move.length()>.1 and st.yaw!=before and st.fingers.values().has("ascend"),"three simultaneous touch roles")
 	st.release_controls()
+	var location=st.body.translation+Vector3.UP*20
+	st.detail_data={"camera_world_position":[location.x,location.y,location.z],"camera_rotation":[20,72,0],"map_id":1,"camera_fov":63,"time_preset":"SIANG","weather_preset":"CERAH","graphics_profile":"HIGH"}
+	st.command("ds_location")
+	for _i in range(5): yield(self,"physics_frame")
+	expect(st.body.translation.distance_to(location)<.1 and abs(st.fov-63)<.01,"report location restored")
 	expect(st.fingers.empty() and st.move==Vector2.ZERO,"release all")
 	st.leave()
 	for map in [0,1]:

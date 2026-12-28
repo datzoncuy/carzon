@@ -79,7 +79,7 @@ func open():
 	g.change("studio")
 func enter():
 	if g.state!="studio": return
-	saved={"map":g.cfg.options.map,"daytime":g.cfg.daytime,"quality":g.cfg.quality,"adaptive":g.cfg.adaptive}
+	saved={"map":g.cfg.options.map,"daytime":g.cfg.daytime,"quality":g.cfg.quality,"adaptive":g.cfg.adaptive,"msaa":g.world.msaa}
 	g.change("inspect")
 	g.valley.select_map(map_id==1)
 	g.markers.visible=false

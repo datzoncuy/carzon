@@ -367,7 +367,7 @@ func configure(driver,tier):
 	asphalt.set_shader_param("grade",float(tier))
 	fir.set_shader_param("wind",0.25+0.22*tier)
 	sunlight.directional_shadow_max_distance=[24,32,38,40,48][tier]
-	for item in extra: item.visible=tier>=2
+	for item in extra: item.visible=not city and tier>=2
 	environment.fog_enabled=tier>0
 	sunlight.shadow_enabled=lit and tier>=3 and hour!=3
 	sunlight.visible=lit
@@ -552,6 +552,8 @@ func select_map(enabled):
 	for child in local_nodes: child.visible=not city
 	port.visible=city
 	last_lod=Vector3(999,999,999)
+	last_weather=-1.0
+	last_snow=-1.0
 	asphalt.set_shader_param("city",city)
 	lake.set_shader_param("lantern",Vector3(0,-500,0) if city else beacon.origin)
 
@@ -590,7 +592,9 @@ func atmosphere(weather,eye,forward,tier,under):
 		for m in panels:
 			if m.shader in [preload("res://winter.shader"),preload("res://forest.shader"),preload("res://ridge.shader"),preload("res://range.shader")]:
 				m.set_shader_param("snowfall",snow)
-		if port: port.stone.set_shader_param("snowfall",snow)
+		if port:
+			port.stone.set_shader_param("snowfall",snow)
+			port.greenery.set_shader_param("snowfall",snow)
 	var strength=max(wet,snow)
 	precipitation.translation=eye+forward*7+UP*5
 	precipitation.emitting=strength>.18 and not under

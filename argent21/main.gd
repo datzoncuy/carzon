@@ -154,7 +154,9 @@ func set_quality(level):
 	stable_windows=0
 	slow_frames=0
 	cooldown=0.0
-	world.msaa=Viewport.MSAA_2X if level==4 and driver=="GLES2" else Viewport.MSAA_DISABLED
+	# GLES2 offscreen inspection viewport can produce black pixels with MSAA.
+	# Keep previous gameplay/Performance Lab policy.
+	world.msaa=Viewport.MSAA_2X if state!="inspect" and level==4 and driver=="GLES2" else Viewport.MSAA_DISABLED
 	world.fxaa=driver=="GLES3"
 	output.texture.flags=Texture.FLAG_FILTER
 	markers.quality(level)
