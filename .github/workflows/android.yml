@@ -2,7 +2,7 @@ name: Android ARM64
 on:
   workflow_dispatch:
   push:
-    branches: [phase-3.2-harbor-rivals]
+    branches: [phase-3.2.1-developer-studio]
 concurrency:
   group: carzon-${{ github.ref }}
   cancel-in-progress: true
@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   validation:
-    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && github.ref == 'refs/heads/phase-3.2-harbor-rivals' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk]') || contains(github.event.head_commit.message, '[test]'))
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && github.ref == 'refs/heads/phase-3.2.1-developer-studio' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk]') || contains(github.event.head_commit.message, '[test]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     steps:
@@ -40,6 +40,6 @@ jobs:
           retention-days: 1
           compression-level: 0
           path: |
-            build/CARZON-P32-*-arm64-unsigned.apk
-            build/CARZON-P32-*-arm64-unsigned.apk.sha256
+            build/CARZON-P321-*-arm64-unsigned.apk
+            build/CARZON-P321-*-arm64-unsigned.apk.sha256
             build/p21/r04/apk-textures.csv

@@ -15,7 +15,7 @@
   "target_sdk": 36,
   "min_sdk": 21,
   "abi": "arm64-v8a",
-  "runtime_assets": "docs/ASSETS_P32.csv",
+  "runtime_assets": "docs/ASSETS_P321.csv",
   "external_runtime_assets": [],
   "optional_masters": [
     {

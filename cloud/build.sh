@@ -42,6 +42,8 @@ for api in GLES2 GLES3; do
   check "P30 FAILURES 0" --resolution 1280x720 --video-driver "$api" --script res://tests/p30.gd
   check "P31 FAILURES 0" --resolution 1280x720 --video-driver "$api" --script res://tests/p31.gd
   check "P32 FAILURES 0" --resolution 1280x640 --video-driver "$api" --script res://tests/p32.gd
+  check "P321 STORE FAILURES 0" --video-driver "$api" --script res://tests/p321_store.gd
+  check "P321 FAILURES 0" --resolution 1280x640 --video-driver "$api" --script res://tests/p321.gd
 done
 check "HANDLING FAILURES 0" --video-driver GLES3 --script res://tests/handling.gd
 check "errors 0" --video-driver GLES3 --script res://tests/viewport.gd
@@ -52,13 +54,13 @@ if [[ "${1:-}" == --test-only ]]; then exit 0; fi
 for api in GLES2 GLES3; do
   preset=Android; package=org.carzon.compat
   if [[ $api == GLES3 ]]; then preset=Compare; package=org.carzon.game; fi
-  target="$PWD/build/CARZON-P32-$api-arm64-unsigned.apk"
+  target="$PWD/build/CARZON-P321-$api-arm64-unsigned.apk"
   test ! -e "$target"
   run --export "$preset" "$CARZON_HOME/$api.apk"
   "$tools/zipalign" -P 16 4 "$CARZON_HOME/$api.apk" "$target"
   "$tools/zipalign" -c -P 16 4 "$target"
   "$tools/aapt2" dump badging "$target" > "build/$api.manifest"
-  grep -F "package: name='$package' versionCode='10' versionName='0.4.2-p32'" "build/$api.manifest"
+  grep -F "package: name='$package' versionCode='11' versionName='0.4.3-p321'" "build/$api.manifest"
   grep -Ex "(minSdkVersion|sdkVersion):'21'" "build/$api.manifest"
   grep -Fx "targetSdkVersion:'36'" "build/$api.manifest"
   grep -E "^native-code: 'arm64-v8a' *$" "build/$api.manifest"

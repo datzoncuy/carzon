@@ -64,15 +64,19 @@ public final class LabBridge extends Godot.SingletonBase implements SensorWorker
         activity.runOnUiThread(() -> {
             try {
                 File f = new File(path).getCanonicalFile();
-                if (!f.getPath().startsWith(activity.getFilesDir().getCanonicalPath()+"/")
-                        || !f.getName().matches("lab-[0-9-]+[.](txt|json|csv|png)") || !f.isFile())
-                    throw new IOException();
+                String filesRoot = activity.getFilesDir().getCanonicalPath()+"/";
+                if (!f.getPath().startsWith(filesRoot) || !f.isFile()) throw new IOException();
+                String relative = f.getPath().substring(filesRoot.length());
+                boolean labFile = relative.matches("lab-[0-9-]+[.](txt|json|csv|png)");
+                boolean inspectionFile = relative.matches("inspection_reports/[0-9-]{3,64}/(screenshot[.]png|report[.](json|txt))");
+                if (!labFile && !inspectionFile) throw new IOException();
+                String suggestedName = inspectionFile ? "inspection-"+f.getParentFile().getName()+"-"+f.getName() : f.getName();
                 pending = f;
                 String mime = path.endsWith(".png") ? "image/png" : path.endsWith(".json") ?
                     "application/json" : path.endsWith(".csv") ? "text/csv" : "text/plain";
                 activity.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE).setType(mime)
-                        .putExtra(Intent.EXTRA_TITLE,f.getName()), SAVE);
+                        .putExtra(Intent.EXTRA_TITLE,suggestedName), SAVE);
             } catch (Exception e) { pending = null; notice("Ekspor gagal. Gunakan Salin"); }
         });
     }
