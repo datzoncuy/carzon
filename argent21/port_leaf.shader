@@ -22,15 +22,18 @@ uniform sampler2D base_tex;
 uniform vec3 tint=vec3(1.);
 uniform float snowfall=0.;
 varying vec3 wp;
-void vertex(){wp=(WORLD_MATRIX*vec4(VERTEX,1.)).xyz;}
+void vertex(){
+ wp=(WORLD_MATRIX*vec4(VERTEX,1.)).xyz;
+ VERTEX.x+=.037*sin(TIME*1.4+wp.z*.69+wp.x*.27)*smoothstep(4.,8.,wp.y);
+}
 void fragment(){
  vec4 c=texture(base_tex,UV);
- vec3 col=c.rgb*COLOR.rgb;
+ vec3 col=c.rgb*COLOR.rgb*(.91+.19*sin(wp.x*2.17+wp.z)+.14*clamp(wp.y-5.,0.,2.));
  col=mix(col,vec3(.88,.93,.96),snowfall*smoothstep(.30,.8,c.g)*(1.-.45*UV.y));
  col*=tint;
  col+=surface_light(wp)*(.14+.33*c.rgb);
  col=weather_haze(col,wp,CAMERA_MATRIX[3].xyz);
  ALBEDO=OUTPUT_IS_SRGB?col:pow(max(col,vec3(.001)),vec3(2.2));
  ALPHA=c.a;
- ALPHA_SCISSOR=.49;
+ ALPHA_SCISSOR=.36;
 }

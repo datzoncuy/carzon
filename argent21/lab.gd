@@ -303,7 +303,7 @@ func track_beacon():
 	var t=row.tracking
 	var actual=g.valley.beacon.target
 	var lead=r.leader()
-	var inside=r.current[lead]>=4.18 and r.current[lead]<=5.53 and r.times[lead]==0 and not r.invalid and not r.port
+	var inside=wrapf(r.current[lead],0,TAU)>=4.18 and wrapf(r.current[lead],0,TAU)<=5.53 and r.times[lead]==0 and not r.invalid and not r.port
 	if actual!=(lead if inside and daytime>=2 else -1): t.errors+=1
 	if actual==-1: t.off+=1
 	elif actual==0: t.player+=1

@@ -26,6 +26,13 @@ var spot
 var accent=0.0
 var cooldown=0.0
 var armed=true
+var tracking_age=0.0
+var tracking=false
+var last_tick=-1
+var lockout=false
+var bearing=1.2
+var elevation=-.13
+var reach=108.0
 var pass_events=0
 var fog_amount=0.0
 var rotor=Spatial.new()
@@ -52,11 +59,15 @@ func light(hour):
 	accent=0.0
 	cooldown=0.0
 	pass_events=0
+	tracking_age=0
+	tracking=false
+	lockout=false
+	last_tick=-1
 
 func set_weather(fog):
 	fog_amount=fog
 	if shaft: shaft.mesh.surface_get_material(0).set_shader_param("mist_amount",fog)
-func update_beam(dt,first_racer_present):
+func update_beam(dt,first_racer_present,goal=null):
 	if not active: return
 	var delta=min(.10,max(.0,dt))
 	time+=delta
@@ -65,19 +76,27 @@ func update_beam(dt,first_racer_present):
 	if not first_racer_present:
 		if cooldown<=0.0: armed=true
 	elif armed and cooldown<=0.0:
-		# A single contextual sweep accent at the first lead-zone entry.
-		# Leading-driver telemetry remains, but beam direction never tracks a car.
+		# One cue per passage. Changing rank retargets the same pass.
 		armed=false
 		accent=1.8
 		cooldown=6.0
 		pass_events+=1
-	var yaw=time*.39+1.2
-	var sweep=Vector3(sin(yaw),-.13-.075*sin(time*.17),cos(yaw)).normalized()
-	var desired=origin+sweep*108.0
-	aim=desired
+	tracking=goal!=null and first_racer_present
+	if tracking:
+		var offset=goal-origin
+		var gap=wrapf(atan2(offset.x,offset.z)-bearing,-PI,PI)
+		bearing+=clamp(gap*(1-exp(-14.0*delta)),-3.9*delta,3.9*delta)
+		var pitch=atan2(offset.y,Vector2(offset.x,offset.z).length())
+		elevation=move_toward(elevation,pitch,delta*1.72)
+		reach=move_toward(reach,offset.length(),delta*115)
+	else:
+		bearing+=delta*.39
+		elevation=move_toward(elevation,-.13-.075*sin(time*.17),delta*.59)
+		reach=move_toward(reach,108,delta*56)
+	aim=origin+Vector3(sin(bearing)*cos(elevation),sin(elevation),cos(bearing)*cos(elevation))*reach
 	shaft.look_at(aim,UP)
 	var length_m=origin.distance_to(aim)
-	shaft.scale=Vector3(2.0,2.0,length_m)
+	shaft.scale=Vector3(2.2,2.2,length_m)
 	rotor.look_at(Vector3(aim.x,origin.y,aim.z),UP)
 	shaft.mesh.surface_get_material(0).set_shader_param("accent",accent/1.8)
 	if spot:
@@ -85,8 +104,28 @@ func update_beam(dt,first_racer_present):
 		spot.light_energy=.52+.45*accent/1.8
 func follow(r,_a,_b,dt,driving):
 	if not active: return
-	target=leader(r) if driving else -1
-	update_beam(dt,target>=0)
+	if r.ticks<last_tick:
+		armed=true
+		cooldown=0
+		lockout=false
+		tracking_age=0
+	last_tick=r.ticks
+	var candidate=leader(r) if driving and not r.free_drive else -1
+	if candidate<0:
+		lockout=false
+		tracking_age=0
+	elif r.grid[candidate].speed<-.35 or (candidate==0 and (r.wrong_way or r.recovery>0)):
+		lockout=true
+	if tracking_age>18: lockout=true
+	target=candidate if not lockout and (tracking or (armed and cooldown<=0)) else -1
+	var goal=null
+	if target>=0:
+		tracking_age+=min(.1,dt)
+		var v=r.grid[target]
+		# Predict only travel over the filter delay, aim at the road surface.
+		goal=v.pos+v.forward()*max(0,v.speed)*.058
+		goal.y=R.floor_at(goal)+.12
+	update_beam(dt,target>=0,goal)
 func preview(dt):
 	target=-1
 	update_beam(dt,false)

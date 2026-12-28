@@ -12,5 +12,5 @@ void fragment(){
 	float end=1.-smoothstep(.73,1.,axial);
 	float rim=smoothstep(.0,.75,abs(dot(normalize(NORMAL),VIEW)));
 	ALBEDO=OUTPUT_IS_SRGB?vec3(1.,.88,.57):vec3(1.,.76,.30);
-	ALPHA=fade*rim*end*(.055+.13*(1.-axial))*(.72+.98*mist_amount+.32*accent);
+	ALPHA=fade*rim*end*(.076+.17*(1.-axial))*(.72+.98*mist_amount+.32*accent);
 }

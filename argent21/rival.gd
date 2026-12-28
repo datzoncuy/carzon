@@ -27,7 +27,10 @@ func racing_inputs(r,me,pace):
 	var arc=r.pace_map.arc[k]
 	var bend=r.pace_map.curvature[k]
 	var speed_limit=lerp(envelope[k],envelope[(k+1)%r.pace_map.N],fposmod(index,1.0))
-	target_speed=min(me.TOP[me.variant],speed_limit*sqrt(me.traction)*clamp(1+(pace-1)*.62,.88,1.021 if me.GRIP[me.variant]<12 else 1.048))
+	target_speed=min(me.TOP[me.variant],speed_limit*sqrt(me.traction)*clamp(1+(pace-1)*.62,.88,1.0 if me.GRIP[me.variant]<12 else 1.032))
+	if me.GRIP[me.variant]<12:
+		# Leave recovery grip for the heavier and oversteering chassis.
+		target_speed*=1.0-.09*smoothstep(.16,.62,abs(me.steer))
 	lookahead=(5.6+abs(me.speed)*.447)*clamp(1.05-4*bend,.75,1.0)
 	var next=t+TAU*lookahead/(r.pace_map.N*arc)
 	var aim=r.R.at(next,me.lane)-me.pos
@@ -130,7 +133,9 @@ func decide(r,i):
 func drive(r,i):
 	var me=r.grid[i]
 	if r.ticks==1 or (r.ticks+3*i)%delay==0: decide(r,i)
-	me.lane=move_toward(me.lane,goal,(2.3+style*1.9)/60.0)
+	var lateral_speed=2.3+style*1.9
+	if not envelope.empty(): lateral_speed*=1.0-.56*smoothstep(24.0,37.0,me.speed)
+	me.lane=move_toward(me.lane,goal,lateral_speed/60.0)
 	var pace=tempo*(.72 if r.free_drive else 1.0)
 	if role==4 and sin(.013*r.ticks+wiggle)>.96: pace*=.88
 	ticks_driven+=1

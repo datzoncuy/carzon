@@ -600,7 +600,7 @@ func refresh(dt):
 		views[i]=unit if blend==1.0 else poses[i].sample(unit,blend)
 		model.visible=i==0 or (not garage and race.times[i]==0 and unit.pos.distance_squared_to(camera.translation)<90000)
 		if model.visible:
-			model.sync(views[i],camera.translation,cfg.quality,driver=="GLES3")
+			model.sync(views[i],camera.translation,cfg.quality,driver=="GLES3",i>0)
 			model.shade.visible=mode==0 or i>0 or garage
 		model.glass.set_shader_param("inside",i==0 and not garage and mode==1)
 	var beacon=valley.beacon

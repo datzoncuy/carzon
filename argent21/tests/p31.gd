@@ -115,6 +115,7 @@ func drive(id,hour):
 	var yielded=false
 	var previous=-1
 	var sweep_samples=0
+	var following=0
 	var previous_aim=b.aim
 	for _i in range(2600):
 		var input=control.player.test_inputs()
@@ -132,15 +133,16 @@ func drive(id,hour):
 		if b.target>=0:
 			expect(b.target==g.race.leader(),"leader")
 			var lead=g.race.grid[b.target]
-			if b.aim.distance_to(lead.pos)>3 and b.aim.distance_to(previous_aim)>.001: sweep_samples+=1
+			if b.aim.distance_to(previous_aim)>.001: sweep_samples+=1
+			if b.tracking and b.aim.distance_to(lead.pos)<3: following+=1
 			expect(b.aim.distance_to(b.shaft.to_global(Vector3.FORWARD))<.001,"beam axis")
-			if previous!=b.target and previous>=0: expect(b.aim.distance_to(lead.pos)>3,"handoff does not lock onto car")
+			if previous!=b.target and previous>=0: expect(b.aim.distance_to(previous_aim)<32,"bounded tracking handoff")
 		previous=b.target
 		previous_aim=b.aim
 	var t=lab.row.tracking
 	print("TRACK ",id," ",hour," ",t.events," sweep ",sweep_samples," events ",b.pass_events)
 	expect(g.laps==1 and control.times[0]>0 and control.gates[0]==8 and t.errors==0,"one lap and timing")
-	if hour>=2: expect(t.handoffs>=1 and t.exits==1 and t.last==-1 and sweep_samples>55 and b.pass_events==1,"one contextual accent; continuous independent sweep")
+	if hour>=2: expect(t.handoffs>=1 and t.exits==1 and t.last==-1 and sweep_samples>55 and following>24 and b.pass_events==1,"one cue, moving beam and sustained leader tracking")
 	else: expect(t.player==0 and t.cpu==0,"no day light")
 	lab.command("stop")
 	expect(g.cfg.daytime==1,"restore time")

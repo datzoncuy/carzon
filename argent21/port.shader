@@ -18,6 +18,7 @@ vec3 weather_haze(vec3 col,vec3 wp,vec3 eye) {
  float extinction=smoothstep(5.,77.,d)*world_fog*world_fog;
  return mix(col,world_mist,extinction*.96);
 }
+uniform vec3 sun=vec3(.53,.72,.42);
 uniform vec3 tint=vec3(1.);
 uniform vec3 mist=vec3(.65,.75,.84);
 uniform float fog=0.;
@@ -35,6 +36,32 @@ void fragment(){
 	vec3 colour=COLOR.rgb*(.79+.38*grit)*tint;
 	float occlusion=.71+.29*smoothstep(3.25,7.,p.y);
 	colour*=occlusion*(.87+.13*abs(dot(n,normalize(vec3(.7,.5,-.4)))));
+	// UV bands distinguish facade bays, pavement and industrial sheet.
+	float nearDetail=1.-smoothstep(36.,96.,depth);
+	float skyFacing=clamp(dot(n,sun)*.5+.5,.0,1.);
+	colour*=mix(.86,1.13,skyFacing);
+	if(UV.x>=2. && UV.x<3.01){
+		vec2 grid=vec2((UV.x-2.)*4.,UV.y);
+		vec2 cell=fract(grid);
+		vec2 edge=min(cell,1.-cell);
+		float seed=fract(sin(dot(floor(grid)+floor(p.xz*.03),vec2(31.7,4.3)))*475.5);
+		float pane=smoothstep(.055,.07,edge.x)*smoothstep(.17,.20,edge.y);
+		float lamps=step(.66,seed)*night_amount*.78;
+		vec3 reflection=mix(vec3(.11,.19,.24),vec3(.49,.68,.75),.32*seed+.46*cell.y+.16*sin(p.y*.36));
+		vec3 glass=reflection*tint+lamps*mix(vec3(.95,.49,.18),vec3(.43,.74,.89),smoothstep(.78,.99,seed));
+		glass*=.68+.32*smoothstep(.06,.15,edge.x)*smoothstep(.16,.33,edge.y);
+		glass*=1.-.51*(1.-smoothstep(.008,.022,abs(.5-cell.x)))*nearDetail;
+		colour=mix(colour,glass,pane);
+		colour+=vec3(.085)*(1.-smoothstep(.005,.039,abs(cell.y-.13)));
+	}else if(UV.x>=4. && UV.x<5.01 && nearDetail>.0){
+		vec2 scale=p.xz*vec2(.88,1.68);
+		scale.x+=.5*mod(floor(scale.y),2.);
+		vec2 seam=abs(fract(scale)-.5);
+		float slump=fract(sin(dot(floor(scale),vec2(51.2,77.4)))*321.);
+		colour*=1.+nearDetail*(.095*(slump-.5)-.21*smoothstep(.468,.497,max(seam.x,seam.y)));
+	}else if(UV.x>=6. && nearDetail>.0){
+		colour*=1.+nearDetail*(.085*sin(UV.x*489.)-.21*(1.-smoothstep(.01,.14,UV.y))-.08*grit);
+	}
 	float ice=texture(surface_tex,p.xz*.17).g*.65+texture(surface_tex,p.xz*.036).r*.35;
 	float coat=snowfall*smoothstep(.44,.92,abs(n.y))*smoothstep(.30,.66,ice+.06*sin(p.x*.19+p.z*.31));
 	colour=mix(colour,vec3(.86,.91,.96)*tint*(.89+.22*ice),coat);
@@ -42,6 +69,10 @@ void fragment(){
 	float haze=mix(smoothstep(94.,430.,depth)*.64,smoothstep(4.,79.,depth),fog*fog);
 	vec3 emission=surface_light(p);
 	colour+=emission*(.27+.50*COLOR.rgb)*(.68+.32*abs(n.y));
+	// Pylon apron and vertical washer gradient use the same warm light as the fittings.
+	if(p.y>27. && COLOR.r>COLOR.g*1.38){
+		colour+=night_amount*vec3(.74,.27,.09)*smoothstep(27.,60.,p.y)*(.44+.56*COLOR.r);
+	}
 	colour=mix(colour,mist,haze);
 	ALBEDO=OUTPUT_IS_SRGB?colour:pow(max(colour,vec3(.001)),vec3(2.2));
 }

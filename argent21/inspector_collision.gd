@@ -26,7 +26,7 @@ func walk(n,locator,v):
 	if n is MeshInstance and n.mesh and n.mesh.get_surface_count()>0:
 		var mat=n.mesh.surface_get_material(0)
 		# Transparent cards, foliage billboards, road paint, glow-only and decals are not solid.
-		if mat in [v.shade,v.needles,v.fir,v.bulbs] or (v.city and mat in [v.port.lit,v.port.greenery]):
+		if mat in [v.shade,v.needles,v.fir,v.bulbs] or (v.city and mat in [v.port.lit,v.port.greenery,v.port.beam_mat,v.port.shade_mat]):
 			skipped+=1
 		else:
 			entries.append({"node":n,"locator":locator,"bounds":n.global_transform.xform(n.get_aabb())})

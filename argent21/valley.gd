@@ -738,6 +738,8 @@ func atmosphere(weather,eye,forward,tier,under):
 	environment.fog_enabled=tier>0 or q[2]>.1
 	environment.fog_depth_enabled=true
 	if city:
+		port.stone.set_shader_param("sun",sun_dir)
+		port.beam_mat.set_shader_param("mist",q[2])
 		port.stone.set_shader_param("fog",q[2])
 		port.stone.set_shader_param("wet",wet)
 		port.stone.set_shader_param("snowfall",snow)

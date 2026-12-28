@@ -29,6 +29,8 @@ void fragment(){
 		sky=mix(glow,sky,.19+.81*height);
 		sky+=vec3(1.,.81,.51)*(.53*pow(angle,21.)+.47*pow(angle,314.)+smoothstep(.9994,.9998,angle));
 	}
+	float horizon=exp(-max(dir.y,.0)*8.);
+	sky+=horizon*(hour>2.5?vec3(.057,.043,.06):vec3(.012,.036,.076));
 	sky=mix(sky,vec3(.37,.44,.54)*tint*(.6+cloud*.72),cloud_cover*.9);
 	ALBEDO=OUTPUT_IS_SRGB?sky:pow(max(sky,vec3(.0)),vec3(2.2));
 }

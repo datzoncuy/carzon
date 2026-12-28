@@ -12,6 +12,13 @@ const BOXES=["b54132","176685","e9a434","205e60","e36243","305387","c3d3d5"]
 var stone=ShaderMaterial.new()
 var lit=B.flat()
 var signals=B.new()
+var shade_mat=B.flat(preload("res://art/shade.png"))
+var shade_batch
+func contact_shadow(u,v,w,l,r):
+	shade_batch.quad(p(u-l,v,w-r),p(u+l,v,w-r),p(u+l,v,w+r),p(u-l,v,w+r),Color("222b34"))
+var beam_mat=ShaderMaterial.new()
+var cones
+var last_hour=-1
 var greenery=ShaderMaterial.new()
 var sectors=[]
 var gates=[]
@@ -32,6 +39,12 @@ var fence_lines=[]
 var fixtures=[]
 func fixture(pos,aim,radius,col,strength=1.0):
 	fixtures.append([pos,aim,radius,col,strength])
+	if pos.y-aim.y>3.5:
+		var radius_end=min(radius*.36,(pos.y-aim.y)*.63)
+		for k in range(8):
+			var u=Vector3.RIGHT.rotated(Y,TAU*k/8)
+			var v=Vector3.RIGHT.rotated(Y,TAU*(k+1)/8)
+			cones.quad(pos+u*.16,pos+v*.16,aim+v*radius_end,aim+u*radius_end,col)
 
 var elapsed=0.0
 var last_inspection=false
@@ -63,12 +76,16 @@ func band(mesh,t,n,u,v,y,h,col):
 	mesh.panel(R.at(t,u,y),R.at(n,u,y),R.at(n,v,h),R.at(t,v,h),col)
 
 func build(tar):
+	shade_mat.flags_transparent=true
+	beam_mat.shader=preload("res://cone.shader")
 	stone.shader=preload("res://port.shader")
 	greenery.shader=preload("res://port_leaf.shader")
-	greenery.set_shader_param("base_tex",preload("res://art/canopy.png"))
+	greenery.set_shader_param("base_tex",preload("res://art/coast.png"))
 	stone.set_shader_param("surface_tex",preload("res://art/asphalt_02-Diffuse.jpg"))
 	var barrier=B.new()
 	for chunk in range(32):
+		cones=B.new()
+		shade_batch=B.new()
 		a=B.new()
 		b=B.new()
 		lamps=B.new()
@@ -90,7 +107,7 @@ func build(tar):
 				var next_inside=R.inner_edge(n)
 				# Solid, closed retaining quay with continuously interpolated land boundaries.
 				# The road/AI ribbon is unchanged; legitimate bridge channel stays open.
-				a.panel(R.at(t,inside,-.13),R.at(n,next_inside,-.13),R.at(n,next_edge,-.13),R.at(t,edge,-.13),Color("899091"))
+				a.quad(R.at(t,inside,-.13),R.at(n,next_inside,-.13),R.at(n,next_edge,-.13),R.at(t,edge,-.13),Color("949695"),Vector2(4,0),Vector2(5,1))
 				for d in [-1,1]:
 					var e=edge if d==1 else inside
 					var ne=next_edge if d==1 else next_inside
@@ -180,6 +197,20 @@ func build(tar):
 					block(lamps,d*7.6,7.43,0,.81,.065,.19,Color("fff0b0"))
 					fixture(p(d*7.6,7.37,0),p(d*3.6,.025,0),13.0,Color("ffe3bb"),1.26)
 					block(b,d*9.35,3.8,0,.095,.72,.33,AQUA if i%20 else ORANGE)
+			if not bridge and not under and not R.exit_at(t) and not R.apron(t):
+				for d in [-1,1]:
+					band(a,t,n,d*10.11,d*10.31,.065,.065,MILK)
+					if i%6==0:
+						band(b,t,t+.0016,d*10.39,d*10.84,.055,.055,STEEL)
+						for m in range(4):
+							var u=t+m*.0004
+							band(b,u,u+.000095,d*10.39,d*10.84,.059,.059,Color("9aa2a1"))
+					if i%29==13 and not yard:
+						frame(t,d*11.08)
+						for w in [-.68,0,.68]:
+							tube(b,p(0,.06,w),p(0,.95,w),.094,.073,STEEL,6)
+							tube(b,p(0,.77,w),p(0,.85,w),.096,.086,MILK,6)
+				frame(t)
 			if i%64==0: gate(i/64)
 			if i>0 and i%64==0: frame(t)
 			if bridge:
@@ -197,6 +228,21 @@ func build(tar):
 							rod(a,anchor,q,.086,Color("c0c9c9"))
 							b.box(q+Y*.15,Vector3(.31,.15,.31),Color("6a747a"))
 					block(a,0,39,0,11,1.1,1.45,RED)
+					for d in [-1,1]:
+						var foot=p(d*11.58,2.9,0)
+						var crown=p(d*10.29,41.8,0)
+						for side in [-1,1]:
+							block(b,d*10.5,36.1,side*1.31,.43,.16,.42,STEEL)
+							block(lamps,d*10.5,36.28,side*1.31,.25,.036,.29,Color("ffd6a0"))
+							rod(lamps,foot+z*side*1.15,crown+z*side*1.15,.099,Color("ffba76"))
+							block(lamps,0,38.12,side*1.48,10.72,.082,.067,Color("55d9e9"))
+							# Local wall washers with a continuous falloff on the arch.
+							for k in range(8):
+								var f=k/8.0
+								var light=Color("ffb367").linear_interpolate(RED,f)
+								var h0=38.21+1.81*f
+								a.panel(p(0,h0,side*1.46),p(10*d,h0,side*1.46),p(10*d,h0+.23,side*1.46),p(0,h0+.23,side*1.46),light)
+						block(lamps,d*10.3,42.83,0,.19,.21,.19,RED)
 				continue
 			if yard:
 				# Eight to fifteen metres for truck access opposite each loading court.
@@ -212,8 +258,9 @@ func build(tar):
 				if i%15==0:
 					frame(t,-35)
 					warehouse(i)
-					frame(t,-19)
-					parking_group(i,0.0,0.13,0.0,3)
+					frame(t,-18.45)
+					block(a,0,-.05,0,3.2,.08,4.5,Color("686f71"))
+					parking_group(i,0.0,.031,0.0,3)
 				if i%43==0:
 					frame(t,-65)
 					for j in range(3): silo(j*10,i)
@@ -240,7 +287,7 @@ func build(tar):
 					frame(t,-85)
 					tower(i,20+i%31)
 			if not yard and not under and not R.exit_at(t) and not R.apron(t):
-				if i%8==0:
+				if i%8==0 and (not shore or abs((i+6)%13-6)>3):
 					frame(t,-23)
 					urban_lot(i)
 				if t>4.17 and t<5.21 and i%9==0:
@@ -267,8 +314,13 @@ func build(tar):
 		lamps.emit(base,lit)
 		road.emit(base,tar)
 		b.emit(fine,stone)
-		leaves.emit(fine,greenery)
-		sectors.append([R.at((chunk+.5)*TAU/32),base,fine,caster])
+		var foliage=leaves.emit(base,greenery)
+		shade_batch.emit(fine,shade_mat)
+		var shafts=cones.emit(fine,beam_mat)
+		base.name="District%02d"%chunk
+		fine.name="Street"
+		if caster: caster.name="Architecture"
+		sectors.append([R.at((chunk+.5)*TAU/32),base,fine,caster,foliage,shafts])
 	blockers=barrier.emit(self,stone)
 	signals=signals.emit(self,lit)
 
@@ -373,6 +425,7 @@ func yard_fence(t,n,terminal):
 			b.panel(root-w+Y*.26,root+w+Y*.26,root+w+Y*2.15,root-w+Y*2.15,Color("3a5159"))
 
 func warehouse(i):
+	contact_shadow(0,-.119,0,16,18)
 	var w=11.0
 	var l=13.0+float(i%3)*2
 	var h=7.8+float(i%4)*.7
@@ -380,6 +433,17 @@ func warehouse(i):
 	var roof=Color(["3c6063","9a463b","4e5a66"][int(i/15)%3])
 	block(a,0,.23,0,w+.5,.23,l+.44,Color("777f83"))
 	block(a,0,h*.5,0,w,h*.5,l,pale)
+	for side in [-1,1]:
+		a.quad(p(w,.5,side*(l+.015)),p(-w,.5,side*(l+.015)),p(-w,h,side*(l+.015)),p(w,h,side*(l+.015)),pale,Vector2(6,0),Vector2(7,1))
+		var q=side*(l+.31)
+		block(b,-4.12,1.48,q,.83,1.25,.12,STEEL)
+		block(b,-4.12,1.46,q+.14*side,.65,1.12,.05,roof)
+		block(b,-4.12,1.95,q+.20*side,.54,.39,.032,Color("799eab"))
+		block(b,-3.7,1.38,q+.26*side,.14,.026,.026,MILK)
+		block(b,-4.12,.21,q+.36*side,1.01,.21,.56,Color("80888b"))
+		block(b,-4.12,2.85,q+.35*side,1.06,.10,.58,STEEL)
+		block(lamps,-4.12,2.72,q+.48*side,.41,.048,.11,MILK)
+		fixture(p(-4.12,2.68,q+.48*side),p(-4.12,.22,q+1.1*side),4.7,Color("ffe6c6"),.86)
 	if int(i/15)%2==0:
 		a.panel(p(-w,h,-l),p(0,h+2.6,-l),p(0,h+2.6,l),p(-w,h,l),roof)
 		a.panel(p(0,h+2.6,-l),p(w,h,-l),p(w,h,l),p(0,h+2.6,l),roof.darkened(.12))
@@ -433,41 +497,53 @@ func tower(i,h):
 	var d=7.0+float(i%5)
 	var l=8.0+float(i%4)
 	var kind=int(i/6)%4
-	block(a,0,.36,0,d+1,.36,l+1,Color("adb0aa"))
+	contact_shadow(0,-.118,0,d+6,l+6)
+	block(a,0,.36,0,d+1,.49,l+1,Color("adb0aa"))
 	block(a,0,1.6,0,d,1.25,l,c.darkened(.28))
 	var core=h if kind==0 else h*.72
 	block(a,0,core*.5+1.9,0,d,core*.5,l,c)
 	if kind!=0:
 		block(a,0,(h+core)*.5+1.9,0,d*.72,(h-core)*.5,l*.77,c.lightened(.065))
 	block(a,0,h+2.25,0,d*.57,.46,l*.62,STEEL)
-	for j in range(1,int(h/3.2)):
-		var u=d if j*3.2<core else d*.72
-		var v=l if j*3.2<core else l*.77
+	# Fold the repeating window grid into four continuous UV strips per tier.
+	# Recessed plinth, roof, raised mullions and balcony nosings retain parallax.
+	for story in range(1 if kind==0 else 2):
+		var w=d if not story else d*.72
+		var span=l if not story else l*.77
+		var bottom=3.57 if not story else core+2.0
+		var top=core+1.84 if not story else h+1.81
+		if top-bottom<1: continue
 		for side in [-1,1]:
-			for k in range(4):
-				var choice=int(abs(i*31+j*19+k*7+side*13))%11
-				var window=Color("e2ac70") if choice<3 else Color("263e50") if choice<6 else Color("7497a7")
-				var target=lamps if choice<3 else b
-				# Glazing is a facade-mounted surface, not an opaque 5-sided solid.
-				# Keep the exact outer face/colour of the former shallow block;
-				# inset bays, balcony structures and structural trim retain volume.
-				var cy=j*3.2+1.2
-				var wz=(k-1.5)*v*.46
-				var fx=side*(u+.135)
-				target.panel(p(fx,cy-.75,wz-v*.185),p(fx,cy-.75,wz+v*.185),p(fx,cy+.75,wz+v*.185),p(fx,cy+.75,wz-v*.185),window.darkened(.26) if side>0 else window)
-				var wx=(k-1.5)*u*.45
-				var fz=side*(v+.15)
-				var side_window=window if choice>=3 else Color("7893a1")
-				b.panel(p(wx-u*.18,cy-.75,fz),p(wx+u*.18,cy-.75,fz),p(wx+u*.18,cy+.75,fz),p(wx-u*.18,cy+.75,fz),side_window.darkened(.32 if side>0 else .16))
-			if j%3==0: block(b,0,j*3.2,side*(v+.12),u,.22,.22,c.lightened(.19))
-			# Bay reveals use different patterns by building type, not identical flat window slabs.
-			if kind in [1,3] and j%3==1:
-				for k in [-1,1]:
-					var q=k*u*.52
-					block(b,q,j*3.2+.05,side*(v+.63),u*.28,.12,.62,Color("8b999a"))
-					for sub in [-1,1]:
-						block(b,q+sub*u*.26,j*3.2+.63,side*(v+1.03),.07,.57,.06,STEEL)
-					block(b,q,j*3.2+.91,side*(v+1.06),u*.28,.065,.055,Color("c0c6c1"))
+			var u=side*(w+.047)
+			var v=side*(span+.047)
+			var uv=Vector2(2,0)
+			var v2=Vector2(3,max(1,round((top-bottom)/3.18)))
+			a.quad(p(u,bottom,-span),p(u,bottom,span),p(u,top,span),p(u,top,-span),c,uv,v2)
+			a.quad(p(-w,bottom,v),p(w,bottom,v),p(w,top,v),p(-w,top,v),c.darkened(.13),uv,v2)
+			for k in [-1,0,1]:
+				block(b,u,(bottom+top)*.5,span*k*.50,.119,(top-bottom)*.5,.072,c.lightened(.22))
+			if kind in [1,3]:
+				for floor_no in range(1,int(v2.y),2):
+					var cy=lerp(bottom,top,floor_no/v2.y)
+					block(b,0,cy,v, w*.7,.12,.62,Color("b6bbb4"))
+					block(b,0,cy+.83,v+.58*side,w*.7,.052,.05,STEEL)
+					for k in [-1,1]: block(b,k*w*.69,cy+.42,v+.58*side,.05,.4,.05,STEEL)
+	for side in [-1,1]:
+		var front=side*(d+.44)
+		var accent=[AQUA,ORANGE,Color("be996a"),MILK][kind]
+		block(b,front,1.78,0,.13,.99,l*.76,Color("203847"))
+		for k in range(-3,4):
+			block(b,front+.16*side,1.78,k*l*.249,.051,1.07,.058,Color("98a59e"))
+		for k in [-1,1]:
+			block(b,front+side*.23,1.71,k*.117,.066,.30,.026,MILK)
+		block(b,front+side*.74,3.07,0,1.08,.081,l*.81,STEEL)
+		block(b,front+side*1.81,3.12,0,.045,.12,l*.81,accent)
+		for k in [-1,1]:
+			block(b,front+side*1.33,1.5,k*l*.69,.12,1.54,.12,Color("4b5857"))
+			block(lamps,front+side*.94,2.94,k*l*.34,.24,.037,.51,Color("ffe4c8"))
+		fixture(p(front+side*.94,2.89,0),p(front+side*1.9,.22,0),7.1,Color("ffe1be"),1.02)
+		for j in range(3):
+			block(b,front+side*(.48+j*.51),.62-j*.17,0,.27,.09+j*.085,l*.43,Color("b8b7a9"))
 	for side in [-1,1]:
 		block(b,side*(d+.16),1.9,0,.20,1.25,l*.75,Color("384955"))
 		block(b,0,2.2,side*(l+.1),1.58,1.45,.12,Color("344a5d"))
@@ -485,21 +561,53 @@ func tower(i,h):
 		block(b,k*d*.32,h+3.63,k*l*.26,1.24,.09,1.02,Color("b0bfc0"))
 	if i%3==0: rod(a,p(0,h+2.5,0),p(0,h+7,0),.095,MILK)
 func street_lot(i):
-	block(a,0,.02,0,2.7,.16,5.1,Color("9da5a6"))
+	block(a,0,.02,0,2.7,.16,5.1,Color("a59c8d"))
+	a.quad(p(-2.62,.186,-5),p(2.62,.186,-5),p(2.62,.186,5),p(-2.62,.186,5),Color("bcae99"),Vector2(4,0),Vector2(5,1))
+	# Waterfront cafe table, foot, contrasting rim, umbrella and ribs.
+	tube(b,p(0,.19,-2.98),p(0,1,-2.98),.105,.067,STEEL,8)
+	tube(b,p(0,.2,-2.98),p(0,.23,-2.98),.48,.39,STEEL,10)
+	tube(b,p(0,.96,-2.98),p(0,1.03,-2.98),.68,.68,Color("8c6843"),14)
+	tube(b,p(0,1,-2.98),p(0,3.1,-2.98),.041,.032,STEEL,6)
+	for j in range(12):
+		var v=x.rotated(Y,j*TAU/12)
+		var w=x.rotated(Y,(j+1)*TAU/12)
+		var c=p(0,1.03,-2.98)
+		b.panel(c,c+v*.68,c+w*.68,c,Color("c2915a"))
+		c=p(0,2.58,-2.98)
+		var col=MILK if j%2 else (RED if i%2 else Color("218888"))
+		a.panel(c+Y*.56,c+v*2,c+w*2,c+Y*.56,col)
+		a.panel(c+v*2,c+w*2,c+w*2-Y*.14,c+v*2-Y*.14,col.darkened(.13))
+		rod(b,c+Y*.51,c+v*1.96,.026,STEEL)
+	block(b,0,.204,3.4,.088,.012,1.04,Color("625f51"))
+	contact_shadow(0,.193,-2.8,2.45,2.25)
 	for u in [-1.85,1.85]:
+		contact_shadow(u,.194,3.4,1.14,1.58)
+		contact_shadow(u,.193,0,1.4,2.1)
 		block(a,u,.18,0,.63,.22,1.18,Color("99918a"))
 		block(a,u,.42,0,.49,.035,1.03,Color("555e3f"))
 		for j in range(4):
-			crown_blob(b,p(u,.67,-.82+j*.55),Vector3(.48,.34,.40),Color("537346"),i+j)
+			shrub(p(u,.83,-.82+j*.55),Vector3(.46,.44,.40),i+j)
 		for k in [-1,1]:
-			block(b,u,.29,3.4+k*.68,.31,.22,.08,STEEL)
+			var w=3.4+k*.68
+			for dx in [-.23,.23]:
+				rod(b,p(u+dx,.19,w),p(u+dx*.8,.57,w),.041,STEEL)
+				block(b,u+dx,.206,w,.084,.024,.094,STEEL)
+			rod(b,p(u-.36,.48,w),p(u-.36,1.22,w),.035,STEEL)
+			block(b,u,.76,w,.31,.031,.04,STEEL)
+			block(b,u+.25,.62,w,.04,.15,.04,STEEL)
+			block(b,u,.48,w,.32,.032,.048,STEEL)
 		for j in range(5):
 			block(b,u+(j-2)*.125,.55,3.4,.05,.06,.88,Color("a18b67"))
 		for j in range(4):
-			block(b,u-.31,.78+j*.12,3.4,.06,.044,.88,Color("a18b67"))
+			block(b,u-.31,.78+j*.12,3.4,.042,.048,.88,Color("be8652") if j%2 else Color("ac7948"))
+		for d in [-1,1]:
+			block(b,u+.60*d,.44,0,.06,.044,1.19,Color("b8afa3"))
+			block(b,u,.44,1.15*d,.63,.044,.052,Color("b8afa3"))
+		coastal_tree(p(u,.457,0),3.75+.43*cos(i),i+int(u),2)
 
 func urban_lot(i):
 	# Sidewalk plaza with parking spaces, planted beds, service fixtures and shelter.
+	contact_shadow(-3.65,.191,0,2.2,6.86)
 	var color=Color(["797e80","8d8980","777c82"][i%3])
 	block(a,0,.02,0,5.9,.16,7.1,color)
 	block(a,-3.8,.21,0,1.8,.2,6.1,Color("707972"))
@@ -508,12 +616,12 @@ func urban_lot(i):
 		var base=p(-3.8,.55,k*3.7)
 		coastal_tree(base,3.3+float((i+k+9)%4)*.45,abs(i+k),2 if (i+k)%3 else 1)
 		for j in range(3):
-			crown_blob(b,base+x*(j-1)*.7+Y*.20,Vector3(.42,.22,.38),Color("758759"),i+j)
+			shrub(base+x*(j-1)*.7+Y*.20,Vector3(.44,.32,.38),i+j)
 	for j in range(4):
 		var w=-5.5+j*3.1
 		block(b,2.2,.197,w,2.35,.018,.06,MILK)
-		block(b,4.52,.22,w+1.2,.085,.03,1.25,Color("a0acae"))
-	parking_group(i+900,2.2,.20,-.65,3)
+		block(b,5.36,.22,w+1.2,.085,.03,1.25,Color("a0acae"))
+	parking_group(i+900,2.64,.181,-.65,3)
 	if i%3==0:
 		# Glazed harbor security kiosk with a recessed plinth, wrap glazing and roof trim.
 		block(a,-.8,.32,0,1.36,.31,1.52,Color("898d8b"))
@@ -551,31 +659,64 @@ func occupancy(seed_value,site,capacity):
 		candidates[j]=saved
 	var count=random.randi_range(0,capacity)
 	return candidates.slice(0,count-1) if count>0 else []
+# Static extraction of the selectable Coach loft. No physics, controller or
+# per-car texture allocation. Compact ring indices preserve arch, waist and roof.
+var fleet={}
+var parked=[]
 func parked_car(u,y,w,style,paint,flip):
-	var l=2.15+style*.11
-	var h=.60+style*.095
-	var half=.94+style*.025
-	var body=paint
-	var nose=u+l*flip
-	var tail=u-l*flip
-	# Side belt, chamfered bumper, rising hood and sloped passenger greenhouse.
-	for d in [-1,1]:
-		a.panel(p(tail,y+.27,w+d*half*.91),p(nose,y+.27,w+d*half*.91),p(nose-flip*.15,y+h+.28,w+d*half*.87),p(tail+flip*.14,y+h+.25,w+d*half),body.darkened(.12))
-		a.panel(p(u-l*.59*flip,y+h+.27,w+d*half),p(u+l*.43*flip,y+h+.27,w+d*half),p(u+l*.08*flip,y+h+.77,w+d*half*.77),p(u-l*.38*flip,y+h+.77,w+d*half*.77),Color("34515f"))
-		for j in [-1,1]:
-			tube(a,p(u+j*l*.67,y+.32,w+d*half*.93),p(u+j*l*.67,y+.32,w+d*(half+.07)),.34,.34,Color("343a3e"),10)
-			tube(b,p(u+j*l*.67,y+.32,w+d*(half+.072)),p(u+j*l*.67,y+.32,w+d*(half+.087)),.20,.19,Color("a6afb0"),8)
-		block(b,u,y+h+.49,w+d*half*.89,.027,.21,.025,STEEL)
-		block(b,nose-flip*.035,y+.65,w+d*half*.67,.047,.12,.20,Color("deded1"))
-		block(b,tail+flip*.035,y+.69,w+d*half*.67,.047,.10,.21,Color("ba3b36"))
-		block(b,u+l*.12*flip,y+h+.35,w+d*half*.91,.16,.06,.13,paint.darkened(.06))
-	a.panel(p(tail+flip*.14,y+h+.25,w-half),p(nose-flip*.15,y+h+.28,w-half*.87),p(nose-flip*.15,y+h+.28,w+half*.87),p(tail+flip*.14,y+h+.25,w+half),paint.lightened(.07))
-	a.panel(p(u-l*.38*flip,y+h+.77,w-half*.77),p(u+l*.08*flip,y+h+.77,w-half*.77),p(u+l*.08*flip,y+h+.77,w+half*.77),p(u-l*.38*flip,y+h+.77,w+half*.77),paint.lightened(.12))
-	a.panel(p(u+l*.43*flip,y+h+.27,w-half),p(u+l*.43*flip,y+h+.27,w+half),p(u+l*.08*flip,y+h+.77,w+half*.77),p(u+l*.08*flip,y+h+.77,w-half*.77),Color("4f7484"))
-	a.panel(p(u-l*.59*flip,y+h+.27,w-half),p(u-l*.38*flip,y+h+.77,w-half*.77),p(u-l*.38*flip,y+h+.77,w+half*.77),p(u-l*.59*flip,y+h+.27,w+half),Color("3b5969"))
-	for end in [tail,nose]:
-		block(a,end,y+.46,w,.095,.19,half*.92,body.darkened(.25))
-		block(b,end,y+.39,w,.11,.12,half*.44,STEEL)
+	if not fleet.has(style):
+		var car=preload("res://coach.gd").new()
+		car.type=style
+		car.extent=car.EXTENTS[style]
+		var rows=[]
+		for axis in [-1,1]:
+			var rings=[]
+			for m in [-1.0,-.88,-.75,-.62,-.5,-.36,-.14,.09,.30,.47,.61,.74,.87,1]:
+				rings.append(car.sections(m*car.extent,axis))
+			rows.append(rings)
+		fleet[style]=rows
+		car.body.free()
+		car.free()
+	var center=p(u,y,w)
+	contact_shadow(u,y-.009,w,3.0,1.58)
+	var transform=Transform(Basis(z*flip,Y,-x*flip),center)
+	parked.append([style,center])
+	var glass=Color("385671")
+	var tyre=Color("151c25")
+	var indices=[0,2,5,8,9,11,13,15]
+	var extent=preload("res://coach.gd").EXTENTS[style]
+	for axis in [-1,1]:
+		var rings=fleet[style][int(axis>0)]
+		for j in range(rings.size()-1):
+			var r=rings[j]
+			var q=rings[j+1]
+			for m in range(indices.size()-1):
+				var left=indices[m]
+				var right=indices[m+1]
+				var c=paint.darkened(.16) if m<2 else paint.lightened(.15 if m==2 else .02)
+				if m==4 and j in [4,5,6,8,9]: c=glass
+				if m>=5 and j in [4,5,8,9]: c=glass.lightened(.25)
+				if m>=5 and j in [6,7]: c=paint.lightened(.18)
+				b.panel(transform*r[left],transform*q[left],transform*q[right],transform*r[right],c)
+		for end in [-1,1]:
+			var row=rings[0 if end<0 else -1]
+			for m in range(indices.size()-1):
+				b.panel(transform*row[indices[m]],transform*row[indices[m+1]],transform*Vector3(0,.34,extent*end),transform*Vector3(0,.34,extent*end),paint)
+			var f=u+extent*end*-flip
+			block(b,f,.32+y,w,.047,.133,.58,tyre)
+			block(b,f-end*flip*.055,.33+y,w,.014,.071,.18,MILK)
+			block(b,f,.53+y,w+axis*.51,.065,.05,.218,Color("ed2015") if end>0 else Color("d5eef9"))
+			var hub=transform*Vector3(.98*axis,.345,end*1.34)
+			var normal=z*axis*flip
+			tube(b,hub-normal*.205,hub,.345,.345,tyre,12)
+			for k in range(12):
+				var d=x.rotated(normal,k*TAU/12)
+				var e=x.rotated(normal,(k+1)*TAU/12)
+				b.panel(hub+d*.345,hub+e*.345,hub+e*.221,hub+d*.221,tyre)
+				b.panel(hub+d*.223,hub+e*.223,hub,hub,Color("c7cdd0") if k%2 else STEEL)
+	# Contact patch under the parked chassis.
+	b.panel(p(u-1.97,y+.004,w-.92),p(u+1.97,y+.004,w-.92),p(u+1.97,y+.004,w+.92),p(u-1.97,y+.004,w+.92),Color("323b45"))
+
 func parking_group(site,u,y,w,capacity):
 	var occupied=occupancy(parking_seed,site,capacity)
 	var random=RandomNumberGenerator.new()
@@ -583,8 +724,8 @@ func parking_group(site,u,y,w,capacity):
 	for j in range(capacity+1):
 		block(b,u,y+.015,w+(j-capacity*.5)*2.75,2.55,.012,.045,Color("dedbca"))
 	for j in occupied:
-		var shade=Color(["375d7a","b33f3e","c9b39b","d3d7d2","304950","5b7d68","b67d35"][random.randi_range(0,6)])
-		parked_car(u,y+.015,w+(j-(capacity-1)*.5)*2.75,random.randi_range(0,3),shade,1 if random.randi_range(0,1) else -1)
+		var shade=Color(["375d7a","b33f3e","c9b39b","d3d7d2","cc5833","54a496","d99b31"][random.randi_range(0,6)])
+		parked_car(u,y+.015,w+(j-(capacity-1)*.5)*2.75,random.randi_range(0,6),shade,1 if random.randi_range(0,1) else -1)
 	var lamp=p(u-2.9,y+4.8,w)
 	block(a,u-2.9,y+2.4,w,.11,2.4,.11,STEEL)
 	rod(b,lamp,lamp+x*.8,.085,STEEL)
@@ -595,27 +736,21 @@ func parking_group(site,u,y,w,capacity):
 	else:
 		block(b,u-2.12,y+4.7,w,.38,.037,.21,Color("8c9699"))
 	parking_sites.append({"id":site,"capacity":capacity,"occupied":occupied,"lit":not occupied.empty(),"position":p(u,y,w)})
-func crown_blob(mesh,center,radius,col,seed_value):
-	var rings=[[-.65,.58],[-.28,1.0],[.32,.86],[.74,.42]]
-	for j in range(rings.size()-1):
-		for k in range(7):
-			var d=x.rotated(Y,k*TAU/7)
-			var e=x.rotated(Y,(k+1)*TAU/7)
-			var q=[]
-			for row in [rings[j],rings[j+1]]:
-				for v in [d,e]:
-					var jitter=1.0+.12*sin(seed_value+k*5.2+j*1.72+(0 if v==d else 1.3))
-					q.append(center+Vector3(v.x*radius.x,0,v.z*radius.z)*row[1]*jitter+Y*(radius.y*row[0]))
-			mesh.panel(q[0],q[1],q[3],q[2],col.lightened(.08*sin(seed_value+k+j*2.4)))
-	for k in range(7):
-		var d=x.rotated(Y,k*TAU/7)
-		var e=x.rotated(Y,(k+1)*TAU/7)
-		mesh.panel(center+d*radius.x*.4+Y*radius.y*.74,center+e*radius.z*.4+Y*radius.y*.74,center+Y*radius.y,center+Y*radius.y,col.lightened(.14))
+func spray(center,size,direction,kind,tone):
+	var uv=Vector2(kind%2,int(kind/2))*.5
+	var dx=direction*size.x
+	var dy=(Y+direction.cross(Y)*size.z).normalized()*size.y
+	leaves.quad(center-dx+dy,center+dx+dy,center+dx-dy,center-dx-dy,tone,uv,uv+Vector2(.5,.5))
+
+func shrub(center,radius,seed_value):
+	for j in range(3):
+		spray(center,radius*1.28,x.rotated(Y,j*1.07+seed_value),(seed_value+j)%4,Color("cedbac"))
+
 func coastal_tree(root,h,seed_value,kind):
 	var lean=x.rotated(Y,seed_value*.83)*h*.075
 	var top=root+Y*h+lean
 	var bark=Color(["806654","665042","88664d"][kind])
-	var r0=h*(.068 if kind==0 else .087)
+	var r0=h*(.048 if kind==0 else .043)
 	var mid=root+Y*h*.56+lean*.3
 	if kind<2:
 		tube(a,root,mid,r0,r0*.68,bark,8)
@@ -630,7 +765,7 @@ func coastal_tree(root,h,seed_value,kind):
 			var cross=dir.cross(Y)
 			var reach=h*(.58 if kind==0 else .44)*(.80+.22*sin(j*4.1+seed_value))
 			var rise=h*(.14+.13*sin(j*4.3))
-			var root_fr=top+Y*.12
+			var root_fr=top
 			var last=root_fr
 			for k in range(1,7):
 				var f=k/6.0
@@ -644,20 +779,28 @@ func coastal_tree(root,h,seed_value,kind):
 					b.panel(last,q,tip,tip,foliage.darkened(.13+.10*d))
 				last=q
 	else:
-		# Rounded umbrella form also has an upright broadleaf variant by seed_value.
-		tube(a,root,mid,r0,r0*.62,bark,8)
-		tube(a,mid,top-Y*h*.14,r0*.62,r0*.19,bark,7)
-		var palette=Color("42673f").linear_interpolate(Color("68864a"),abs(sin(seed_value*2.1)))
-		for j in range(6):
-			var dir=x.rotated(Y,j*TAU/6+seed_value*.73)
-			var lift=(.74+.21*abs(sin(j*2.34+seed_value)))*h
-			var tip=root+Y*lift+dir*h*(.27+.07*sin(j*4.7))+lean
-			tube(a,mid+Y*h*.10,tip,r0*.44,r0*.12,bark,6)
-			var crown=Vector3(h*.25,h*(.26 if seed_value%2==0 else .16),h*.22)
-			crown_blob(a,tip+Y*h*.10,crown,palette.lightened(.055*sin(j*5.3)),seed_value+j)
-		crown_blob(a,top,Vector3(h*.28,h*.21,h*.25),palette.lightened(.06),seed_value+4)
+		var high=seed_value%2==0
+		var branch=root+Y*h*.43+lean*.26
+		tube(a,root,branch,r0,r0*.59,bark,7)
+		tube(a,branch,top,r0*.61,r0*.08,bark,6)
+		for j in range(8):
+			var dir=x.rotated(Y,j*2.399+seed_value*.73)
+			var start=branch.linear_interpolate(top,j*.052)
+			var joint=start+dir*h*(.15+.05*cos(j))+Y*h*.18
+			tube(a,start,joint,r0*.46,r0*.235,bark,5)
+			for k in [-1,1]:
+				var v=dir.rotated(Y,.51*k)
+				var tip=joint+v*h*(.19+.05*sin(j*2.7))+Y*h*(.16+.065*cos(j*7+k))
+				tube(b,joint,tip,r0*.23,r0*.052,bark,4)
+				var tint=Color("aec6a3").lightened(.12+.12*sin(j+seed_value))
+				var size=Vector3(h*.273,h*(.26 if high else .196),k*.63)
+				spray(tip,size,v,(j+seed_value)%4,tint)
+				spray(tip+Y*.061*h,size*.95,v.cross(Y),(j+seed_value+1)%4,tint)
+		for j in range(4):
+			spray(top,Vector3(.32*h,.25*h,.7),x.rotated(Y,j*1.2),j,Color("dfedba"))
 func palm(i):
 	# Roots on the measured quay surface; mature trees alternate by sector.
+	contact_shadow(0,.046,0,1.6,2.1)
 	var kind=int(i/9)%3
 	var h=5.1+float(i%5)*.72 if kind!=1 else 3.9+float(i%5)*.52
 	block(a,0,.04,0,.81,.17,.81,Color("767e70"))
@@ -895,12 +1038,16 @@ func update(eye,tier,gate,free,tone,hour,inspection=false):
 			row[4].scale.y=max(.12,1-y*8/21.0)
 			row[4].visible=true
 		else: row[4].visible=false
-	if last.distance_squared_to(eye)<9 and last_tier==tier and last_inspection==inspection: return
+	if last_hour==hour and last.distance_squared_to(eye)<9 and last_tier==tier and last_inspection==inspection: return
+	last_hour=hour
+	beam_mat.set_shader_param("power",.42 if hour==2 else 1.0)
 	last_inspection=inspection
 	last=eye
 	last_tier=tier
 	for row in sectors:
 		var d=row[0].distance_to(eye)
 		row[1].visible=inspection or d<420+55*tier
-		row[2].visible=d<112+24*tier
+		row[2].visible=d<82+13*tier+(9 if row[2].visible else 0)
+		if row[4]: row[4].visible=d<192+23*tier
+		if row[5]: row[5].visible=hour>=2 and tier>=1 and row[2].visible
 		if row[3]: row[3].cast_shadow=GeometryInstance.SHADOW_CASTING_SETTING_DOUBLE_SIDED if tier>=3 and hour<3 and d<72 else GeometryInstance.SHADOW_CASTING_SETTING_OFF

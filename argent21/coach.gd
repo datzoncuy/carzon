@@ -30,6 +30,7 @@ var full=true
 var last_quality=-1
 var extent=2.22
 
+const EXTENTS=[2.221,2.343,2.066,2.305,2.192,2.386,2.451]
 const PALETTE=["f13e12","086881","f3cb13","19d3ac","8b58e9","2364bf","b42c33"]
 const ACCENT=["c8d1dc","252835","cc8149","e82d25","e9cf43","23ded3"]
 const SEAT=[1.089,1.166,1.237,1.016,1.112,1.208,1.157]
@@ -42,7 +43,7 @@ func build(which,style={}):
 	kit=style.duplicate(true)
 	type=which
 	color=kit.get("paint",Color(PALETTE[type]))
-	extent=[2.221,2.343,2.066,2.305,2.192,2.386,2.451][type]
+	extent=EXTENTS[type]
 	add_child(body)
 	paint.shader=preload("res://coach.shader")
 	paint.set_shader_param("landscape",SKY)
@@ -498,8 +499,8 @@ func set_time(hour,tone,sun):
 	solid.albedo_color=Color(tone.x,tone.y,tone.z)
 	projector.albedo_color=Color(1.6,1.55,1.3) if dark_hour else Color.white
 
-func sync(v,eye,tier,advanced):
-	full=eye.distance_to(v.pos)<DISTANCE[tier]+(2.0 if full else -1.0)
+func sync(v,eye,tier,advanced,rival=false):
+	full=eye.distance_to(v.pos)<(min(DISTANCE[tier],12+tier*2) if rival else DISTANCE[tier])+(2.0 if full else -1.0)
 	variants[0].visible=full
 	variants[1].visible=not full
 	steering.rotation.z=v.steer*2.17
