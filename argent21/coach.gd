@@ -183,6 +183,9 @@ func _loft():
 			shell.panel(points[0],Vector3(0,.145,points[0].z),Vector3(0,.35,points[0].z),points[0],CARBON)
 
 # Wrap a pair of trim strips around the nose/tail along a segmented fascia.
+func outlet(side):
+	return _face(false,side*(.132 if type==2 else .624),.249,.112)
+
 func _face(front,x,y,depth):
 	var arc=pow(abs(x),3)*(.255 if front else .183)
 	return Vector3(x,y,(-1 if front else 1)*(extent+depth-arc))
@@ -261,7 +264,7 @@ func _fascia():
 			ribbon(dark,false,s,0,.80,.146,.149,.015,.024,.081,Color("3d4552"))
 			for j in range(3):
 				ribbon(dark,false,s,.217,.482,.38+j*.018,.405+j*.017,.006,.006,.043,CARBON)
-		var tip=_face(false,s*(.132 if type==2 else .624),.249,.112)
+		var tip=outlet(s)
 		_ring(dark,tip,.079,.061,chrome)
 		_ring(dark,tip+Z*.001,.061,.052,Color("50453d"))
 		if not full: continue

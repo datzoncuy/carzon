@@ -185,3 +185,6 @@ Packaging and tests succeeded in Actions 52278033697 and local payload verificat
 
 ## Phase 3.6 • handling checkpoint
 Branch phase-3.6-living-world-drift-optimization from 989be3b, APK ancestor 56f8c0e. The pre-change 60 Hz displacement harness showed symmetric but excessive slip caused by converting unsigned steering saturation to motion angle. Replaced with signed course relaxation and rear axle velocity, with separate breakaway, recovery and load pulse state. Same model for human and AI. 1,704 cases each revision, pad peak normal Kairo 26.35→4.18°, Bravon 18.33→3.69°. Drift at 60 km/h dry 18.65–27.01°. P35 suite GLES2 passed, 12 race grids completed. Extreme rail contacts require separate review. Next FX, world, matched proxies, Android QA. No change to signing.
+
+### P36 FX checkpoint
+After e91fcc2. Original smoke field and twin exhaust on shared Coach sockets. Isolated GLES2 sample 4 particles, P35 suite still passes. GLES3 close-up confirmed flame center on actual rims. First side recording showed hard cuts at road plane. Added a ground-relative billboard center bound. Recheck both APIs after world changes. No per-puff nodes or dynamic lights. No release yet.

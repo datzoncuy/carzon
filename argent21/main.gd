@@ -45,8 +45,7 @@ var zoom=1.0
 var frames=0
 var window=0.0
 var orbit=0.0
-var dust=[]
-var cursor=0
+var effects=preload("res://effects.gd").new()
 var testing=false
 var qa=""
 var saved=[]
@@ -182,36 +181,10 @@ func resize():
 	hud.layout()
 
 func pool_dust():
-	var shape=QuadMesh.new()
-	var mat=SpatialMaterial.new()
-	mat.flags_unshaded=true
-	mat.flags_transparent=true
-	mat.params_billboard_mode=SpatialMaterial.BILLBOARD_ENABLED
-	mat.albedo_texture=preload("res://art/shade.png")
-	mat.albedo_color=Color(1,1,1,0.19)
-	shape.material=mat
-	for i in range(18):
-		var puff=MeshInstance.new()
-		puff.mesh=shape
-		puff.visible=false
-		world.add_child(puff)
-		dust.append(puff)
+	world.add_child(effects)
 
 func update_dust(dt):
-	for puff in dust:
-		if puff.visible:
-			puff.translation.y+=dt*0.67
-			puff.scale+=Vector3.ONE*dt*0.85
-			if puff.scale.x>0.74: puff.visible=false
-	var v=race.player
-	if cfg.quality>=1 and (v.slip>0.32 or (race.weather.values[1]>.3 and abs(v.speed)>9) or (abs(R.lateral(v.pos))>3.98 and abs(v.speed)>8)):
-		var p=dust[cursor]
-		cursor=(cursor+1)%dust.size()
-		p.translation=cars[cfg.car].to_global(Vector3(0.83 if cursor%2==0 else -0.83,0.16,1.52))
-		p.scale=Vector3.ONE*0.18
-		p.visible=true
-
-
+	effects.render(dt,race,cars,camera,cfg.daytime==3)
 
 func change(next):
 	if state=="custom" and next!="custom" and cfg.plate(plate_entry.text)!=cfg.kits[cfg.car].get("plate","CARZON"):
@@ -220,6 +193,7 @@ func change(next):
 	cut_motion()
 	state=next
 	if next!="play": aid.clear()
+	effects.visible=next in ["play","pause"]
 	skid.visible=next in ["play","pause","results"]
 	plate_entry.visible=state=="custom"
 	paint_picker.visible=state=="custom"
@@ -263,7 +237,6 @@ func start_race(instant=false):
 	change("play" if instant else "count")
 	cut=0.0 if instant else 0.32
 	if not instant: ping(0.9)
-	for puff in dust: puff.visible=false
 	refresh(1.0)
 
 func ping(rate):
@@ -278,6 +251,7 @@ func save():
 func configure_grid(size):
 	aid.clear()
 	skid.reset()
+	effects.clear()
 	var o=cfg.options
 	valley.select_map(o.map==1)
 	markers.visible=not valley.city
@@ -406,6 +380,7 @@ func command(key):
 				race.restore(0)
 				aid.clear()
 				skid.reset()
+				effects.clear()
 				cut_motion()
 				message="RESET" if free else "RESET    +2 dtk"
 				timer=75
@@ -532,7 +507,11 @@ func _physics_process(_dt):
 	if qa=="lab" and lab.selection==10: axes=lab.free_inputs(race,axes)
 	if qa=="lab" and lab.selection==8: axes=lab.rival_inputs(race,axes)
 	race.step(axes)
-	if not auto_drive and cfg.quality>0: skid.sample(race.player)
+	for i in range(race.count):
+		var unit=race.grid[i]
+		if i==0 or (not race.times[i] and unit.pos.distance_squared_to(camera.translation)<4096):
+			effects.sample(unit,i,race.weather.values,cfg.quality)
+	skid.sample(race.player,race.weather.values)
 	if race.invalid:
 		if qa=="lab":
 			lab.finish("INVALID ROUTE")

@@ -84,7 +84,7 @@ func enter():
 	g.valley.select_map(map_id==1)
 	g.markers.visible=false
 	for c in g.cars: c.visible=false
-	for p in g.dust: p.visible=false
+	g.effects.clear()
 	g.valley.asphalt.set_shader_param("low_beams",false)
 	g.valley.asphalt.set_shader_param("focus_point",Vector3.ZERO)
 	g.cfg.adaptive=false
