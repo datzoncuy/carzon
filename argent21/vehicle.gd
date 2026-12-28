@@ -43,6 +43,12 @@ var variant = 0
 var handbrake=false
 var slide=0.0
 var slide_side=0.0
+var rear_slip=0.0
+var burn=0.0
+var pulse_time=0.0
+var pulse_peak=0.0
+var exhaust_clock=0.0
+var loaded=false
 var requested_speed=0.0
 var drift = 0.0
 var yaw_rate = 0.0
@@ -53,6 +59,11 @@ var lane = 1.65
 func reset(t=0.0):
 	pos = Road.at(t,lane)
 	damage=0
+	rear_slip=0
+	burn=0
+	pulse_time=0
+	exhaust_clock=0
+	loaded=false
 	selected_gear=1
 	handbrake=false
 	slide=0
@@ -84,7 +95,26 @@ func lock_angle():
 	return [0.56,0.49,0.59,.52,.62,.54,.47][variant]/(1+abs(speed)*0.095)
 
 # A bicycle model with speed-dependent rack, gravity, rolling and aero losses.
+# Ignition events advance only with physics. No random stream shared with rivals.
+func exhaust(old_gear,gas):
+	var engine_load=gas*clamp(rpm()/6000.0,.18,1.1)
+	var moving=speed>1.8 and impact<=0
+	exhaust_clock=max(0,exhaust_clock-STEP)
+	pulse_time=max(0,pulse_time-STEP)
+	if not moving:
+		pulse_time=0
+		burn=0
+	elif (loaded and (gas<.3 or old_gear!=gear())) or (engine_load>.61 and exhaust_clock<=0):
+		var overrun=gas<.3 or old_gear!=gear()
+		pulse_time=.20 if overrun else .14
+		pulse_peak=1.0 if overrun else clamp(.25+.56*engine_load+.04*accel,.3,.88)
+		exhaust_clock=.34+.13*sin(distance*1.7+variant)+.2*(1-engine_load)
+	if moving:
+		burn=pulse_peak*smoothstep(.0,.095,pulse_time)*(1-smoothstep(.125,.21,pulse_time))*(.86+.14*sin(174*pulse_time+variant))
+	loaded=moving and engine_load>.48
+
 func step(gas,pedal,wheel):
+	var old_gear=gear()
 	steer = move_toward(steer,clamp(wheel,-1,1),STEP*([3.8,2.92,4.35,4.15,4.8,3.52,2.68][variant] if wheel else 5.0))
 	throttle = gas
 	brake = pedal > 0.0
@@ -119,33 +149,41 @@ func step(gas,pedal,wheel):
 			speed = clamp(speed+(gas*drive+acc)*STEP,-8.3,TOP[variant])
 	accel=lerp(accel,(speed-old)/STEP,0.23)
 	load_front=clamp([0.48,0.54,0.58,.43,.51,.56,.55][variant]-accel*0.018,0.27,0.76)
-	# Rear axle breakaway. Grip and mass limit rotation, countersteer
-	# arrests yaw, and tyre recovery continues after the lever is released.
+	# Slip angle beta = heading - course. Keep a signed, continuous course
+	# across rack reversals. Saturated steering is NOT rear breakaway.
 	var release=handbrake and speed>5 and not brake
 	var entry=smoothstep(5.0,14.0,speed)*smoothstep(.09,.61,abs(steer))
 	if release and slide<.04 and entry>.01: slide_side=sign(steer)
 	var counter=max(0,-steer*slide_side)
-	var loose=clamp(1.14-.016*GRIP[variant]+(1-traction)*.23,.75,1.15)
-	slide=move_toward(slide,entry*loose if release and counter==0 else 0.0,STEP*(2.44 if release else 1.87)+counter*.07)
+	var loose=clamp(1.14-.016*GRIP[variant]+(1-traction)*.23,.75,1.08)
+	slide=move_toward(slide,entry*loose if release and counter==0 else 0.0,STEP*((2.58 if release else 2.0)+counter*3.6))
 	if release: speed=max(0,speed-STEP*(2.72+slide*1.68))
 	var wanted = speed*tan(steer*lock_angle())/WHEELBASE
 	var available=grip*sqrt(max(0.23,1.0-pow(accel/grip,2)))
 	var limit=available/max(1.0,abs(speed))
 	yaw_rate=lerp(yaw_rate,clamp(wanted,-limit,limit),[0.32,0.245,0.36,.38,.30,.317,.222][variant])
-	var rate=yaw_rate
-	if slide>0.0:
-		var balance=[.77,.65,.55,.72,1.0,.48,.91][variant]
-		var extra=slide*balance*slide_side*min(.56,limit*.76)*clamp(1440.0/MASS[variant],.78,1.13)
-		rate=clamp(yaw_rate+extra,-1.32,1.32)
-	slip=lerp(slip,clamp(abs(wanted-rate)*abs(speed)/grip,0,1),0.22)
-	drift=lerp(drift,sign(rate)*slip*[0.13,0.24,0.09,.12,.46,.085,.32][variant],0.13)
-	if slide>0:
-		var peak=[.31,.26,.22,.30,.48,.20,.39][variant]
-		slip=max(slip,slide*.91)
-		drift=lerp(drift,slide_side*peak*slide,.28)
+	var demand=clamp(yaw_rate*abs(speed)/grip,-1.0,1.0)
+	var compliance=[.034,.044,.028,.032,.059,.027,.052][variant]
+	var equilibrium=demand*compliance*(1.0+.66*(1-traction))
+	# The rear loses aligning force under lock. Yaw continues while the
+	# ground velocity lags; countersteering restores grip before release.
+	var balance=[.75,.66,.58,.72,1.0,.55,.90][variant]
+	var torque=slide*balance*slide_side*clamp(1440.0/MASS[variant],.8,1.12)
+	var rate=clamp(yaw_rate+torque*min(.85,limit*1.28)*(1-counter),-1.55,1.55)
+	var loss=slide*slide*(3.0-2.0*slide)
+	var rear_force=lerp(10.8,2.2,loss)+counter*4.4
+	var course_rate=rate*(1.0-.93*loss)+(drift-equilibrium)*rear_force
+	drift+=STEP*(rate-course_rate)
+	var bound=.10+balance*.41
+	drift=clamp(drift,-bound,bound)
 	yaw = wrapf(yaw+rate*STEP,-PI,PI)
 	var origin=pos
-	pos += forward().rotated(Vector3.UP,-drift)*speed*STEP
+	var velocity=forward().rotated(Vector3.UP,-drift)*speed
+	pos+=velocity*STEP
+	# Tangential velocity at the rear axle, not steering saturation.
+	rear_slip=velocity.dot(forward().cross(Vector3.UP))+rate*WHEELBASE*.5
+	slip=lerp(slip,clamp(abs(rear_slip)*.22,0,1),.22)
+	exhaust(old_gear,gas)
 	wheel_radians = fmod(wheel_radians+speed*STEP/0.345,TAU)
 	distance += abs(speed)*STEP
 	impact = max(0.0,impact-STEP*3)
@@ -160,6 +198,10 @@ func step(gas,pedal,wheel):
 	if free_drive and Road==Port:
 		if not Port.allowed(pos):
 			pos=origin
+			slide=0
+			drift=0
+			rear_slip=0
+			burn=0
 			if impact<=0:
 				hits+=1
 				damage=min(3,damage+1)
@@ -173,6 +215,8 @@ func step(gas,pedal,wheel):
 				if abs(excess)>abs(push):
 					push = excess
 	if push!=0:
+		rear_slip=0
+		burn=0
 		slide=0
 		drift=0
 		pos -= Vector3(cos(t),0,-sin(t))*(push+sign(push)*0.025)
