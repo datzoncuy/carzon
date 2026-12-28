@@ -20,6 +20,14 @@ func snap(g,path):
 		image.unlock()
 		expect(lit>4,"not black viewport "+path)
 		expect(image.save_png(path)==OK,"write PNG")
+func frame_target(st,target,offset):
+	st.body.translation=target+offset
+	var delta=(target-st.body.translation).normalized()
+	st.yaw=atan2(-delta.x,-delta.z)
+	st.pitch=asin(delta.y)
+	st.apply_camera()
+	st.world_update()
+
 func run():
 	var root=ProjectSettings.globalize_path("res://../build/p33-evidence")
 	Directory.new().make_dir_recursive(root)
@@ -104,6 +112,24 @@ func run():
 		st.apply_camera()
 		st.world_update()
 		yield(snap(g,root+"/"+g.driver+"-snow-map-"+str(map)+".png"),"completed")
+		var targets=[]
+		if map==0:
+			var cabin=preload("res://road.gd").at(.32,28)
+			cabin.y=.28
+			targets.append(["lake-cabin",cabin+Vector3.UP*3,Vector3(16,24,19)])
+			targets.append(["lake-lighthouse",g.valley.beacon.base+Vector3.UP*12,Vector3(22,26,24)])
+		else:
+			var yard=preload("res://velora.gd").at(1.1,20)
+			targets.append(["port-yard",yard,Vector3(38,40,35)])
+			var vessel=preload("res://velora.gd").at(80.0*TAU/896.0,116)
+			targets.append(["port-maritime",vessel,Vector3(30,32,35)])
+		for target in targets:
+			frame_target(st,target[1],target[2])
+			yield(snap(g,root+"/"+g.driver+"-snow-"+target[0]+".png"),"completed")
+		st.reset_camera()
+		st.pitch=-.33
+		st.apply_camera()
+		st.world_update()
 		st.weather_id=0
 		st.weather.begin(0,0,0)
 		g.valley.last_weather=-1

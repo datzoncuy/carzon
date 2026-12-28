@@ -27,9 +27,9 @@ float headlights(vec2 at,vec4 car){
 	float mask=(1.-smoothstep(.49+.061*depth,1.29+.18*depth,across));
 	return mask*smoothstep(1.4,3.4,depth)*(1.-smoothstep(8.,29.,depth))*(.62+.38*(1.-smoothstep(0.,1.5,across)));
 }
-float snow_hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float snow_noise(vec2 p){
- vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+float snow_hash(vec2 cell){return fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453);}
+float snow_noise(vec2 coord){
+ vec2 i=floor(coord),f=fract(coord);f=f*f*(3.-2.*f);
  return mix(mix(snow_hash(i),snow_hash(i+vec2(1,0)),f.x),mix(snow_hash(i+vec2(0,1)),snow_hash(i+vec2(1,1)),f.x),f.y);
 }
 void vertex(){p=VERTEX;}
@@ -69,6 +69,7 @@ void fragment(){
  col*=mix(vec3(1.08,1.03,.95),vec3(.38,.49,.65),shade);
  col=mix(col,vec3(.56,.67,.72),smoothstep(50.0,240.0,d)*.58);
  col*=tint;
+ if(snowfall>.001){
  // World-stable irregular accumulation, tire wear breaks rather than repeats a stripe.
  float drift=snow_noise(p.xz*.085+vec2(12.7,35.2));
  float flakes=snow_noise(p.xz*.38+vec2(.3,.7));
@@ -76,6 +77,7 @@ void fragment(){
  float rut=(1.-smoothstep(.19,.69,grooves+.31*sin(station*.53+3.*drift)))*smoothstep(.29,.64,drift);
  float coverage=snowfall*clamp(patches*(.98-.52*rut)+shoulder*.28,0.,.97);
  col=mix(col,mix(vec3(.59,.66,.72),vec3(.89,.94,.98),smoothstep(.22,.68,coverage))*tint,coverage);
+ }
  col=mix(col,col*.54+vec3(.23,.31,.4)*tint*smoothstep(2.,22.,d)*(.46+wear),wet);
  if(city)col+=vec3(.2,.23,.21)*under*(.6+.4*cos(station*2.3));
  if(low_beams){

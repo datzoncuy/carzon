@@ -4,6 +4,7 @@ uniform sampler2D ripples;
 uniform sampler2D viewmap;
 uniform float detail = 1.0;
 uniform bool rich = false;
+uniform bool city = false;
 uniform vec3 tint=vec3(1.);
 uniform float hour=1.;
 uniform vec3 lantern=vec3(0.);
@@ -35,6 +36,16 @@ void fragment() {
 	float t=atan(-point.z,point.x);
 	float shore=114.0+14.0*cos(2.0*t)+6.0*sin(3.0*t)-3.0*sin(6.0*t);
 	float surf=length(point.xz)-shore-8.0-(14.0+7.0*sin(2.0*t+1.2)+2.2*sin(4.0*t-1.6))*0.322;
+	if(city){
+		// Port Velora's actual shore is not the small Lake Argent ring.
+		float tt=mod(t+6.283185307,6.283185307);
+		float harbour_radius=422.0+53.0*cos(2.0*t)+34.0*sin(4.0*t)-23.0*cos(6.0*t)+11.0*sin(9.0*t)+32.0*exp(-((tt-1.58)*11.0)*((tt-1.58)*11.0));
+		float outer=(tt<.7||tt>=5.21)?14.0:80.0;
+		float lateral=length(point.xz)-harbour_radius;
+		// Distance from nearest edge; no shoreline beneath the bridge.
+		surf=min(abs(lateral+107.0),abs(lateral-outer));
+		if(tt>=2.94&&tt<4.17)surf=1000.0;
+	}
 	float shallow=1.0-smoothstep(1.0,34.0,max(0.0,surf));
 	col=mix(col,vec3(.13,.54,.49)+.23*a,.48*shallow);
 	if(rich){
@@ -49,9 +60,9 @@ void fragment() {
 	col=mix(col,vec3(0.73,0.92,0.9),(1.0-smoothstep(0.25,2.4,abs(surf+a*2.0+sin(TIME+3.0*b)*0.5)))*0.66);
 	col=mix(col,vec3(0.51,0.66,0.71),smoothstep(95.0,360.0,distance(point,CAMERA_MATRIX[3].xyz)));
 	float foam_edge=abs(length(point.xz-lantern.xz)-10.7+1.8*a+1.6*b);
-	col+=vec3(.47,.64,.62)*(1.-smoothstep(.18,1.44,foam_edge))*smoothstep(-.35,.4,a+b);
+	if(!city)col+=vec3(.47,.64,.62)*(1.-smoothstep(.18,1.44,foam_edge))*smoothstep(-.35,.4,a+b);
 	col*=tint;
-	if(hour>1.5){
+	if(hour>1.5&&!city){
 		vec2 view=normalize(point.xz-CAMERA_MATRIX[3].xz);
 		vec2 to_light=lantern.xz-point.xz;
 		float along=dot(to_light,view);

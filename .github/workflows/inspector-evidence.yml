@@ -29,7 +29,7 @@ jobs:
           for api in GLES3 GLES2; do
             run --resolution 1600x720 --video-driver "$api" --script res://tests/p33_evidence.gd 2>&1 | tee "build/p33-evidence/runtime-$api.txt"
             grep -F 'P33 EVIDENCE FAILURES 0' "build/p33-evidence/runtime-$api.txt"
-            if grep -E 'SCRIPT ERROR|shader compilation failed' "build/p33-evidence/runtime-$api.txt"; then exit 1; fi
+            if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "build/p33-evidence/runtime-$api.txt"; then exit 1; fi
           done
           python3 - <<'PYTEST'
           import zipfile, json, hashlib

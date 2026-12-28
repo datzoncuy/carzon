@@ -555,6 +555,7 @@ func select_map(enabled):
 	last_weather=-1.0
 	last_snow=-1.0
 	asphalt.set_shader_param("city",city)
+	lake.set_shader_param("city",city)
 	lake.set_shader_param("lantern",Vector3(0,-500,0) if city else beacon.origin)
 
 func precipitation_pool():

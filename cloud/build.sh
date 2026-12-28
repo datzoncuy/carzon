@@ -34,7 +34,7 @@ check() {
   shift
   run "$@" 2>&1 | tee build/last-test.txt
   grep -F "$marker" build/last-test.txt >/dev/null
-  if grep -E 'SCRIPT ERROR|shader compilation failed' build/last-test.txt; then exit 1; fi
+  if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' build/last-test.txt; then exit 1; fi
 }
 for api in GLES2 GLES3; do
   check "P21 TEST FAILURES 0" --video-driver "$api" --script res://tests/check.gd
