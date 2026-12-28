@@ -136,3 +136,6 @@ Branch phase-3.2-harbor-rivals based on verified 24aedef. Owner authorized isola
 
 ### B/D simulation after ab3413a
 Polar Velora route 2883.84 m, 14 timing sectors, modular harbor batches, three free quay entrances. Seven physical specs, six-slot grid, five seeded brains, weather state and multi-lap rankings. Initial accelerated grid test finished 14/14 with no invalid routes on llvmpipe. Some contacts and rail hits, tightened bend approach. Map and controls not yet wired to UI. Next integrate models, save, scenes and lab then repeat tests. Run python3 tools/ledger32.py from a clone containing 24aedef after edits.
+
+### C/E after b0996f9
+Garage, original procedural lofts, cockpit, SFX synthesis, setup, six racers, Free Drive, vehicle kits, four cameras and three controls integrated. Lab now has a second scenario page and per-driver histories. Cloud dry route grid retest all 14 finishes zero player wall hits. First scripted service road test stuck at second turn. Retuned turn-in, verified 7/7 entered service road and stopped at >0.56 rad with zero hits. P21/P30/P31 tests on GLES2 passed first run. Final shaders, tests and release evidence still in progress.

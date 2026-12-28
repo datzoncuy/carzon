@@ -1,12 +1,22 @@
 extends Reference
 const UI=preload("res://lab_ui.gd")
-const MODES=["Quick Benchmark","Graphics Comparison","Stress Test","Endurance Test","Physics & Gameplay","Visual Inspection","Lighthouse"]
-const TIMES=[[20,40,60],[30,60,90],[60,120,180],[300,600,1200,1800],[60,90,120],[15,30,60],[45,60]]
+const MODES=["Quick Benchmark","Graphics Comparison","Stress Test","Endurance Test","Physics & Gameplay","Visual Inspection","Lighthouse","Multi-Racer","Overtake & Retry","Weather Transition","Free Drive","Camera Tour","Customization & Save"]
+const TIMES=[[20,40,60],[30,60,90],[60,120,180],[300,600,1200,1800],[60,90,120],[15,30,60],[45,60],[30,60],[30,60],[35,60,90],[30,60],[20,40],[20,40]]
 const NA="unavailable"
 var g
 var store=preload("res://lab_store.gd").new()
 var bridge
 var selection=0
+var racers=6
+var role=-1
+var number=32
+var advanced=false
+var bank=0
+var settings={}
+var previous_free=false
+var last_camera=-1
+var next_render=0
+var runs=[]
 var duration_index=0
 var car=0
 var tier=2
@@ -76,6 +86,8 @@ func open():
 		if g.testing: store.prefix="user://test-history-"
 		store.load_history()
 		ready=true
+	settings=g.cfg.options.duplicate()
+	advanced=false
 	daytime=g.cfg.daytime
 	tier=g.cfg.quality
 	car=g.cfg.car
@@ -86,7 +98,7 @@ func open():
 func command(key):
 	if g.qa=="lab":
 		if key=="stop" or key=="pause": finish("STOPPED")
-		elif manual and key=="cam": g.mode=1-g.mode
+		elif manual and key=="cam": g.mode=(g.mode+1)%4
 		elif manual and key=="reset":
 			g.race.restore(0)
 			g.cut_motion()
@@ -94,8 +106,23 @@ func command(key):
 			g.refresh(1.0)
 		return
 	note=""
+	if key in settings:
+		settings[key]=(settings[key]+1)%(g.cfg.CAPS[key]+1)
+		return
 	match key:
+		"advanced": advanced=not advanced
+		"bank":
+			bank=1-bank
+			selection=7*bank
+			duration_index=0
+			choice=0
+		"grid": racers=racers%6+1
+		"role": role=(role+2)%6-1
+		"seed": number=32 if number>=37 else number+1
 		"exit":
+			if advanced:
+				advanced=false
+				return
 			if page>=0: page=-1
 			else: g.open_garage()
 		"history":
@@ -133,7 +160,15 @@ func start():
 	seconds=TIMES[selection][duration_index]
 	total=5 if selection==1 else 1
 	g.queue=[0,1,2,3,4] if total==5 else [tier]
-	g.saved=[g.cfg.quality,g.cfg.car,g.cfg.adaptive,g.cfg.daytime]
+	g.saved=[g.cfg.quality,g.cfg.car,g.cfg.adaptive,g.cfg.daytime,g.cfg.options]
+	previous_free=g.free
+	g.cfg.options=settings.duplicate()
+	var o=g.cfg.options
+	if selection==6: o.map=0
+	if selection==9: o.climate=2
+	if selection==10: o.map=1
+	if selection==4 and o.map: seconds=max(seconds,180)
+	if selection==6: seconds=max(seconds,60)
 	g.set_time(daytime)
 	if selection!=0: choice=0
 	manual=choice in [5,6]
@@ -141,12 +176,17 @@ func start():
 	g.cfg.car=car
 	g.auto_drive=not manual
 	g.qa="lab"
-	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.4.1-p31 (9)",
+	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.4.2-p32 (10)",
+		"map":g.MAPS[o.map],"weather":g.race.weather.NAMES[o.weather],"weather_mode":g.race.weather.MODES[o.climate],
+		"camera":g.CAMERAS[o.camera],"controls":g.CONTROLS[o.control] if manual else "INTERNAL",
+		"transmission":"MANUAL" if manual and o.manual else "AUTO","seed":number,
+		"configuration":str(g.cfg.kits[car]),"difficulty":g.race.Brain.LEVELS[o.difficulty],
+		"racers":6 if selection in [6,7,8] else racers,
 		"os":OS.get_name(),"api":bridge.sdk() if bridge else NA,"engine":Engine.get_version_info().string,
 		"gpu":VisualServer.get_video_adapter_name(),"muted":g.cfg.muted,"adaptive":g.cfg.adaptive,"manual":manual,"diagnostic":CHECKS[choice],"cores":OS.get_processor_count(),"screen":str(g.screen),"renderer":g.driver,
-		"daytime":g.HOURS[daytime],"view":VIEWS[vista] if selection==5 else "CHASE",
+		"daytime":g.HOURS[daytime],"view":(["JALAN","TERMINAL","JEMBATAN"][vista] if o.map else VIEWS[vista]) if selection==5 else g.CAMERAS[o.camera],
 		"car":g.hud.MODELS[car],"scenario":MODES[selection],"requested_s":seconds,"warmup_s":5,
-		"route":"Lake Argent / 60 Hz / "+("manual" if manual else ("test_inputs + yield at 4.37 rad" if selection==6 else "test_inputs v1")),"status":"PARTIAL","rows":[],"partial":{},
+		"route":g.MAPS[o.map]+" / 60 Hz / "+("manual" if manual else ("test_inputs + yield at 4.37 rad" if selection==6 else "test_inputs v1")),"status":"PARTIAL","rows":[],"partial":{},
 		"method":"Monotonic process intervals. FPS=n/s, min/max reciprocal extrema, nearest rank p95/p99, low1 reciprocal mean slowest ceil(1%). Stalls >50ms. See adaptive and resolution_log. Manual input does not measure physical touch latency. Battery is not CPU/GPU. PSS KiB separate from engine bytes. Includes sampling overhead.",
 		"advice":"Belum ada hasil valid","screenshot":false}
 	if not store.add(report):
@@ -180,6 +220,9 @@ func begin_row():
 	persisted=false
 	passed=false
 	overview=false
+	runs=[]
+	next_render=0
+	last_camera=-1
 	var size=g.world.size
 	row={"profile":g.hud.LEVELS[g.cfg.quality],"render":str(size),"scale":size.y/g.screen.y,
 		"cap":Engine.target_fps,"fxaa":g.world.fxaa,"msaa":g.world.msaa,"adaptive_changes":0,
@@ -191,9 +234,10 @@ func begin_row():
 		"vsync_requested":OS.vsync_enabled,"glow":g.valley.environment.glow_enabled,
 		"lighting":{"sun":str(g.valley.sunlight.rotation_degrees),"directional":g.valley.sunlight.visible,
 		"shadows":g.valley.sunlight.shadow_enabled,"range_m":g.valley.sunlight.directional_shadow_max_distance,
-		"fog":g.valley.environment.fog_enabled,"headlights":daytime>=2,"beacon":g.valley.beacon.active},
+		"fog":g.valley.environment.fog_enabled,"headlights":daytime>=2,"beacon":g.valley.beacon.active and not g.race.port},
 		"tracking":{"player":0,"cpu":0,"off":0,"handoffs":0,"exits":0,"last":-1,"errors":0,"events":[]},
-		"stall_trace":[],"post_sensor_stalls":0,"post_store_stalls":0,
+		"draw_calls_peak":NA,"vertices_peak":NA,"cameras":[],"rivals":[],"prior_grids":[],
+		"transitions":[],"stall_trace":[],"post_sensor_stalls":0,"post_store_stalls":0,
 		"resets":0,"sensors":[],"physics":{},"thermal_max":NA,"battery_max_c":NA,
 		"engine_peak_bytes":NA,"pss_peak_kib":NA,"n":0,"seconds":0.0,"ai_gates":0}
 	report.partial=row
@@ -205,6 +249,7 @@ func begin_row():
 	next_sensor=0
 	next_save=15000000
 	if selection==4: row.physics=probe()
+	if selection==12: row.physics=save_probe()
 	store.persist()
 
 # Independent fixture using the shipping vehicle and race classes before timing.
@@ -244,8 +289,8 @@ func track_beacon():
 	var r=g.race
 	var t=row.tracking
 	var actual=g.valley.beacon.target
-	var lead=0 if r.leading() else 1
-	var inside=r.current[lead]>=4.18 and r.current[lead]<=5.53 and r.times[1]==0 and not r.invalid
+	var lead=r.leader()
+	var inside=r.current[lead]>=4.18 and r.current[lead]<=5.53 and r.times[lead]==0 and not r.invalid and not r.port
 	if actual!=(lead if inside and daytime>=2 else -1): t.errors+=1
 	if actual==-1: t.off+=1
 	elif actual==0: t.player+=1
@@ -255,7 +300,7 @@ func track_beacon():
 			if actual==-1: t.exits+=1
 			else: t.handoffs+=1
 		t.last=actual
-		if t.events.size()<32: t.events.append([g.laps,r.ticks,actual,r.current[0],r.current[1]])
+		if t.events.size()<32: t.events.append([g.laps,r.ticks,actual,r.current[0],r.current[lead]])
 	if selection!=6: return
 	var need_view=r.current[0]>3.98 and r.current[0]<5.6
 	if need_view: tower_view()
@@ -270,13 +315,19 @@ func tower_view():
 	var station=clamp(wrapf(g.R.angle(pos),0,TAU)-.100,3.65,5.55)
 	var cam=g.camera
 	cam.translation=g.R.at(station,-6.7,37.0)
-	var rider=g.cars[r.cpu.variant].translation if not r.leading() and r.times[1]==0 else pos
+	var rider=g.views[r.leader()].pos
 	var center=pos.linear_interpolate(rider,.54).linear_interpolate(tower,.34)
 	cam.look_at(center,Vector3.UP)
 	cam.fov=64
 
 func inspection_view():
 	if vista==0: return
+	if g.race.port:
+		var t=.91 if vista==1 else 3.28
+		g.camera.translation=g.R.at(t,5,13)
+		g.camera.look_at(g.R.at(t+.102,0,2),Vector3.UP)
+		g.camera.fov=58
+		return
 	g.camera.translation=Vector3(-5,13,-111) if vista==1 else Vector3(-30,14,100)
 	g.camera.look_at(Vector3(-27,2.5,-115) if vista==1 else Vector3(5,10,129),Vector3.UP)
 	g.camera.fov=43 if vista==1 else 37
@@ -284,15 +335,20 @@ func inspection_view():
 func before_step():
 	var r=g.race
 	if r.ticks==0: last_ai=0
-	row.ai_gates+=max(0,r.gates[1]-last_ai)
-	last_ai=r.gates[1]
+	var ai_total=0
+	for i in range(1,r.count): ai_total+=r.gates[i]
+	row.ai_gates+=max(0,ai_total-last_ai)
+	last_ai=ai_total
 	if selection==4 and r.gates[0]==3 and row.resets==0:
 		r.restore(0)
 		g.cut_motion()
 		row.resets=1
 		row.physics.reset_ok=r.penalty==2 and r.gates[0]==3
 		g.mode=1
-	if selection==2 and r.ticks%480==0: g.mode=1-g.mode
+	if selection in [2,11] and r.ticks>0 and r.ticks%(480 if selection==2 else 210)==0: g.mode=(g.mode+1)%4
+	if g.mode!=last_camera:
+		if row.cameras.size()<128: row.cameras.append([g.laps,r.ticks,g.CAMERAS[g.mode]])
+		last_camera=g.mode
 
 func peak(key,value):
 	if row[key] is String or value>row[key]: row[key]=value
@@ -351,17 +407,43 @@ func window_sample(now,heat,temp,pss,timing):
 	row.sensors.append({"window_s":delta_us/1000000.0,"window_fps":delta_n*1000000.0/delta_us if delta_us>0 else NA,
 		"t_s":(now-g.metrics.started)/1000000.0,"thermal":heat,"battery_c":temp,"engine_bytes":mem if mem>0 else NA,"pss_kib":pss,"timing":timing})
 
+func lap_done():
+	if runs.size()<12: runs.append(g.race.telemetry())
+
+func save_probe():
+	var sample=preload("res://profile.gd").new()
+	sample.path="user://harbor-qa-save.cfg"
+	sample.kits=g.cfg.kits.duplicate(true)
+	sample.car=car
+	sample.options=g.cfg.options.duplicate()
+	sample.best[car]=57.25
+	var ok=sample.store()
+	var check=preload("res://profile.gd").new()
+	check.path=sample.path
+	check.load_settings()
+	return {"round_trip":ok and check.car==car and check.best[car]==57.25 and str(check.kits[car])==str(sample.kits[car]) and check.options.camera==sample.options.camera,"apk_update":"pending owner device","applied":str(g.cars[car].kit)}
+
 func snapshot():
+	row.rivals=g.race.telemetry()
+	row.prior_grids=runs
+	row.transitions=g.race.weather.events.duplicate()
+	row.grip=g.race.weather.values[4]
 	row.n=g.metrics.samples.size()
 	row.seconds=g.metrics.elapsed/1000000.0
 	row.laps=g.laps
-	row.checkpoints=g.laps*7+min(7,g.race.gates[0])
+	row.checkpoints=g.laps*(g.race.SECTORS-1)+min(g.race.SECTORS-1,g.race.gates[0])
 	row.hits=g.impacts+g.race.player.hits
 	row.contacts=g.contacts+g.race.touches
 
 func tick():
 	var now=OS.get_ticks_usec()
 	elapsed=(now-g.metrics.started)/1000000.0
+	if elapsed>=next_render:
+		next_render=elapsed+1
+		var calls=Performance.get_monitor(Performance.RENDER_DRAW_CALLS_IN_FRAME)
+		var vertices=Performance.get_monitor(Performance.RENDER_VERTICES_IN_FRAME)
+		if calls>0: peak("draw_calls_peak",calls)
+		if vertices>0: peak("vertices_peak",vertices)
 	# Both jobs can share one slow interval. These counters are not additive.
 	var measured=g.metrics.previous>0
 	if measured and last_lap==g.laps:
@@ -422,13 +504,16 @@ func tick():
 	if not g.queue.empty(): begin_row()
 	else:
 		var status="COMPLETE"
-		if selection==4 and not (row.physics.fixture_ok and row.physics.get("reset_ok",false) and row.laps>0 and row.ai_gates>0): status="PHYSICS FAILED"
+		if selection==4 and not (row.physics.fixture_ok and row.physics.get("reset_ok",false) and row.laps>0 and (row.ai_gates>0 or racers==1)): status="PHYSICS FAILED"
 		if selection==6:
 			var t=row.tracking
 			var ok=t.errors==0 and row.laps>0
 			if daytime>=2: ok=ok and t.player>0 and t.cpu>0 and t.handoffs>0 and t.exits>0
 			else: ok=ok and t.player==0 and t.cpu==0 and t.off>0
 			if not ok: status="TRACK INCOMPLETE"
+		if selection==12 and not row.physics.round_trip: status="SAVE FAILED"
+		if selection==11 and row.cameras.size()<4: status="TOUR INCOMPLETE"
+		if selection==9 and row.transitions.size()<2: status="TRANSITION INCOMPLETE"
 		if selection==5 and not report.screenshot: status="PNG FAILED"
 		finish(status)
 
@@ -436,7 +521,7 @@ static func qualifies(r,target):
 	return r.fps>=target-.5 and r.p95_ms<=1080.0/target and r.p99_ms<=1320.0/target and r.low1_fps>=target*5.0/6.0 and r.stalls==0 and r.min_scale>=.50
 
 func advice():
-	if choice!=0 or report.status!="COMPLETE" or selection in [4,5,6]: return "Tidak dinilai"
+	if choice!=0 or report.status!="COMPLETE" or selection>=4: return "Tidak dinilai"
 	var pick="Coba profil lebih rendah atau ulangi setelah dingin"
 	for r in report.rows:
 		var target=min(60,r.cap)
@@ -463,6 +548,8 @@ func finish(status):
 	g.interpolation=true
 	g.lock_pose=false
 	g.qa=""
+	g.free=previous_free
+	g.cfg.options=g.saved[4]
 	g.cfg.car=g.saved[1]
 	g.cfg.adaptive=g.saved[2]
 	g.set_time(g.saved[3])
@@ -473,3 +560,23 @@ func finish(status):
 
 func draw(h):
 	UI.render(self,h)
+
+# Turn through the centre access into the service road with normal inputs.
+func free_inputs(r,axes):
+	var t=r.current[0]
+	if t<.027: return axes
+	if t>.55: return Vector3(0,.55 if r.player.speed>1 else 0,0)
+	var v=r.player
+	var aim
+	var speed=7
+	if t<.082 and r.R.lateral(v.pos)>-15:
+		aim=r.R.at(.08,-19)
+	elif r.R.lateral(v.pos)>-36 and t<.105:
+		aim=r.R.at(.084,-42)
+	else:
+		v.lane=-48
+		aim=r.R.at(t+.019,-48)
+		speed=8 if t<.132 else (11 if t<.55 else 0)
+	var delta=aim-v.pos
+	var error=wrapf(atan2(-delta.x,-delta.z)-v.yaw,-PI,PI)
+	return Vector3(clamp((speed-v.speed)*.7,0,1),clamp((v.speed-speed)*.7,0,1),clamp(error*3,-1,1))

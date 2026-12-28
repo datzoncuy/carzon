@@ -32,7 +32,7 @@ func run():
 	data.set_value("v1","best0",35.25)
 	data.set_value("v1","best1",39.8)
 	profile.read_values(data)
-	expect(profile.best==[35.25,39.8,0.0],"two-car save migration")
+	expect(profile.best==[35.25,39.8,0.0,0.0,0.0,0.0,0.0],"two-car save migration")
 	data.set_value("v1","car",2)
 	data.set_value("v1","best2",38.91)
 	profile.read_values(data)

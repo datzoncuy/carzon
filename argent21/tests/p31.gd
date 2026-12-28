@@ -111,7 +111,7 @@ func drive(id,hour):
 	lab.start()
 	var b=g.valley.beacon
 	var control=Race.new()
-	control.begin(id)
+	control.begin(id,false,6)
 	var yielded=false
 	var previous=-1
 	var lamp_hits=0
@@ -129,8 +129,8 @@ func drive(id,hour):
 		g.refresh(4.0/60)
 		expect(control.gates==g.race.gates and control.player.pos==g.race.player.pos and control.cpu.pos==g.race.cpu.pos,"race invariant")
 		if b.target>=0:
-			expect(b.target==(0 if g.race.leading() else 1),"leader")
-			var lead=g.race.player if b.target==0 else g.race.cpu
+			expect(b.target==g.race.leader(),"leader")
+			var lead=g.race.grid[b.target]
 			if b.aim.distance_to(lead.pos)<3: lamp_hits+=1
 			expect(b.aim.distance_to(b.shaft.to_global(Vector3.FORWARD))<.001,"beam axis")
 			if previous!=b.target and previous>=0: expect(b.aim.distance_to(lead.pos)>.05,"handoff smoothing")
@@ -138,7 +138,7 @@ func drive(id,hour):
 	var t=lab.row.tracking
 	print("TRACK ",id," ",hour," ",t.events," hits ",lamp_hits)
 	expect(g.laps==1 and control.times[0]>0 and control.gates[0]==8 and t.errors==0,"one lap and timing")
-	if hour>=2: expect(t.handoffs==1 and t.exits==1 and t.last==-1 and lamp_hits>55,"lamp transitions")
+	if hour>=2: expect(t.handoffs>=1 and t.exits==1 and t.last==-1 and lamp_hits>55,"lamp transitions")
 	else: expect(t.player==0 and t.cpu==0,"no day light")
 	lab.command("stop")
 	expect(g.cfg.daytime==1,"restore time")

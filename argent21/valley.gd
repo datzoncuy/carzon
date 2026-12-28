@@ -515,7 +515,7 @@ func update_lod(eye,tier):
 		c[1].visible=distance<NEAR[tier]+(5 if c[1].visible else 0)
 		c[2].visible=distance<FAR[tier]+(8 if c[2].visible else 0)
 
-var port=preload("res://harbor.gd").new()
+var port
 var city=false
 var local_nodes=[]
 var water_node
@@ -524,7 +524,8 @@ var last_weather=-1.0
 func select_map(enabled):
 	if city==enabled: return
 	city=enabled
-	if not port.get_parent():
+	if not port:
+		port=preload("res://harbor.gd").new()
 		for child in get_children():
 			if child is Spatial and not child in [sky,water_node,sunlight,precipitation]: local_nodes.append(child)
 		add_child(port)
@@ -567,6 +568,12 @@ func atmosphere(weather,eye,forward,tier,under):
 	var amount=int((160+96*tier)*(.3+.7*strength))
 	if abs(precipitation.amount-amount)>60: precipitation.amount=amount
 	environment.fog_enabled=tier>0 or q[2]>.1
+	environment.fog_depth_enabled=true
+	if city:
+		port.stone.set_shader_param("fog",q[2])
+		port.stone.set_shader_param("wet",wet)
+		var tone=environment.fog_color
+		port.stone.set_shader_param("mist",Vector3(tone.r,tone.g,tone.b))
 	environment.fog_depth_begin=lerp(float([68,137,92,72][hour]),4.0,q[2])
 	environment.fog_depth_end=lerp(float([780,1120,890,644][hour]),86.0,q[2])
 	environment.fog_depth_curve=lerp([1.62,2.65,1.84,1.8][hour],.82,q[2])

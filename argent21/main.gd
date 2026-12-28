@@ -1,5 +1,5 @@
 extends Node
-const R=preload("res://road.gd")
+var R=preload("res://road.gd")
 const Coach=preload("res://coach.gd")
 var cfg=preload("res://profile.gd").new()
 var race=preload("res://race.gd").new()
@@ -12,7 +12,24 @@ var lab=preload("res://lab.gd").new()
 var camera=Camera.new()
 var world=Viewport.new()
 var output=TextureRect.new()
-var cars=[Coach.new(),Coach.new(),Coach.new()]
+var cars=[]
+var poses=[]
+var views=[]
+var free=false
+var angle_offset=0.0
+var wheel_input=0.0
+var tilt_zero=0.0
+var tilt_value=0.0
+var tilt_ok=false
+var selection_seed=32
+var settings_page=false
+var paint_picker=ColorPickerButton.new()
+var plate_entry=LineEdit.new()
+var changing=false
+var started_before=false
+const CAMERAS=["CHASE","COCKPIT","HOOD","BUMPER"]
+const MAPS=["LAKE ARGENT","PORT VELORA"]
+const CONTROLS=["TOMBOL","SETIR","TILT"]
 var driver=""
 var screen=Vector2.ZERO
 var state="garage"
@@ -51,7 +68,7 @@ var focus=true
 var capture_started=0
 const Pose=preload("res://visual_pose.gd")
 const HEIGHTS=[540,630,675,765,900]
-const CAPS=[30,30,60,60,60]
+const CAPS=[30,60,60,60,60]
 var player_pose=Pose.new()
 var cpu_pose=Pose.new()
 var snap_camera=true
@@ -66,6 +83,8 @@ var blend=1.0
 func cut_motion():
 	player_pose.ready=false
 	cpu_pose.ready=false
+	for pose in poses: pose.ready=false
+	wheel_input=0.0
 	snap_camera=true
 
 
@@ -81,9 +100,12 @@ func _ready():
 	add_child(world)
 	world.add_child(valley)
 	world.add_child(markers)
-	for i in range(cars.size()):
+	for i in range(7):
+		cars.append(Coach.new())
 		world.add_child(cars[i])
-		cars[i].build(i)
+		cars[i].build(i,cfg.kits[i])
+	poses=[player_pose,cpu_pose,Pose.new(),Pose.new(),Pose.new(),Pose.new()]
+	views=race.grid.duplicate()
 	world.add_child(camera)
 	camera.current=true
 	camera.near=0.12
@@ -95,6 +117,18 @@ func _ready():
 	lab.g=self
 	hud.g=self
 	add_child(hud)
+	hud.add_child(plate_entry)
+	plate_entry.max_length=7
+	plate_entry.add_font_override("font",hud.face(11,false))
+	plate_entry.rect_size=Vector2(166,48)
+	plate_entry.connect("text_entered",self,"set_plate")
+	plate_entry.connect("focus_exited",self,"close_plate")
+	plate_entry.hide()
+	hud.add_child(paint_picker)
+	paint_picker.edit_alpha=false
+	paint_picker.rect_size=Vector2(140,48)
+	paint_picker.connect("popup_closed",self,"paint_closed")
+	paint_picker.hide()
 	add_child(sounds)
 	pool_dust()
 	set_time(cfg.daytime)
@@ -157,7 +191,7 @@ func update_dust(dt):
 			puff.scale+=Vector3.ONE*dt*0.85
 			if puff.scale.x>0.74: puff.visible=false
 	var v=race.player
-	if cfg.quality>=1 and (v.slip>0.32 or (abs(R.lateral(v.pos))>3.98 and abs(v.speed)>8)):
+	if cfg.quality>=1 and (v.slip>0.32 or (race.weather.values[1]>.3 and abs(v.speed)>9) or (abs(R.lateral(v.pos))>3.98 and abs(v.speed)>8)):
 		var p=dust[cursor]
 		cursor=(cursor+1)%dust.size()
 		p.translation=cars[cfg.car].to_global(Vector3(0.83 if cursor%2==0 else -0.83,0.16,1.52))
@@ -169,21 +203,41 @@ func update_dust(dt):
 func change(next):
 	cut_motion()
 	state=next
+	plate_entry.visible=state=="custom"
+	paint_picker.visible=state=="custom"
+	if state=="custom":
+		plate_entry.text=cfg.kits[cfg.car].get("plate","CARZON")
+		paint_picker.color=cars[cfg.car].color
+		plate_entry.rect_position=Vector2(hud.m+149,401)
+		paint_picker.rect_position=Vector2(hud.m,401)
 	hud.held.clear()
 	hud.zones.clear()
 	hud.update()
 
 func open_garage():
 	change("garage")
-	race.begin(cfg.car)
-	race.player.reset(0.25)
+	configure_grid(1)
+	race.player.reset(.18 if race.port else .25)
 	orbit=0
 	auto_drive=false
 	mode=0
 	refresh(1.0)
 
 func start_race(instant=false):
-	race.begin(cfg.car)
+	var size=6
+	if qa=="lab":
+		free=lab.selection==10
+		size=lab.racers
+		if lab.selection in [6,7,8]: size=6
+		selection_seed=lab.number
+	elif qa!="":
+		free=false
+		selection_seed=32
+	else:
+		selection_seed=32 if testing else OS.get_ticks_usec()%1000000
+		if free and not cfg.options.traffic: size=1
+	configure_grid(size)
+	mode=cfg.options.camera
 	record=false
 	message=""
 	timer=0
@@ -203,7 +257,69 @@ func save():
 		print("CARZON_P21 SAVE FAILED")
 		dropped=true
 
+func configure_grid(size):
+	var o=cfg.options
+	valley.select_map(o.map==1)
+	markers.visible=not valley.city
+	race.begin(cfg.car,valley.city,size,1 if qa!="" else o.laps,o.difficulty,selection_seed,free,lab.role if qa=="lab" else -1)
+	R=race.R
+	race.player.manual=bool(o.manual) and not auto_drive
+	race.weather.begin(o.weather,o.climate,selection_seed)
+	for c in cars:
+		c.road=R
+		c.visible=false
+	for i in range(race.count): cars[race.grid[i].variant].visible=true
+	valley.last_weather=-1
+	cut_motion()
+
+func close_plate():
+	set_plate(plate_entry.text)
+
+func set_plate(value):
+	if state!="custom": return
+	plate_entry.text=cfg.plate(value)
+	cfg.kits[cfg.car].plate=plate_entry.text
+	rebuild()
+
+func paint_closed():
+	if state!="custom": return
+	cfg.kits[cfg.car].paint=paint_picker.color
+	rebuild()
+
+func rebuild():
+	var id=cfg.car
+	cars[id].queue_free()
+	var new_car=Coach.new()
+	world.add_child(new_car)
+	cars[id]=new_car
+	new_car.build(id,cfg.kits[id])
+	new_car.road=R
+	new_car.set_time(cfg.daytime,valley.tint,valley.sun_dir)
+	paint_picker.color=new_car.color
+	plate_entry.text=cfg.kits[id].get("plate","CARZON")
+	refresh(1.0)
+	save()
+
+func change_option(key):
+	var o=cfg.options
+	o[key]=(o[key]+1)%(cfg.CAPS[key]+1)
+	if key=="laps": o.laps=max(1,o.laps)
+	if key in ["weather","climate","map"]: configure_preview()
+	if key=="control": tilt_zero=Input.get_accelerometer().x
+	save()
+
+func configure_preview():
+	configure_grid(1)
+	race.player.reset(.18 if race.port else .25)
+	refresh(1.0)
+
 func command(key):
+	if key in ["up","down"]:
+		race.player.shift(1 if key=="up" else -1)
+		return
+	if key=="calibrate":
+		tilt_zero=Input.get_accelerometer().x
+		return
 	if key=="lab":
 		lab.open()
 		return
@@ -212,7 +328,16 @@ func command(key):
 		return
 	if qa!="" or recording: return
 	if key in ["pause","reset"]: print("CARZON_P21 DRIVE ",race.player.speed," ",race.player.steer," hits ",race.player.hits," gates ",race.gates," penalty ",race.penalty)
-	if key.begins_with("q"):
+	if key in cfg.options:
+		change_option(key)
+		return
+	if key in cfg.PARTS:
+		var d=cfg.kits[cfg.car]
+		var next=d.get(key,0)+1
+		d[key]=next if next<=cfg.PARTS[key] else (-1 if key=="height" else 0)
+		rebuild()
+		return
+	if key.begins_with("q") and key.length()==2:
 		set_quality(int(key.substr(1)))
 		save()
 		return
@@ -220,10 +345,19 @@ func command(key):
 		"hour":
 			set_time((cfg.daytime+1)%4)
 			save()
-		"model0","model1","model2":
+		"model0","model1","model2","model3","model4","model5","model6":
 			cfg.car=int(key.right(5))
 			open_garage()
 			save()
+		"custom": change("custom")
+		"defaults":
+			cfg.kits[cfg.car]={}
+			rebuild()
+		"quick","explore":
+			free=key=="explore"
+			change("setup")
+		"rotate": angle_offset+=PI*.25
+		"more": settings_page=not settings_page
 		"start","restart":
 			auto_drive=false
 			start_race()
@@ -240,12 +374,12 @@ func command(key):
 			cfg.adaptive=not cfg.adaptive
 			set_quality(cfg.quality)
 			save()
-		"cam": mode=1-mode
+		"cam": mode=(mode+1)%4
 		"reset":
 			if state=="play":
 				race.restore(0)
 				cut_motion()
-				message="RESET    +2 dtk"
+				message="RESET" if free else "RESET    +2 dtk"
 				timer=75
 				refresh(1.0)
 	print("CARZON_P21 ",key," ",state," ",cfg.car," ",cfg.quality)
@@ -263,13 +397,14 @@ func _notification(what):
 		if recording: finish_film(true)
 		elif qa!="": stop_test(true)
 		elif state=="lab": lab.command("exit")
-		elif state in ["pause","options"]: command("back")
+		elif state in ["pause","options","custom","setup"]: command("back")
 		elif state=="garage": get_tree().quit()
 		elif state=="results": open_garage()
 		else: command("pause")
 
 func _input(e):
 	if recording or not focus: return
+	if state=="custom" and (paint_picker.get_popup().visible or (e is InputEventKey and plate_entry.has_focus())): return
 	if e is InputEventScreenTouch: hud.touch(e.index,e.position,e.pressed)
 	elif e is InputEventScreenDrag: hud.touch(e.index,e.position,true,true)
 	elif e is InputEventMouseButton and e.button_index==BUTTON_LEFT: hud.touch(-1,e.position,e.pressed)
@@ -297,6 +432,8 @@ func _input(e):
 		elif state=="play":
 			if e.scancode==KEY_R: command("reset")
 			if e.scancode==KEY_C: command("cam")
+			if e.scancode==KEY_E: command("up")
+			if e.scancode==KEY_Q: command("down")
 
 func _physics_process(_dt):
 	if state=="count":
@@ -315,11 +452,12 @@ func _physics_process(_dt):
 	timer-=1
 	if timer<=0: message=""
 	var old=race.gates[0]
-	player_pose.remember(race.player)
-	cpu_pose.remember(race.cpu)
+	for i in range(race.count): poses[i].remember(race.grid[i])
 	if qa=="lab": lab.before_step()
 	var axes=race.player.test_inputs() if auto_drive else hud.axes()
 	if qa=="lab" and lab.selection==6: axes=lab.lighthouse_inputs(race,axes)
+	if qa=="lab" and lab.selection==10: axes=lab.free_inputs(race,axes)
+	if qa=="lab" and lab.selection==8 and race.ticks>240 and race.ticks%600<95: axes=Vector3(0,.56,axes.z)
 	race.step(axes)
 	if race.invalid:
 		if qa=="lab":
@@ -338,14 +476,14 @@ func _physics_process(_dt):
 			ping(1.7)
 			print("CARZON_P21 FINISH ",cfg.car," ",race.times," CP ",race.gates," auto ",auto_drive)
 			if qa!="":
+				if qa=="lab": lab.lap_done()
 				laps+=1
 				contacts+=race.touches
 				impacts+=race.player.hits
 				start_race(true)
 			else:
-				if not auto_drive and (cfg.best[cfg.car]==0 or race.times[0]<cfg.best[cfg.car]):
+				if not auto_drive and cfg.improve(race.times[0]):
 					record=true
-					cfg.best[cfg.car]=race.times[0]
 					save()
 				change("results")
 		else:
@@ -354,7 +492,7 @@ func _physics_process(_dt):
 			message="CP 0%d    /    %s" % [race.gates[0],race.clock(race.split)]
 
 func refresh(dt):
-	var garage=state=="garage" or state=="options" or state=="lab"
+	var garage=state in ["garage","options","lab","custom","setup"]
 	var snap=lock_pose or snap_camera or mode!=previous_mode or garage or dt>=.5
 	previous_mode=mode
 	snap_camera=false
@@ -368,7 +506,7 @@ func refresh(dt):
 	var fov
 	if garage:
 		orbit+=min(dt,0.033)
-		var a=-0.81-0.16*sin(orbit*0.41)
+		var a=angle_offset-0.81-0.16*sin(orbit*0.41)
 		var toward=f*cos(a)+right*sin(a)
 		eye=v.pos+toward*7.28+up*1.86
 		target=v.pos+up*0.68+toward.cross(up).normalized()*1.62
@@ -382,37 +520,50 @@ func refresh(dt):
 		eye=v.pos-path*((6.55 if mode==0 else 8.25)+speed*0.017)+up*(2.10 if mode==0 else 3.85)
 		var t=R.angle(eye)
 		var lateral=R.lateral(eye)
-		eye-=Vector3(cos(t),0,-sin(t))*(lateral-clamp(lateral,-6.2,6.2))
+		var cap=8.3 if race.port else 6.2
+		if not free: eye-=Vector3(cos(t),0,-sin(t))*(lateral-clamp(lateral,-cap,cap))
 		eye.y=max(eye.y,R.floor_at(eye)+1.24)
 		target=v.pos+path*4.7-up*(0.32 if mode==0 else 1.4)
 		fov=(53.0 if mode==0 else 56.0)+speed*0.18
 		if screen.aspect()<1.65:
 			fov=rad2deg(2.0*atan(tan(deg2rad(fov*0.5))*1.65/screen.aspect()))
 		eye+=right*v.impact*0.059*sin(race.ticks*2.15)
+		if mode!=0:
+			var h=Coach.SEAT[cfg.car]+cars[cfg.car].body.translation.y
+			var extent=cars[cfg.car].extent
+			var off=[Vector3.ZERO,Vector3(-.318,h,-.045),Vector3(0,h-.055,-extent*.51),Vector3(0,.546,-extent-.24)][mode]
+			eye=v.pos+right*off.x+up*off.y-path*off.z
+			target=eye+path*18-up*(.74 if mode==1 else .49)
+			fov=76 if mode==1 else 66
+			snap=true
 	camera.translation=eye if snap else camera.translation.linear_interpolate(eye,1.0-exp(-dt*18.0))
 	camera.look_at(target,up)
 	camera.fov=fov if snap else lerp(camera.fov,fov,1.0-exp(-dt*9.0))
-	cars[cfg.car].visible=true
-	cars[cfg.car].sync(v,camera.translation,cfg.quality,driver=="GLES3")
-	var enemy=cars[race.cpu.variant]
-	cars[3-cfg.car-race.cpu.variant].visible=false
-	enemy.visible=not garage and race.times[1]==0
-	var opponent=race.cpu if blend==1.0 else cpu_pose.sample(race.cpu,blend)
-	if enemy.visible: enemy.sync(opponent,camera.translation,cfg.quality,driver=="GLES3")
+	for i in range(race.count):
+		var unit=race.grid[i]
+		var model=cars[unit.variant]
+		views[i]=unit if blend==1.0 else poses[i].sample(unit,blend)
+		model.visible=i==0 or (not garage and race.times[i]==0 and unit.pos.distance_squared_to(camera.translation)<90000)
+		if model.visible: model.sync(views[i],camera.translation,cfg.quality,driver=="GLES3")
+		model.glass.set_shader_param("inside",i==0 and not garage and mode==1)
+	var beacon=valley.beacon
+	var lead=race.leader()
 	if cfg.daytime>=2:
-		var beacon=valley.beacon
-		beacon.follow(race,v,opponent,dt,not garage)
-		valley.asphalt.set_shader_param("focus_point",beacon.aim)
-		cars[cfg.car].paint.set_shader_param("beacon",1.0-smoothstep(1.2,6.5,beacon.aim.distance_to(v.pos)))
-		if enemy.visible: enemy.paint.set_shader_param("beacon",1.0-smoothstep(1.2,6.5,beacon.aim.distance_to(opponent.pos)))
+		beacon.follow(race,v,views[lead],dt,not garage and not race.port)
+		valley.asphalt.set_shader_param("focus_point",beacon.aim if not race.port else Vector3.ZERO)
+		for i in range(race.count):
+			cars[views[i].variant].paint.set_shader_param("beacon",0.0 if race.port else 1.0-smoothstep(1.2,6.5,beacon.aim.distance_to(views[i].pos)))
 		valley.asphalt.set_shader_param("car_a",Plane(v.pos.x,v.pos.z,f.x,f.z))
+		var opponent=views[1]
 		var direction=opponent.forward()
-		valley.asphalt.set_shader_param("car_b",Plane(opponent.pos.x,opponent.pos.z,direction.x,direction.z) if enemy.visible else Plane(0,0,0,0))
+		valley.asphalt.set_shader_param("car_b",Plane(opponent.pos.x,opponent.pos.z,direction.x,direction.z) if race.count>1 and not garage else Plane(0,0,0,0))
 	if qa=="lab" and state=="play" and lab.row.has("tracking") and not lab.report.partial.empty():
 		lab.track_beacon()
 		if lock_pose and lab.selection==5: lab.inspection_view()
 	valley.update_lod(camera.translation,cfg.quality)
-	markers.select(race.gates[0]+1)
+	valley.atmosphere(race.weather,camera.translation,-camera.transform.basis.z,cfg.quality,race.port and R.tunnel(R.angle(v.pos)))
+	if race.port: valley.port.update(camera.translation,cfg.quality,(race.gates[0]+1)%14,free,valley.tint,cfg.daytime)
+	else: markers.select(race.gates[0]+1)
 
 func _process(dt):
 	if recording:
@@ -423,9 +574,9 @@ func _process(dt):
 	if screen!=get_viewport().size:
 		if qa=="lab": lab.finish("RESIZED")
 		resize()
-	if state in ["garage","play","count"]: refresh(dt)
+	if state in ["garage","play","count","setup","custom"]: refresh(dt)
 	if state=="play": update_dust(dt)
-	sounds.sync(race.player,cfg.muted or not state in ["play","count"])
+	sounds.sync(race.player,cfg.muted or not state in ["play","count"],race,cfg.options.volume)
 	if qa=="lab": lab.tick()
 	elif qa!="": sample()
 	if state=="play" and cfg.adaptive and not recording:

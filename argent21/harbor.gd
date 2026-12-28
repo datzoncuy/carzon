@@ -9,9 +9,9 @@ const ORANGE=Color("f77432")
 const AQUA=Color("21dac5")
 const RED=Color("d34338")
 const BOXES=["b54132","176685","e9a434","205e60","e36243","305387","c3d3d5"]
-var stone=B.flat()
+var stone=ShaderMaterial.new()
 var lit=B.flat()
-var wood=B.flat(preload("res://art/granite.png"))
+var signals=B.new()
 var greenery=B.flat(preload("res://art/canopy.png"),true)
 var sectors=[]
 var gates=[]
@@ -52,6 +52,8 @@ func band(mesh,t,n,u,v,y,h,col):
 	mesh.quad(R.at(t,u,y),R.at(n,u,y),R.at(n,v,h),R.at(t,v,h),col)
 
 func build(tar):
+	stone.shader=preload("res://port.shader")
+	stone.set_shader_param("surface_tex",preload("res://art/asphalt_02-Diffuse.jpg"))
 	var barrier=B.new()
 	for chunk in range(32):
 		a=B.new()
@@ -77,6 +79,10 @@ func build(tar):
 				if i%10==0: block(a,0,-origin.y*.51,0,5,origin.y*.51-.17,1.25,Color("91a7b1"))
 			if t<.693:
 				band(a,t,n,-56.5,-39.5,-.055,-.055,Color("404957"))
+				for border in [-55.5,-40.5]:
+					if not R.exit_at(t) and not R.apron(t):
+						band(b,t,n,border-.12,border+.12,-.039,-.039,ORANGE)
+						band(b,t,n,border,border,-.05,.24,STEEL if i%2 else MILK)
 				if i%3==0: band(b,t,n,-48.15,-47.85,-.025,-.025,MILK)
 				if R.exit_at(t):
 					band(a,t,n,-39.55,-8.55,-.055,-.055,Color("454e5a"))
@@ -84,6 +90,12 @@ func build(tar):
 				if R.apron(t):
 					band(a,t,n,-84,-14,-.044,-.044,Color("53575e"))
 					if i%2==0: band(b,t,t+.00045,-82,-76,-.018,-.018,MILK)
+				if i in [6,43,83]:
+					block(signals,-10,2,0,.11,2,.11,STEEL)
+					block(signals,-10,3.6,0,1.92,.6,.09,AQUA)
+					for m in [-1,1]:
+						rod(signals,p(-11.4,3.6,-.15),p(-10.63,3.6+m*.43,-.15),.084,STEEL)
+					rod(signals,p(-11.4,3.6,-.15),p(-8.78,3.6,-.15),.082,STEEL)
 				if i==36:
 					block(a,-66,5,0,8,.36,7,RED)
 					for k in [-4,4]:
@@ -120,6 +132,10 @@ func build(tar):
 					block(a,0,39,0,11,1.1,1.45,RED)
 				continue
 			if yard:
+				if i%7==0:
+					frame(t,-13)
+					for j in range(9): block(b,0,1.18,j*1.33-5.4,.035,1.24,.044,STEEL)
+					block(b,0,2.31,0,.04,.054,6,STEEL)
 				if i%5==0:
 					frame(t,21)
 					for k in range(1+(i/5)%4): container(k,i+k)
@@ -133,6 +149,11 @@ func build(tar):
 					frame(t,-65)
 					for j in range(3): silo(j*10,i)
 			elif shore:
+				if i%12==0:
+					frame(t,11.5)
+					for m in range(4):
+						block(b,.3,.58,m-2,.18,.59,.18,STEEL)
+						block(b,.3,1.1,m-2,.2,.13,.2,ORANGE)
 				if i%9==0:
 					frame(t,12)
 					palm(i)
@@ -146,12 +167,16 @@ func build(tar):
 				elif i%13==0 and not R.apron(t):
 					frame(t,-85)
 					tower(i,20+i%31)
-			if t>3.99 and i%12==0:
+			if t>4.2 and i%12==0:
 				frame(t,-69)
 				tower(i,29+i%74)
 				if t<5.21:
 					frame(t,39)
 					tower(i+11,32+i%60)
+			if i%31==0 and not under:
+				frame(t,-116)
+				block(a,0,-2,0,20,2,18,STEEL)
+				tower(i+4,26+i%61)
 			if i in [20,81,240,800]:
 				frame(t,116)
 				vessel()
@@ -166,6 +191,7 @@ func build(tar):
 		leaves.emit(fine,greenery)
 		sectors.append([R.at((chunk+.5)*TAU/32),base,fine])
 	blockers=barrier.emit(self,stone)
+	signals=signals.emit(self,lit)
 
 func gate(index):
 	var lights=B.new()
@@ -184,7 +210,7 @@ func gate(index):
 
 func container(k,i):
 	var col=Color(BOXES[i%7])
-	var h=1.26+2.56*k
+	var h=1.17+2.56*k
 	block(a,0,h,0,1.29,1.26,5.9,col)
 	for j in range(19):
 		block(b,-1.32,h,j*.61-5.5,.034,1.13,.068,col.lightened(.17))
@@ -204,6 +230,10 @@ func crane():
 	block(a,-7,22.3,0,2,1.25,3,Color("23516c"))
 	for j in range(18): block(b,j*4-32,24,0,.16,.39,3,ORANGE)
 func warehouse(i):
+	for j in range(11):
+		block(b,11.08,9,j*2.74-13.7,.11,1.86,.061,Color("748797"))
+	for j in range(4):
+		block(b,12,.53,j*7-10,1,.58,.23,ORANGE)
 	block(a,0,6,0,11,6.1,15,Color("a5a9a7"))
 	block(a,0,11.4,0,11.5,.7,15.4,RED if i%2 else AQUA)
 	for j in range(4):
@@ -256,9 +286,11 @@ func vessel():
 	for j in range(6):
 		for k in range(5): block(a,k*3.6-7.2,5,j*10-33,1.7,3,4.86,Color(BOXES[(j*3+k)%7]))
 func update(eye,tier,gate,free,tone,hour):
+	if signals.visible!=free: focus=-1
+	signals.visible=free
 	blockers.visible=not free
-	stone.albedo_color=Color(tone.x,tone.y,tone.z)
-	greenery.albedo_color=stone.albedo_color
+	stone.set_shader_param("tint",tone)
+	greenery.albedo_color=Color(tone.x,tone.y,tone.z)
 	lit.albedo_color=Color(1.15,.92,.7) if hour>=2 else Color(.76,.86,.94)
 	if focus!=gate:
 		focus=gate

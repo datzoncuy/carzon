@@ -26,6 +26,8 @@ func sample(v,t):
 	view.steer=lerp(prev.steer,v.steer,t)
 	view.speed=lerp(prev.speed,v.speed,t)
 	view.variant=v.variant
+	view.damage=v.damage
+	view.Road=v.Road
 	view.impact=v.impact
 	view.brake=v.brake
 	return view
