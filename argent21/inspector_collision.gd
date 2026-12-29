@@ -15,6 +15,7 @@ func index_scene(world,valley,city):
 	world.add_child(root)
 	# Traversal order from authored generator is stored as a batch locator, not a per-prop ID.
 	if city:
+		walk(valley.port.bay,"port-workshop",valley)
 		for i in range(valley.port.sectors.size()):
 			walk(valley.port.sectors[i][1],"port-sector-%02d"%i,valley)
 	else:

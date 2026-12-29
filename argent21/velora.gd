@@ -32,7 +32,11 @@ static func allowed(p):
 		var q=shop_frame().xform_inv(p)
 		if q.z<2.93: return false
 		if q.z<17.8 and abs(q.x)<7.6: return true
-	if t<.044 or t>.686 or s>0: return false
+	if t<.08 and p.distance_squared_to(at(.043,-48))<11.29*11.29: return true
+	if t<.043 or t>.686 or s>0: return false
+	if apron(t):
+		var local=Basis(Vector3.UP,36*TAU/896.0).xform_inv(p-at(36*TAU/896.0,-66))
+		if abs(local.x)<2.35 and (abs(abs(local.z)-4)<2.99 or abs(local.z)<1.5): return false
 	return (abs(s+48)<6.8 or (exit_at(t) and s>=-48) or (apron(t) and s< -15 and s> -82))
 static func tunnel(t):
 	t=wrapf(t,0,TAU)

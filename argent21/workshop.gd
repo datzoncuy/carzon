@@ -214,7 +214,7 @@ func orbit_camera(g):
 	var eye=target+delta*clamp(6.28-o.zoom+(g.cars[g.cfg.car].extent-2.3),4.85,6.78)
 	var side=Vector3(cos(o.yaw),0,-sin(o.yaw))
 	var offset=clamp((g.hud.m+334)/g.hud.width,.23,.45)
-	return [frame.xform(eye),frame.xform(target-side*offset*2.92),max(44.0,56.0/g.screen.aspect()+13.0)+o.pitch*7]
+	return [frame.xform(eye),frame.xform(target-side*offset*4.25),max(44.0,56.0/g.screen.aspect()+13.0)+o.pitch*7]
 
 func blend(a,b,t):
 	return [a[0].linear_interpolate(b[0],t),a[1].linear_interpolate(b[1],t),lerp(float(a[2]),float(b[2]),t)]

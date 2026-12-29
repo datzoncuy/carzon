@@ -743,7 +743,9 @@ func atmosphere(weather,eye,forward,tier,under):
 	if abs(code-last_weather)<.002: return
 	last_weather=code
 	var breeze=.83+wet*.87+snow*.63+q[0]*.26
-	if port: port.greenery.set_shader_param("wind",breeze)
+	if port:
+		port.greenery.set_shader_param("wind",breeze)
+		port.coast.vapour.set_shader_param("breeze",min(1.7,breeze))
 	for material in panels:
 		if material.shader==preload("res://forest.shader"): material.set_shader_param("wind",breeze)
 	var flakes=snow>.16

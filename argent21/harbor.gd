@@ -64,6 +64,22 @@ func frame(t,side=0):
 func p(u,v,w):
 	return origin+x*u+Y*v+z*w
 func block(mesh,u,v,w,dx,dy,dz,c):
+	# Thin battens and trim: keep their true width on two axes, avoid
+	# emitting hidden end caps or coplanar back faces for 4–10 cm details.
+	if mesh==b or mesh==facade or mesh==quay:
+		if dx<=.105 and dz<=.105 and dy>.24:
+			var mid=p(u,v,w)
+			mesh.quad(mid-x*dx-Y*dy,mid+x*dx-Y*dy,mid+x*dx+Y*dy,mid-x*dx+Y*dy,c)
+			mesh.quad(mid-z*dz-Y*dy,mid+z*dz-Y*dy,mid+z*dz+Y*dy,mid-z*dz+Y*dy,c.darkened(.21))
+			return
+		if dy<=.095 and (dx<=.102 or dz<=.102):
+			var r=p(u,v,w)
+			var h=Y*dy
+			var side=x*dx if dz<dx else z*dz
+			var depth=z*dz if dz<dx else x*dx
+			mesh.quad(r-side-h,r+side-h,r+side+h,r-side+h,c)
+			mesh.quad(r-side-depth,r+side-depth,r+side+depth,r-side+depth,c.lightened(.09))
+			return
 	var low=p(u-dx,v-dy,w-dz)
 	var h=Y*dy*2
 	var span=x*dx*2
@@ -82,6 +98,7 @@ func rod(mesh,from,to,w,c):
 func band(mesh,t,n,u,v,y,h,col):
 	mesh.panel(R.at(t,u,y),R.at(n,u,y),R.at(n,v,h),R.at(t,v,h),col)
 
+var coast=preload('res://coast.gd').new()
 var bay=preload('res://workshop_art.gd').new()
 func build(tar):
 	add_child(bay)
@@ -160,13 +177,18 @@ func build(tar):
 					block(a,0,-origin.y*.51-.7,0,4.6,origin.y*.51+.4,1.55,Color("91a7b1"))
 					block(a,0,-1.71,0,7.2,.54,2.0,Color("586c78"))
 					block(a,0,-origin.y+0.35,0,6.4,.65,3.1,Color("78858a"))
-			if t<.693:
+			if i==595: coast.beach_end(self)
+			if i<99:
+				frame(t)
+				coast.court(self,i,t,n)
+				frame(t)
+			if t<.693 and i>=6:
 				band(a,t,n,-56.5,-39.5,-.055,-.055,Color("404957"))
 				for border in [-55.5,-40.5]:
-					if not R.exit_at(t) and not R.apron(t):
+					if not R.exit_at(t) and not R.apron(t) and t<.646 and i>=10:
 						band(b,t,n,border-.12,border+.12,-.039,-.039,ORANGE)
 						band(b,t,n,border,border,-.05,.24,STEEL if i%2 else MILK)
-				if i%3==0: band(b,t,n,-48.15,-47.85,-.025,-.025,MILK)
+				if i%3==0 and i>=10 and i<96: band(b,t,n,-48.15,-47.85,-.025,-.025,MILK)
 				if R.exit_at(t):
 					band(a,t,n,-39.55,-8.55,-.055,-.055,Color("454e5a"))
 					band(barrier,t,n,-8.5,-8.5,.02,.88,ORANGE if i%2==0 else MILK)
@@ -299,7 +321,7 @@ func build(tar):
 					boat(i,t>5)
 				if t>.71 or t<.025:
 					if i%11==0:
-						frame(t,-30)
+						frame(t-.025 if i==0 else t,-30)
 						tower(i,12+i%16)
 				elif i%13==0 and not R.apron(t):
 					frame(t,-85)
@@ -345,6 +367,7 @@ func build(tar):
 		fine.name="Street"
 		if caster: caster.name="Architecture"
 		sectors.append([R.at((chunk+.5)*TAU/32),base,fine,caster,foliage,shafts])
+	coast.finish(self)
 	blockers=barrier.emit(self,stone)
 	signals=signals.emit(self,lit)
 
@@ -378,6 +401,7 @@ func container(k,i,u=0):
 	block(b,u,h,-5.96,.028,1.07,.035,col.darkened(.5))
 
 func crane():
+	coast.warning_lights(self)
 	var c=Color("db813d")
 	for d in [-1,1]:
 		for j in [-1,1]:
@@ -521,6 +545,7 @@ func warehouse(i):
 		block(b,3.6*j,h+(.96 if int(i/15)%2 else 2.24),0,.78,.13,.74,Color("b6bfbd"))
 
 func silo(w,i):
+	if i==215: coast.vent(self,w,i)
 	for j in range(14):
 		var d=x.rotated(Y,j*TAU/14)*4.2
 		var e=d.rotated(Y,TAU/14)
@@ -1092,6 +1117,7 @@ func freighter():
 		rod(b,p(d*3.4,4.2,-33),p(d*9.1,1,-39),.082,STEEL)
 
 func update(eye,tier,gate,free,tone,hour,inspection=false):
+	coast.tick(self,eye,hour)
 	bay.update(eye,hour,inspection)
 	if signals.visible!=free: focus=-1
 	signals.visible=free
@@ -1107,8 +1133,8 @@ func update(eye,tier,gate,free,tone,hour,inspection=false):
 	elapsed += get_process_delta_time()
 	for row in hoists:
 		var node=row[0]
-		var near=node.global_transform.origin.distance_squared_to(eye)<170*170
-		node.visible=near
+		var near=row[1].distance_squared_to(eye)<170*170
+		if node.visible!=near: node.visible=near
 		if near:
 			var phase=fposmod(elapsed*.10+row[2],1.0)
 			var u=smoothstep(.12,.45,phase)*(1-smoothstep(.68,.95,phase))

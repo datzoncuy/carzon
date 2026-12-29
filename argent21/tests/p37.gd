@@ -106,9 +106,66 @@ func run():
 		check(not shop.locked() and not shop.armed,"no reentry")
 		print("A1 ",i," ",shop.state," step ",peak," pose ",bay.xform_inv(v.pos)," mode ",g.mode," nodes ",Performance.get_monitor(Performance.OBJECT_NODE_COUNT)," mem ",OS.get_static_memory_usage())
 		yield(self,"idle_frame")
+	edge_cases()
 	g.free=false
 	g.start_race(true)
 	tick(100)
 	check(shop.door==0 and not shop.locked(),"race")
 	print("P37 FAILURES ",failed)
 	quit(1 if failed else 0)
+
+func edge_cases():
+	var store=preload("res://inspector_store.gd").new()
+	store.root="user://p37-report-"+str(OS.get_ticks_usec())
+	var s="A1"
+	for _k in range(41): s+="\nDoor, smoke & quay · passage"
+	g.studio.description.text=s
+	var meta=g.studio.metadata()
+	var img=Image.new()
+	img.create(16,8,false,Image.FORMAT_RGB8)
+	img.fill(Color.red)
+	var rid=store.save_report(img,meta)
+	var report=File.new()
+	check(report.open(store.path(rid,"report.txt"),File.READ)==OK and report.get_as_text().find(s)>=0,"plain text")
+	report.close()
+	check(store.read(rid).owner_description==s,"multiline")
+	print("LONG REPORT ",s.length())
+	for t in P.EXITS:
+		for j in range(49): check(P.allowed(P.at(t,-j)),"gate continuity")
+	for j in range(36):
+		check(P.allowed(P.at(.043,-48)+Vector3.RIGHT.rotated(Vector3.UP,j*TAU/36)*8.3),"turning head")
+	var a=g.shop
+	g.start_race(true)
+	var car=g.race.player
+	car.pos=a.frame.xform(Vector3(0,0,10))
+	car.yaw=P.BAY
+	car.speed=15
+	a.approach(g)
+	check(a.state=="idle","fast pass")
+	car.speed=0
+	car.pos=a.frame.xform(Vector3(0,0,4))
+	for _k in range(90):
+		if not a.locked(): a.approach(g)
+	check(a.state=="capture","stationary approach")
+	g.command("reset")
+	tick(595)
+	check(a.state=="cooldown","safe cancellation")
+	g.start_race(true)
+	car.pos=a.frame.xform(Vector3(0,0,4))
+	car.yaw=P.BAY
+	car.speed=0
+	car.suspension(0,0,true)
+	tick(205)
+	check(a.state=="enter","capture")
+	var rival=g.race.grid[1]
+	var old=rival.pos
+	rival.pos=car.pos
+	var frozen=car.pos
+	tick(30)
+	check(car.pos.distance_to(frozen)<.001 and a.door==1,"obstacle interlock")
+	rival.pos=old
+	tick(360)
+	check(a.editing(),"obstruction cleared")
+	g.command("back")
+	tick(480)
+	check(not a.locked(),"interruption recovery")

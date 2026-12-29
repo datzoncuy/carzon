@@ -64,6 +64,18 @@ void fragment() {
 		// Distance from nearest edge; no shoreline beneath the bridge.
 		surf=min(abs(lateral-inner),abs(lateral-outer));
 		if(tt>=2.94&&tt<4.17)surf=1000.0;
+		// The bridge beach runs across the quay, perpendicular to the circuit.
+		if(tt>4.02 && tt<4.18){
+			vec2 normal=vec2(cos(4.1724746),-sin(4.1724746));
+			float across=abs(dot(point.xz,normal)-344.1);
+			float w=dot(point.xz,normal.yx*vec2(1.,-1.));
+			float edge=13.5+1.41*sin((across-10.)*.348);
+			if(across>10. && across<72.5 && w<0.){
+				surf=abs(w+edge);
+				float wash=abs(w+edge+1.+1.03*sin(TIME*1.43+across*.45)+a);
+				col+=vec3(.77,.81,.87)*(1.-smoothstep(.08,1.5,wash));
+			}
+		}
 	}
 	float shallow=1.0-smoothstep(1.0,34.0,max(0.0,surf));
 	col=mix(col,vec3(.13,.54,.49)+.23*a,.48*shallow);

@@ -204,3 +204,6 @@ Branch phase-3.7-interactive-workshop from 8ebe55c, plan 6774276. Verified 15 cu
 
 ## Phase 3.7 B — physical workshop and preview
 A1 uses the street face at warehouse sector 105, a 7.6 × 5 m split opening, bounded approach, workshop orbit, and existing kits store. Initial GLES3 integration test passed seven entry/exit cycles, pause and simulated profile reload. Recheck touch, visibility, obstructions and weather before distribution. Effects checkpoint 82c8ada. All HP observations pending.
+
+## Phase 3.7 C — four ARM64 candidates
+Following 35fa30e. Shoreline and temporary umbrellas, moving vents, beacons, turning head, service barriers and pump court, trim and axle sharing. P37 gates incl obstruction, loss of focus and 1191-character report passed GLES3 locally. Release restricted until CI, certificate, gameplay and visual evidence checks. Keep v0.8.0-p36 immutable.

@@ -24,6 +24,9 @@ var headlights
 var projector=B.flat()
 var dark_hour=false
 var wheels=[]
+var rolling=[]
+var compact=[]
+var trim_wheels=false
 var detail
 var shade
 var full=true
@@ -75,7 +78,16 @@ func build(which,style={}):
 				var wheel=Spatial.new()
 				detail.add_child(wheel)
 				wheel.translation=Vector3(side*0.883,0.352,z)
-				_tire(wheel,side)
+				# Share immutable axle meshes. Keep four independent steering
+				# and suspension nodes but never rebuild during an LOD switch.
+				if wheelset.size()<2:
+					rolling.append(_tire(wheel,side))
+					compact.append(_tire(null,side,true))
+				else:
+					var rim=MeshInstance.new()
+					rim.mesh=rolling[wheelset.size()-2]
+					rim.cast_shadow=GeometryInstance.SHADOW_CASTING_SETTING_OFF
+					wheel.add_child(rim)
 				wheelset.append(wheel)
 		wheels.append(wheelset)
 		variants.append(detail)
@@ -441,9 +453,9 @@ func _cabin():
 	dark.box(Vector3(0,0.815,-0.67+shift),Vector3(0.68,0.067,0.12),CARBON)
 
 # Layered wheel with a recessed rotor and bevelled split spokes. Drive shaft along X.
-func _tire(node,s):
+func _tire(node,s,simple=false):
 	var b=B.new()
-	var n=48 if full else 16
+	var n=20 if simple else 48
 	var axis=X*s
 	var rim=[Color("b7c8d0"),Color("dba967"),Color("eeeeea"),STEEL,Color("eacd9e"),STEEL,Color("606271")][type]
 	if kit.get("rim",0): rim=Color(ACCENT[kit.rim-1])
@@ -458,8 +470,8 @@ func _tire(node,s):
 			var q=axis*offset[j+1]
 			b.quad(a*ring[j]+p,c*ring[j]+p,c*ring[j+1]+q,a*ring[j+1]+q,tone[j].darkened(.12*(i%2) if j<2 else .0))
 		var hub=axis*.144
-		b.quad(hub+a*.049,hub+c*.049,hub,hub,CARBON)
-		if not full: continue
+		b.panel(hub+a*.049,hub+c*.049,hub,hub,CARBON)
+		if simple: continue
 		for rad in [.159,.172]:
 			var drill=axis*.101+a*rad
 			b.quad(drill-UP*.005,drill+Z*.005,drill+UP*.005,drill-Z*.005,BLACK)
@@ -490,7 +502,11 @@ func _tire(node,s):
 				b.quad(start,tip+d,tip+d-tangent*j*.005,start-tangent*j*.005,STEEL)
 		var nut=a*.058+axis*.146
 		b.quad(nut-UP*.01,nut+Z*.01,nut+UP*.01,nut-Z*.01,BLACK)
-	b.emit(node,solid)
+	if simple:
+		b.st.set_material(solid)
+		b.st.index()
+		return b.st.commit()
+	return b.emit(node,solid).mesh
 
 const DISTANCE=[13,17,26,36,52]
 func set_time(hour,tone,sun):
@@ -504,6 +520,14 @@ func set_time(hour,tone,sun):
 
 func sync(v,eye,tier,advanced,rival=false):
 	full=eye.distance_to(v.pos)<(min(DISTANCE[tier],12+tier*2) if rival else DISTANCE[tier])+(2.0 if full else -1.0)
+	if rival and full:
+		var lower=v.pos.distance_squared_to(eye)>(81.0 if trim_wheels else 121.0)
+		if lower!=trim_wheels:
+			trim_wheels=lower
+			for j in range(4): wheels[0][j].get_child(0).mesh=(compact if lower else rolling)[j%2]
+	elif not rival and trim_wheels:
+		trim_wheels=false
+		for j in range(4): wheels[0][j].get_child(0).mesh=rolling[j%2]
 	variants[0].visible=full
 	variants[1].visible=not full
 	steering.rotation.z=v.steer*2.17
