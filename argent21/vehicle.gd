@@ -47,9 +47,8 @@ var slide=0.0
 var slide_side=0.0
 var rear_slip=0.0
 var burn=0.0
-var pulse_time=0.0
-var pulse_peak=0.0
-var exhaust_clock=0.0
+var heat=0.0
+var accent=0.0
 var loaded=false
 var shifted=false
 var requested_speed=0.0
@@ -64,8 +63,8 @@ func reset(t=0.0):
 	damage=0
 	rear_slip=0
 	burn=0
-	pulse_time=0
-	exhaust_clock=0
+	heat=0
+	accent=0
 	loaded=false
 	shifted=false
 	selected_gear=1
@@ -98,28 +97,25 @@ func rpm():
 func lock_angle():
 	return [0.56,0.49,0.59,.52,.62,.54,.47][variant]/(1+abs(speed)*0.095)
 
-# Ignition events advance only with physics. No random stream shared with rivals.
+# Arcade flame envelope, independent of render cadence. The coast floor
+# requires a previous combustion event (a car placed on a slope stays cold).
 func exhaust(old_gear,gas):
-	var engine_load=gas*clamp(rpm()/6000.0,.18,1.1)
-	var moving=speed>1.8 and impact<=0
-	exhaust_clock=max(0,exhaust_clock-STEP)
-	pulse_time=max(0,pulse_time-STEP)
-	if not moving:
-		pulse_time=0
+	var moving=smoothstep(.06,1.85,speed)
+	var demand=gas if not brake and impact<=0 else 0.0
+	var work=clamp(rpm()/7800.0,.14,1.0)
+	if moving==0 or impact>0:
+		heat=0
 		burn=0
-	elif speed<4 and gas>.76 and accel>1.0 and exhaust_clock<=0:
-		pulse_time=.115
-		pulse_peak=.31*gas
-		exhaust_clock=.31
-	elif (loaded and (gas<.3 or shifted or old_gear!=gear())) or (engine_load>.61 and exhaust_clock<=0):
-		var overrun=gas<.3 or shifted or old_gear!=gear()
-		pulse_time=.20 if overrun else .14
-		pulse_peak=1.0 if overrun else clamp(.25+.56*engine_load+.04*accel,.3,.88)
-		exhaust_clock=.34+.13*sin(distance*1.7+variant)+.2*(1-engine_load)
-	if moving:
-		burn=pulse_peak*smoothstep(.0,.095,pulse_time)*(1-smoothstep(.125,.21,pulse_time))*(.86+.14*sin(174*pulse_time+variant))
+		accent=0
+	loaded=moving>0 and demand>.05
+	if loaded and (shifted or old_gear!=gear()): accent=.13
 	shifted=false
-	loaded=moving and engine_load>.48
+	accent=max(0,accent-STEP)
+	var fuel=demand*(.77+.23*work)
+	heat=lerp(heat,fuel, .16 if fuel>heat else .015)
+	var coast=(.19*smoothstep(0,13,speed)+.28*heat) if burn>.005 else 0.0
+	var target=moving*min(1.0,max(fuel,coast)+accent)
+	burn=lerp(burn,target,.39 if target>burn else .14)
 
 # A bicycle model with speed-dependent rack, gravity, rolling and aero losses.
 func step(gas,pedal,wheel):
@@ -165,7 +161,7 @@ func step(gas,pedal,wheel):
 	if release and slide<.04 and entry>.01: slide_side=sign(steer)
 	var counter=max(0,-steer*slide_side)
 	var loose=clamp(1.14-.016*GRIP[variant]+(1-traction)*.23,.75,1.08)
-	slide=move_toward(slide,entry*loose if release and counter==0 else 0.0,STEP*((2.58 if release else 2.0)+counter*3.6))
+	slide=move_toward(slide,entry*loose if release and counter==0 else 0.0,STEP*((3.26 if release else 2.0)+counter*3.6))
 	if release: speed=max(0,speed-STEP*(2.72+slide*1.68))
 	var wanted = speed*tan(steer*lock_angle())/WHEELBASE
 	var available=grip*sqrt(max(0.23,1.0-pow(accel/grip,2)))
@@ -178,12 +174,12 @@ func step(gas,pedal,wheel):
 	# ground velocity lags; countersteering restores grip before release.
 	var balance=[.75,.66,.58,.72,1.0,.55,.90][variant]
 	var torque=slide*balance*slide_side*clamp(1440.0/MASS[variant],.8,1.12)
-	var rate=clamp(yaw_rate+torque*min(.85,limit*1.28)*(1-counter),-1.55,1.55)
+	var rate=clamp(yaw_rate+torque*min(.96,limit*1.51)*(1-counter),-1.55,1.55)
 	var loss=slide*slide*(3.0-2.0*slide)
-	var rear_force=lerp(10.8,2.2,loss)+counter*4.4
+	var rear_force=lerp(10.8,1.78,loss)+counter*4.4
 	var course_rate=rate*(1.0-.93*loss)+(drift-equilibrium)*rear_force
 	drift+=STEP*(rate-course_rate)
-	var bound=.10+balance*.41
+	var bound=.16+balance*.37
 	drift=clamp(drift,-bound,bound)
 	yaw = wrapf(yaw+rate*STEP,-PI,PI)
 	var origin=pos
@@ -247,7 +243,7 @@ func suspension(acc,lateral,snap):
 		var front = 1 if i<2 else -1
 		var side = -1 if i%2==0 else 1
 		var h = Road.floor_at(pos+f*(front*WHEELBASE/2)+right*(side*0.83))
-		var target = h + front*acc*0.004 - side*lateral*0.004
+		var target = h + front*acc*0.004 - side*lateral*0.004*(1+.43*slide)
 		if snap:
 			spring[i] = target
 			vertical[i] = 0.0

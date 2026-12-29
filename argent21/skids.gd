@@ -10,18 +10,15 @@ func reset():
 	if multimesh: multimesh.visible_instance_count=0
 
 func sample(v,weather):
-	if abs(v.rear_slip)<1.65 or abs(v.drift)<.068 or v.impact>0 or v.speed<5:
+	if abs(v.rear_slip)<1.11 or abs(v.drift)<.056 or v.impact>0 or v.speed<5:
 		previous=null
 		return
 	if previous!=null and v.pos.distance_squared_to(last)<.42: return
 	if not multimesh:
 		var strip=QuadMesh.new()
 		strip.size=Vector2.ONE
-		var mat=SpatialMaterial.new()
-		mat.flags_unshaded=true
-		mat.params_cull_mode=SpatialMaterial.CULL_DISABLED
-		mat.flags_transparent=true
-		mat.vertex_color_use_as_albedo=true
+		var mat=ShaderMaterial.new()
+		mat.shader=preload('res://rubber.shader')
 		strip.material=mat
 		var pool=MultiMesh.new()
 		pool.transform_format=MultiMesh.TRANSFORM_3D
@@ -44,11 +41,11 @@ func sample(v,weather):
 		var span=p-previous[i]
 		if span.length_squared()>9: continue
 		var strength=smoothstep(1.6,5.0,abs(v.rear_slip))
-		var width=span.cross(Vector3.UP).normalized()*(.135+.069*strength)
+		var width=span.cross(Vector3.UP).normalized()*(.182+.078*strength)
 		var ink=Color(.037,.034,.043).linear_interpolate(Color(.36,.48,.60),weather[3])
-		ink.a=(.23+.35*strength)*(1-.66*weather[1])
+		ink.a=(.39+.42*strength)*(1-.49*weather[1])
 		multimesh.set_instance_color(cursor,ink)
-		multimesh.set_instance_transform(cursor,Transform(Basis(width,span,Vector3.UP),(p+previous[i])*.5))
+		multimesh.set_instance_transform(cursor,Transform(Basis(width,span*1.035,Vector3.UP),(p+previous[i])*.5))
 		cursor=(cursor+1)%CAP
 		multimesh.visible_instance_count=min(CAP,multimesh.visible_instance_count+1)
 	previous=now
