@@ -143,7 +143,7 @@ func edge_cases():
 	for t in P.EXITS:
 		for j in range(49): check(P.allowed(P.at(t,-j)),"gate continuity")
 	for j in range(36):
-		check(P.allowed(P.at(.043,-48)+Vector3.RIGHT.rotated(Vector3.UP,j*TAU/36)*8.3),"turning head")
+		check(P.allowed(P.at(P.RING,-64)+Vector3.RIGHT.rotated(Vector3.UP,j*TAU/36)*19.0),"turning head")
 	var a=g.shop
 	g.start_race(true)
 	var car=g.race.player

@@ -327,11 +327,14 @@ func minimap(r):
 	draw_set_transform(c,0,Vector2.ONE)
 	draw_polyline(map_points,MUTE,2,true)
 	if r.port and g.free:
-		var prev=r.R.at(.044,-48)
-		for j in range(1,25):
-			var pt=r.R.at(.044+.616*j/24,-48)
-			draw_line(Vector2(prev.x,prev.z)*scale_map,Vector2(pt.x,pt.z)*scale_map,TEAL,2)
-			prev=pt
+		var d=r.R.PLAN
+		var axes=Vector2(scale_map,-scale_map)
+		draw_arc(d.ring*axes,19*scale_map,0,TAU,18,TEAL,1.4,true)
+		for j in range(0,d.route.size()-1,4):
+			var pt=d.route[min(j+4,d.route.size()-1)]
+			draw_line(d.route[j]*axes,pt*axes,TEAL,1.6)
+		draw_line(Vector2(429,117)*axes,Vector2(d.AISLE,117)*axes,TEAL,1.5)
+		draw_line(Vector2(d.AISLE,91)*axes,Vector2(d.AISLE,136)*axes,TEAL,1.5)
 		for t in r.R.EXITS:
 			var p=r.R.at(t)
 			var q=r.R.at(t,-48)

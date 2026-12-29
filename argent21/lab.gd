@@ -187,7 +187,7 @@ func start():
 	g.cfg.car=car
 	g.auto_drive=not manual
 	g.qa="lab"
-	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.9.0-p37 (16)",
+	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.10.0-p38 (17)",
 		"map":g.MAPS[o.map],"weather":g.race.weather.NAMES[o.weather],"weather_mode":g.race.weather.MODES[o.climate],
 		"camera":g.CAMERAS[o.camera],"controls":g.CONTROLS[o.control] if manual else "INTERNAL",
 		"transmission":"MANUAL" if manual and o.manual else "AUTO","seed":number,
@@ -609,8 +609,9 @@ func free_inputs(r,axes):
 	elif r.R.lateral(v.pos)>-36 and t<.105:
 		aim=r.R.at(.084,-42)
 	else:
-		v.lane=-48
-		aim=r.R.at(t+.019,-48)
+		var u=t+.019
+		v.lane=r.R.PLAN.offset(u)
+		aim=r.R.at(u,v.lane)
 		speed=8 if t<.132 else (11 if t<.55 else 0)
 	var delta=aim-v.pos
 	var error=wrapf(atan2(-delta.x,-delta.z)-v.yaw,-PI,PI)

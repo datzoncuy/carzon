@@ -47,6 +47,7 @@ var slide=0.0
 var slide_side=0.0
 var rear_slip=0.0
 var burn=0.0
+var drift_load=0.0
 var heat=0.0
 var accent=0.0
 var loaded=false
@@ -63,6 +64,7 @@ func reset(t=0.0):
 	damage=0
 	rear_slip=0
 	burn=0
+	drift_load=0
 	heat=0
 	accent=0
 	loaded=false
@@ -100,20 +102,24 @@ func lock_angle():
 # Arcade flame envelope, independent of render cadence. The coast floor
 # requires a previous combustion event (a car placed on a slope stays cold).
 func exhaust(old_gear,gas):
-	var moving=smoothstep(.06,1.85,speed)
-	var demand=gas if not brake and impact<=0 else 0.0
+	var moving=smoothstep(.01,.42,speed)
+	var demand=max(gas,drift_load*smoothstep(4,9,speed)) if handbrake else gas
+	drift_load=0.0
 	var work=clamp(rpm()/7800.0,.14,1.0)
-	if moving==0 or impact>0:
+	if moving==0 or brake or impact>0:
 		heat=0
 		burn=0
 		accent=0
+		loaded=false
+		shifted=false
+		return
 	loaded=moving>0 and demand>.05
 	if loaded and (shifted or old_gear!=gear()): accent=.13
 	shifted=false
 	accent=max(0,accent-STEP)
-	var fuel=demand*(.77+.23*work)
+	var fuel=sqrt(demand)*(.79+.21*work)
 	heat=lerp(heat,fuel, .16 if fuel>heat else .015)
-	var coast=(.19*smoothstep(0,13,speed)+.28*heat) if burn>.005 else 0.0
+	var coast=(.14*smoothstep(.4,13,speed)+.30*heat) if burn>.005 else 0.0
 	var target=moving*min(1.0,max(fuel,coast)+accent)
 	burn=lerp(burn,target,.39 if target>burn else .14)
 
@@ -181,6 +187,7 @@ func step(gas,pedal,wheel):
 	drift+=STEP*(rate-course_rate)
 	var bound=.16+balance*.37
 	drift=clamp(drift,-bound,bound)
+	var prior_yaw=yaw
 	yaw = wrapf(yaw+rate*STEP,-PI,PI)
 	var origin=pos
 	var velocity=forward().rotated(Vector3.UP,-drift)*speed
@@ -201,8 +208,10 @@ func step(gas,pedal,wheel):
 	var push = 0.0
 	var edge=8.5 if Road==Port else 5.59
 	if free_drive and Road==Port:
-		if not Port.allowed(pos):
+		if not Port.allowed(pos,f):
 			pos=origin
+			yaw=prior_yaw
+			yaw_rate=0
 			slide=0
 			drift=0
 			rear_slip=0

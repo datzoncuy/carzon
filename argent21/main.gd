@@ -188,10 +188,11 @@ func update_dust(dt):
 	effects.render(dt,race,cars,camera,cfg.daytime==3)
 
 func change(next):
+	var launch=state=="count" and next=="play"
 	if state=="custom" and next!="custom" and cfg.plate(plate_entry.text)!=cfg.kits[cfg.car].get("plate","CARZON"):
 		close_plate()
 	picker_touch=-1
-	cut_motion()
+	if not launch: cut_motion()
 	state=next
 	orb.finger=-99
 	if next!="play": aid.clear()
@@ -204,7 +205,8 @@ func change(next):
 		paint_picker.color=cars[cfg.car].color
 		plate_entry.rect_position=Vector2(hud.m+149,401)
 		paint_picker.rect_position=Vector2(hud.m,401)
-	hud.held.clear()
+	# A finger already on GAS during the countdown stays down at green.
+	if not launch: hud.held.clear()
 	hud.zones.clear()
 	hud.update()
 
@@ -509,7 +511,7 @@ func _physics_process(_dt):
 	if state=="count":
 		countdown-=1
 		if countdown==0:
-			state="play"
+			change("play")
 			ping(1.52)
 			message="MULAI"
 			timer=43
@@ -533,7 +535,10 @@ func _physics_process(_dt):
 	var axes=race.player.test_inputs() if auto_drive else hud.axes()
 	if not auto_drive:
 		if shop.inhibit and (axes.x>0 or axes.y>0): shop.inhibit=false
-		axes=aid.apply(race,axes,hud.held.values().has("drift") or Input.is_key_pressed(KEY_SPACE),0 if shop.inhibit or shop.state in ["opening","ready"] else cfg.options.assist)
+		var assist=0 if shop.inhibit or shop.state in ["opening","ready"] else cfg.options.assist
+		axes=aid.apply(race,axes,hud.held.values().has("drift") or Input.is_key_pressed(KEY_SPACE),assist)
+		# The lever suspends Auto Gas propulsion. Keep its visual request only.
+		race.player.drift_load=[0,.60,.82,1.0][assist] if race.player.handbrake else 0.0
 		if shop.state in ["opening","ready"] and shop.frame.xform_inv(race.player.pos).z<3.40 and race.player.speed>=0: axes.x=0
 	if qa=="lab" and lab.selection==6: axes=lab.lighthouse_inputs(race,axes)
 	if qa=="lab" and lab.selection==10: axes=lab.free_inputs(race,axes)
@@ -631,6 +636,8 @@ func refresh(dt):
 		fov=view[2]
 		snap=true
 	camera.translation=eye if snap else camera.translation.linear_interpolate(eye,1.0-exp(-dt*18.0))
+	if race.port and free and not garage and not shop.locked() and mode==0:
+		camera.translation=R.PLAN.garage_eye(v.pos,camera.translation)
 	camera.look_at(target,up)
 	camera.fov=fov if snap else lerp(camera.fov,fov,1.0-exp(-dt*9.0))
 	for i in range(race.count):
@@ -659,7 +666,7 @@ func refresh(dt):
 		lab.track_beacon()
 		if lock_pose and lab.selection==5: lab.inspection_view()
 	valley.update_lod(camera.translation,cfg.quality)
-	valley.atmosphere(race.weather,camera.translation,-camera.transform.basis.z,cfg.quality,race.port and (R.tunnel(R.angle(v.pos)) or (shop.locked() and shop.frame.xform_inv(camera.translation).z<0)))
+	valley.atmosphere(race.weather,camera.translation,-camera.transform.basis.z,cfg.quality,race.port and (R.tunnel(R.angle(v.pos)) or R.PLAN.inside(camera.translation) or (shop.locked() and shop.frame.xform_inv(camera.translation).z<0)),race.ticks/60.0)
 	if race.port: valley.port.update(camera.translation,cfg.quality,(race.gates[0]+1)%14,free,valley.tint,cfg.daytime)
 	else: markers.select(race.gates[0]+1)
 

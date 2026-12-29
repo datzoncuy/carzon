@@ -599,7 +599,7 @@ func select_map(enabled):
 		for child in get_children():
 			if child is Spatial and not child in [sky,water_node,sunlight,precipitation,light_root,banks]: local_nodes.append(child)
 		add_child(port)
-		port.build(asphalt)
+		port.build(asphalt,lake)
 		port_lighting.build(port.fixtures,650.0)
 	for child in local_nodes: child.visible=not city
 	port.visible=city

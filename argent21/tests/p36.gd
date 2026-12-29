@@ -121,9 +121,13 @@ func run():
 		expect(e.active>=4 and g.skid.multimesh.visible_instance_count>4,"smoke + strips")
 		var anchor=e.pool[0].pos
 		v.reset()
+		expect(v.burn==0,"instant flame reset")
 		for i in range(12): g.update_dust(.016)
 		expect(e.active>0 and e.pool[0].pos.distance_to(anchor)<2.0 and e.jets.multimesh.visible_instance_count==0,"detached")
-		for i in range(160): g.update_dust(.016)
+		# P38 dry puffs live up to 2.93 s. Check complete retirement at 3 s,
+		# including particles temporarily behind the chase camera.
+		for i in range(176): g.update_dust(.016)
+		for p in e.pool: expect(p.age>=p.life,"expired puff")
 		expect(e.active==0 and v.burn==0,"decay and reset")
 	print("P36 FAILURES ",failures)
 	quit(1 if failures else 0)

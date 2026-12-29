@@ -7,7 +7,7 @@ parser.add_argument("revision")
 arg=parser.parse_args()
 out=root/"build"/"p21"/("r"+arg.revision)
 out.mkdir(exist_ok=True,parents=True)
-ledger="ASSETS_P37.csv"
+ledger="ASSETS_P38.csv"
 with (root/"docs"/ledger).open(encoding="utf-8-sig") as stream:
     rows=list(csv.DictReader(stream))
 for row in rows:
@@ -18,7 +18,7 @@ records=[]
 for edition in ("PLAYER","DEVELOPER"):
  for driver in ("GLES2","GLES3"):
     label=edition+"-"+driver
-    apk=root/"build"/f"CARZON-P37-{label}-arm64-unsigned.apk"
+    apk=root/"build"/f"CARZON-P38-{label}-arm64-unsigned.apk"
     sha=hashlib.sha256(apk.read_bytes()).hexdigest()
     assert sha==Path(str(apk)+'.sha256').read_text().split()[0]
     with zipfile.ZipFile(apk) as z:
@@ -26,6 +26,7 @@ for edition in ("PLAYER","DEVELOPER"):
         files=z.namelist()
         assert any(b'org/carzon/lab/LabBridge;' in z.read(n) for n in files if n.endswith('.dex'))
         assert b'org.carzon.lab.LabBridge' in z.read('assets/project.binary')
+        assert z.read('assets/district_plan.tres')==(root/'argent21/district_plan.tres').read_bytes()
         source_commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()
         assert json.loads(z.read('assets/build_info.json'))['source_commit']==source_commit
         expected_feature=b'player_edition' if edition=='PLAYER' else b'developer_edition'

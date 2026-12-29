@@ -1,12 +1,14 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
 void fragment(){
  float t=UV.y;
- float feather=1.-smoothstep(.05,.98,abs(2.*UV.x-1.));
- float wave=.92+.08*sin(23.*t-24.*TIME+UV.x*7.);
- vec3 fire=mix(vec3(.14,.36,1.),vec3(1.55,.31,.023),smoothstep(0.,.26,t));
- fire+=vec3(1.,.88,.43)*feather*(1.-smoothstep(.22,.78,t));
+ float wave=sin(20.*t-21.*TIME+UV.x*6.);
+ float edge=abs(2.*UV.x-1.+.12*t*wave);
+ float core=(1.-smoothstep(.02,.63,edge))*(1.-smoothstep(.23,.78,t));
+ vec3 amber=mix(vec3(1.,.56,.024),vec3(1.,.13,.005),smoothstep(.2,.9,t+edge*.38));
+ vec3 fire=mix(vec3(.10,.39,1.),amber,smoothstep(.025,.17,t));
+ fire=mix(fire,vec3(1.,.99,.71),core);
  ALBEDO=fire;
- EMISSION=fire*.45;
- ALPHA=COLOR.a*wave*feather*(1.-smoothstep(.38,1.,t));
+ EMISSION=fire*.18;
+ ALPHA=COLOR.a*(1.-smoothstep(.24,.97,edge))*(1.-smoothstep(.56+.04*wave,1.,t));
 }

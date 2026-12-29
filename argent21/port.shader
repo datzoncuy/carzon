@@ -32,6 +32,11 @@ void fragment(){
 	vec3 n=normalize(wn);
 	vec2 tex=abs(n.y)>.69?p.xz:vec2(p.x+p.z,p.y);
 	float grit=texture(surface_tex,tex*.108).r;
+	if(UV.x>1.05 && UV.x<1.15){
+		// Fine sand grain and wind ripples instead of pavement joints.
+		grit=.57+.28*(texture(surface_tex,p.xz*.94).g-.5);
+		grit+=.022*sin(p.z*7.7+p.x*3.8+1.5*sin(p.x*1.3));
+	}
 	float depth=length(p-CAMERA_MATRIX[3].xyz);
 	vec3 colour=COLOR.rgb*(.79+.38*grit)*tint;
 	float occlusion=.71+.29*smoothstep(3.25,7.,p.y);

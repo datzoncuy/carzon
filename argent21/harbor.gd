@@ -99,8 +99,10 @@ func band(mesh,t,n,u,v,y,h,col):
 	mesh.panel(R.at(t,u,y),R.at(n,u,y),R.at(n,v,h),R.at(t,v,h),col)
 
 var coast=preload("res://coast.gd").new()
+var district=preload("res://district.gd").new()
 var bay=preload("res://workshop_art.gd").new()
-func build(tar):
+func build(tar,water):
+	coast.start()
 	add_child(bay)
 	bay.build()
 	shade_mat.flags_transparent=true
@@ -122,6 +124,7 @@ func build(tar):
 		quay=B.new()
 		parking=B.new()
 		var road=B.new()
+		if chunk<4: district.build(self,chunk)
 		for i in range(chunk*28,chunk*28+28):
 			var t=TAU*i/S
 			var n=TAU*(i+1)/S
@@ -158,8 +161,16 @@ func build(tar):
 				if i==int(2.94*S/TAU) or i==int(4.17*S/TAU)+1:
 					var end=n if i==int(2.94*S/TAU) else t
 					for e in [R.inner_edge(end),R.outer_edge(end)]:
-						var inner=-10.0 if e<0 else 10.0
-						a.panel(R.at(end,inner,-.13),R.at(end,e,-.13),R.at(end,e,-5.2),R.at(end,inner,-5.2),Color("758084"))
+						var side=sign(e)
+						var inner=side*9.0
+						# Match the slanted toe of each retaining wall at both landings.
+						var foot=R.at(end,e+side*1.1,-3.9)
+						var lip=R.at(end,e,-.13)
+						var back=R.at(end,inner,-.13)
+						a.panel(back,lip,foot,R.at(end,inner,-3.9),Color("758084"))
+						var offset=Vector3(-sin(end),0,-cos(end))*(.40 if end>4 else -.40)
+						a.panel(back+Y*.08,lip+Y*.08,lip+offset,back+offset,Color("d1c5ab"))
+						a.panel(back,lip,lip+Y*.08,back+Y*.08,Color("a59787"))
 				if not R.exit_at(t) and not R.apron(t):
 					band(a,t,n,-10.1,-13.0,.04,.04,Color("8e999b"))
 					band(a,t,n,10.1,13.0,.04,.04,Color("8e999b"))
@@ -171,6 +182,11 @@ func build(tar):
 					band(a,t,n,d*9.4,d*9.4,-.42,-1.3,Color("455762"))
 					band(a,t,n,d*9.4,d*7.7,-1.3,-1.55,Color("53646c"))
 					band(a,t,n,d*7.7,0,-1.55,-1.55,Color("344651"))
+					if i<426 or i>=587:
+						var run=425-i if i<426 else i-587
+						var left=-1.3-min(1.0,(run+int(i<426))*.4)*3.7
+						var right=-1.3-min(1.0,(run+int(i>=587))*.4)*3.7
+						a.panel(R.at(t,d*9.4,-1.3),R.at(n,d*9.4,-1.3),R.at(n,d*9.4,right),R.at(t,d*9.4,left),Color("657584"))
 					if i%5==0:
 						block(b,d*8.6,-.61,0,.35,.66,.31,Color("acb1ae"))
 				if i%10==0:
@@ -179,33 +195,14 @@ func build(tar):
 					block(a,0,-origin.y+0.35,0,6.4,.65,3.1,Color("78858a"))
 			if i==595: coast.beach_end(self)
 			if i<99:
-				frame(t)
-				coast.court(self,i,t,n)
-				frame(t)
-			if t<.693 and i>=6:
-				band(a,t,n,-56.5,-39.5,-.055,-.055,Color("404957"))
-				for border in [-55.5,-40.5]:
-					if not R.exit_at(t) and not R.apron(t) and t<.646 and i>=10:
-						band(b,t,n,border-.12,border+.12,-.039,-.039,ORANGE)
-						band(b,t,n,border,border,-.05,.24,STEEL if i%2 else MILK)
-				if i%3==0 and i>=10 and i<96: band(b,t,n,-48.15,-47.85,-.025,-.025,MILK)
 				if R.exit_at(t):
-					band(a,t,n,-39.55,-8.55,-.055,-.055,Color("454e5a"))
 					band(barrier,t,n,-8.5,-8.5,.02,.88,ORANGE if i%2==0 else MILK)
-				if R.apron(t):
-					band(a,t,n,-84,-14,-.044,-.044,Color("53575e"))
-					if i%2==0: band(b,t,t+.00045,-82,-76,-.018,-.018,MILK)
 				if i in [6,43,83]:
 					block(signals,-10,2,0,.11,2,.11,STEEL)
 					block(signals,-10,3.6,0,1.92,.6,.09,AQUA)
 					for m in [-1,1]:
 						rod(signals,p(-11.4,3.6,-.15),p(-10.63,3.6+m*.43,-.15),.084,STEEL)
 					rod(signals,p(-11.4,3.6,-.15),p(-8.78,3.6,-.15),.082,STEEL)
-				if i==36:
-					block(a,-66,5,0,8,.36,7,RED)
-					for k in [-4,4]:
-						block(b,-66,2.4,k,.3,2.4,.3,MILK)
-						block(b,-66,.77,k,.78,.82,.62,RED)
 			for d in [-1,1]:
 				if d>0 or not R.exit_at(t):
 					band(a,t,n,d*8.55,d*9.0,.08,.08,Color("ccd6da"))
@@ -306,7 +303,7 @@ func build(tar):
 					for m in range(4):
 						block(b,.3,.58,m-2,.18,.59,.18,STEEL)
 						block(b,.3,1.1,m-2,.2,.13,.2,ORANGE)
-				if i%13==0 and not R.exit_at(t) and not R.apron(t):
+				if i>=57 and i%13==0 and not R.exit_at(t):
 					frame(t,-18)
 					street_lot(i)
 				if i%9==0:
@@ -319,15 +316,15 @@ func build(tar):
 				if i%20==0:
 					frame(t,R.outer_edge(t)+14)
 					boat(i,t>5)
-				if t>.71 or t<.025:
+				if t>.71:
 					if i%11==0:
 						frame(t-.025 if i==0 else t,-30)
 						tower(i,12+i%16)
-				elif i%13==0 and not R.apron(t):
-					frame(t,-85)
+				elif i>=26 and i%13==0:
+					frame(t+.014 if i==26 else t,-85)
 					tower(i,20+i%31)
 			if not yard and not under and not R.exit_at(t) and not R.apron(t):
-				if i%8==0 and (not shore or abs((i+6)%13-6)>3):
+				if i>=55 and i!=96 and i%8==0 and (not shore or abs((i+6)%13-6)>3):
 					frame(t,-23)
 					urban_lot(i)
 				if t>4.17 and t<5.21 and i%9==0:
@@ -339,8 +336,9 @@ func build(tar):
 				if t<5.21:
 					frame(t,39)
 					tower(i+11,32+i%60)
-			if i%31==0 and not under:
+			if i>=31 and i%31==0 and not under:
 				frame(t,-116)
+				coast.piers[i/31]=origin
 				block(a,0,-2,0,20,2,18,STEEL)
 				tower(i+4,26+i%61)
 			if i in [20,81,240,800]:
@@ -350,6 +348,7 @@ func build(tar):
 		var fine=Spatial.new()
 		add_child(base)
 		base.add_child(fine)
+		coast.district(base)
 		var caster=a.emit(base,stone)
 		lamps.emit(base,lit)
 		road.emit(base,tar)
@@ -367,6 +366,7 @@ func build(tar):
 		fine.name="Street"
 		if caster: caster.name="Architecture"
 		sectors.append([R.at((chunk+.5)*TAU/32),base,fine,caster,foliage,shafts])
+	coast.contour(self,water)
 	coast.finish(self)
 	blockers=barrier.emit(self,stone)
 	signals=signals.emit(self,lit)
@@ -545,7 +545,7 @@ func warehouse(i):
 		block(b,3.6*j,h+(.96 if int(i/15)%2 else 2.24),0,.78,.13,.74,Color("b6bfbd"))
 
 func silo(w,i):
-	if i==215: coast.vent(self,w,i)
+	coast.vent(self,w,i)
 	for j in range(14):
 		var d=x.rotated(Y,j*TAU/14)*4.2
 		var e=d.rotated(Y,TAU/14)

@@ -19,6 +19,8 @@ vec3 weather_haze(vec3 col,vec3 wp,vec3 eye) {
  return mix(col,world_mist,extinction*.79);
 }
 uniform sampler2D ripples;
+uniform sampler2D strand;
+uniform vec3 landfall;
 uniform sampler2D viewmap;
 uniform float detail = 1.0;
 uniform bool rich = false;
@@ -52,30 +54,55 @@ void fragment() {
 	col=mix(col,sky,0.18+fresnel*0.65*detail)+a*0.06+b*0.05+glint*vec3(1.0,0.88,0.59);
 	col+=smoothstep(0.40,0.67,a+b)*0.32*detail;
 	float t=atan(-point.z,point.x);
-	float shore=114.0+14.0*cos(2.0*t)+6.0*sin(3.0*t)-3.0*sin(6.0*t);
-	float surf=length(point.xz)-shore-8.0-(14.0+7.0*sin(2.0*t+1.2)+2.2*sin(4.0*t-1.6))*0.322;
+	float surf;
 	if(city){
-		// Port Velora's actual shore is not the small Lake Argent ring.
 		float tt=mod(t+6.283185307,6.283185307);
-		float harbour_radius=422.0+53.0*cos(2.0*t)+34.0*sin(4.0*t)-23.0*cos(6.0*t)+11.0*sin(9.0*t)+32.0*exp(-((tt-1.58)*11.0)*((tt-1.58)*11.0));
-		float outer=14.0+66.0*smoothstep(.48,.70,tt)*(1.0-smoothstep(5.11,5.30,tt));
-		float inner=-124.0-15.0*sin(tt*.5)*sin(tt*.5);
-		float lateral=length(point.xz)-harbour_radius;
-		// Distance from nearest edge; no shoreline beneath the bridge.
-		surf=min(abs(lateral-inner),abs(lateral-outer));
-		if(tt>=2.94&&tt<4.17)surf=1000.0;
-		// The bridge beach runs across the quay, perpendicular to the circuit.
-		if(tt>4.02 && tt<4.18){
-			vec2 normal=vec2(cos(4.1724746),-sin(4.1724746));
-			float across=abs(dot(point.xz,normal)-344.1);
-			float w=dot(point.xz,normal.yx*vec2(1.,-1.));
-			float edge=13.5+1.41*sin((across-10.)*.348);
-			if(across>10. && across<72.5 && w<0.){
-				surf=abs(w+edge);
-				float wash=abs(w+edge+1.+1.03*sin(TIME*1.43+across*.45)+a);
-				col+=vec3(.77,.81,.87)*(1.-smoothstep(.08,1.5,wash));
+		float station=tt*(896./6.283185307);
+		// Decode before interpolation. Eight-bit filtering of a carried low
+		// byte otherwise makes false foam spikes along a steep retaining wall.
+		float x0=(floor(station)+.5)/1024.;
+		vec4 start=texture(strand,vec2(x0,.25));
+		vec4 end=texture(strand,vec2(x0+1./1024.,.25));
+		vec2 edge_radius=mix(start.rb*1020.+start.ga*(255./64.),
+			end.rb*1020.+end.ga*(255./64.),fract(station));
+		float radius=length(point.xz);
+		surf=min(abs(radius-edge_radius.x),abs(radius-edge_radius.y));
+		if(station>420. && station<595.) surf=1000.;
+		// A quay may be extended by a tower plinth on either side of this station.
+		if(radius<edge_radius.x+24. && radius>edge_radius.x-80.){
+			float pier=floor(station/31.);
+			for(int j=0;j<2;j++){
+				vec4 loc=texture(strand,vec2((256.5+pier+float(j))/1024.,.75));
+				vec2 center=loc.rb*1020.+loc.ga*(255./64.)-512.;
+				float size=length(center);
+				if(size>100.){
+					vec2 a_dir=center/size;
+					vec2 delta=point.xz-center;
+					vec2 local=vec2(dot(delta,a_dir),dot(delta,vec2(a_dir.y,-a_dir.x)));
+					surf=min(surf,length(max(abs(local)-vec2(20.,18.),vec2(0.))));
+				}
 			}
 		}
+		if(tt>2.55 && tt<3.36){
+			vec2 axis=vec2(-.98078528,-.19509032);
+			float u=dot(point.xz,axis)-448.911;
+			float w=dot(point.xz,vec2(axis.y,-axis.x));
+			vec2 edge=vec2(u-clamp(u,-139.85,81.),w);
+			surf=min(surf,length(edge));
+		}
+		if(tt>3.74 && tt<4.61){
+			vec2 axis=landfall.xy;
+			float u=dot(point.xz,axis)-landfall.z;
+			float w=dot(point.xz,vec2(axis.y,-axis.x));
+			float width=texture(strand,vec2(clamp(u+128.5,.5,255.5)/1024.,.75)).r*24.;
+			float lip=length(vec2(u-clamp(u,-136.35,81.),w+width));
+			surf=min(surf,lip);
+		}
+		// Fade detail before the bridge channel meets open water.
+		surf=min(surf,48.);
+	}else{
+		float shore=114.0+14.0*cos(2.0*t)+6.0*sin(3.0*t)-3.0*sin(6.0*t);
+		surf=length(point.xz)-shore-8.0-(14.0+7.0*sin(2.0*t+1.2)+2.2*sin(4.0*t-1.6))*0.322;
 	}
 	float shallow=1.0-smoothstep(1.0,34.0,max(0.0,surf));
 	col=mix(col,vec3(.13,.54,.49)+.23*a,.48*shallow);
@@ -83,12 +110,18 @@ void fragment() {
 		float chop=texture(ripples,vec2(p.x*3.2+TIME*.025,p.y*12.2-TIME*.068)).r;
 		col+=smoothstep(.55,.91,chop)*.092;
 		float foam=abs(surf-3.6+sin(p.x*8.3+TIME*1.26)*.67+1.8*a+chop);
-		col+=vec3(.33,.43,.39)*(1.-smoothstep(.04,.58,foam))*chop;
+		col+=vec3(.33,.43,.39)*(1.-smoothstep(.04,.58,foam))*chop*(city?.24:1.);
 		float sparkle=pow(max(0.0,dot(r,normalize(vec3(.67,.39,-.61)))),110.0);
 		col+=vec3(.89,.78,.52)*sparkle*.68;
 		col+=.18*smoothstep(.45,.64,a+b)*shallow;
 	}
-	col=mix(col,vec3(0.73,0.92,0.9),(1.0-smoothstep(0.25,2.4,abs(surf+a*2.0+sin(TIME+3.0*b)*0.5)))*0.66);
+	if(city){
+		float swash=abs(surf-.54-.27*sin(TIME*1.53+p.x*5.2+p.y*8.)+a*.81+b*.45);
+		float lace=(1.-smoothstep(.05,.71,swash))*(.41+.48*smoothstep(-.29,.36,a+b));
+		col=mix(col,vec3(.89,.98,.95),lace);
+	}else{
+		col=mix(col,vec3(0.73,0.92,0.9),(1.0-smoothstep(0.25,2.4,abs(surf+a*2.0+sin(TIME+3.0*b)*0.5)))*0.66);
+	}
 	col=mix(col,vec3(0.51,0.66,0.71),smoothstep(95.0,360.0,distance(point,CAMERA_MATRIX[3].xyz)));
 	float foam_edge=abs(length(point.xz-lantern.xz)-10.7+1.8*a+1.6*b);
 	if(!city)col+=vec3(.47,.64,.62)*(1.-smoothstep(.18,1.44,foam_edge))*smoothstep(-.35,.4,a+b);

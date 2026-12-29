@@ -1,7 +1,9 @@
 extends Reference
 # Polar chainage, in radians. The service quay is open through three gates.
 const HALF=8.5
-const EXITS=[.08,.34,.62]
+const PLAN=preload("res://district_plan.tres")
+const RING=.08
+const EXITS=[RING,.34,.62]
 static func radius(t):
 	return 422.0+53*cos(2*t)+34*sin(4*t)-23*cos(6*t)+11*sin(9*t)+32*exp(-pow((wrapf(t,0,TAU)-1.58)*11,2))
 static func height(t,_side=0):
@@ -19,25 +21,33 @@ static func lateral(p):
 static func floor_at(p):
 	return height(angle(p))
 static func apron(t):
-	return t>.212 and t<.30
+	return t>.162 and t<.31
 static func exit_at(t):
 	for a in EXITS:
 		if abs(t-a)<.026: return true
 	return false
-static func allowed(p):
+static func allowed(p,forward=Vector3.ZERO):
 	var t=angle(p)
 	var s=lateral(p)
-	if abs(s)<HALF-1.31: return true
-	if t>.64 and t<.716 and s< -15:
-		var q=shop_frame().xform_inv(p)
-		if q.z<2.93: return false
-		if q.z<17.8 and abs(q.x)<7.6: return true
-	if t<.08 and p.distance_squared_to(at(.043,-48))<11.29*11.29: return true
-	if t<.043 or t>.686 or s>0: return false
-	if apron(t):
-		var local=Basis(Vector3.UP,36*TAU/896.0).xform_inv(p-at(36*TAU/896.0,-66))
-		if abs(local.x)<2.35 and (abs(abs(local.z)-4)<2.99 or abs(local.z)<1.5): return false
-	return (abs(s+48)<6.8 or (exit_at(t) and s>=-48) or (apron(t) and s< -15 and s> -82))
+	if abs(s)<HALF-3.5: return true
+	if t<-.01 or t>.72 or s>0 or s< -111:
+		return abs(s)<HALF-1.31
+	if PLAN.outline.empty(): PLAN.prepare(load("res://velora.gd"))
+	var point=PLAN.flat(p)
+	var axis=PLAN.flat(forward)
+	if axis.length_squared()<.5:
+		return abs(s)<HALF-1.31 or (exit_at(t) and s>=-8.66) or (PLAN.in_lane(point) and not PLAN.obstacle(point))
+	# Oriented envelope covering the Bravon's 2.451 m half length, trim and
+	# mirrors. Check both flanks, nose and tail against the same paved edge.
+	var end=axis*2.60
+	var across=axis.tangent()*1.15
+	for side in [-1,1]:
+		var q=point+across*side
+		for offset in [-end,Vector2.ZERO,end]:
+			var v=q+offset
+			if s> -13 and abs(lateral(PLAN.world(v)))<=8.61: continue
+			if not PLAN.in_lane(v): return false
+	return not PLAN.obstacle(point,end,across)
 static func tunnel(t):
 	t=wrapf(t,0,TAU)
 	return t>4.34 and t<4.86
