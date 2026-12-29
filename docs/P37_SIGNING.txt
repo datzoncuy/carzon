@@ -1,0 +1,14 @@
+CARZON 0.9.0-p37 (16) | Android ARM64 | SDK 21 to target 36
+Source 12c8b3ea22c2d3cc12098e24da0ff9b84730a775
+Signed in private workspace. No private signing material included.
+Same public certificate as v0.8.0-p36 PLAYER GLES3 (code 15).
+Signer certificate SHA-256 ab3e59dabff8ba3134adbf2c427290f2fb57c375b26647e97d6cb6e58df2d7a7
+
+CARZON-P37-PLAYER-GLES3-arm64.apk  org.carzon.game
+PASS  v1/v2/v3  1 signer  CRC  zipalign 4 / deflated native libs / ELF PT_LOAD 16 KiB  2 ARM64 libs  250 unchanged entries  0 permissions  non-debuggable
+CARZON-P37-PLAYER-GLES2-arm64.apk  org.carzon.compat
+PASS  v1/v2/v3  1 signer  CRC  zipalign 4 / deflated native libs / ELF PT_LOAD 16 KiB  2 ARM64 libs  250 unchanged entries  0 permissions  non-debuggable
+CARZON-P37-DEVELOPER-GLES3-arm64.apk  org.carzon.dev
+PASS  v1/v2/v3  1 signer  CRC  zipalign 4 / deflated native libs / ELF PT_LOAD 16 KiB  2 ARM64 libs  250 unchanged entries  0 permissions  non-debuggable
+CARZON-P37-DEVELOPER-GLES2-arm64.apk  org.carzon.dev.compat
+PASS  v1/v2/v3  1 signer  CRC  zipalign 4 / deflated native libs / ELF PT_LOAD 16 KiB  2 ARM64 libs  250 unchanged entries  0 permissions  non-debuggable
