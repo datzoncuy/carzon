@@ -1,0 +1,108 @@
+name: Stage verified Coastal World APKs
+on:
+  push:
+    branches: [phase-3.8-coastal-world-vfx-workshop]
+    paths: ['.github/workflows/stage-qa.yml']
+permissions: {}
+concurrency:
+  group: stage-carzon-17
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && contains(github.event.head_commit.message, '[stage-17]') && (github.actor == 'datzoncuy' || github.actor == 'datahorizonmodz')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_REPO: datzoncuy/carzon
+      REL: '503153790'
+      SOURCE: 8f35081dea54436f693d7d1bb83a90f76c14a5b3
+    steps:
+      # No checkout, third-party actions, PR input or signing key. Read immutable
+      # CI bytes and a hash-pinned delta containing only public APK differences.
+      - name: Verify immutable draft and original Actions artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/releases/$REL" >draft.json
+          jq -e '.draft and .prerelease and .target_commitish==env.SOURCE and .tag_name=="v0.10.0-p38" and (.assets|length)==0' draft.json
+          jq -jr .body draft.json > public.txt
+          echo "bbbd440af058941c42f5bb9ec7c17dc2c7fc6197ed7402f9922e2f51b77ae3f0  public.txt" | sha256sum -c
+          gh api "repos/$GH_REPO/actions/artifacts/18193175955/zip" > PLAYER.zip
+          echo "340df66bba669bad90470fff572636dd403e9f044706b10f86417ed247f0da28  PLAYER.zip" | sha256sum -c
+          gh api "repos/$GH_REPO/actions/artifacts/18191149075/zip" > DEVELOPER.zip
+          echo "aff404001d955023660143fed9abe4332f31902ba0696a303c463b7982cdc3e5  DEVELOPER.zip" | sha256sum -c
+
+      - name: Verify public delta and four APKs
+        run: |
+          set -euo pipefail
+          python3 -c 'import lzma,base64,pathlib; p=pathlib.Path; p("public.patch").write_bytes(lzma.decompress(base64.b64decode(p("public.txt").read_bytes())))'
+          echo "60ab999da08b83a2949e2cfd1097118d45284623fc4b3a634d34b9cb8bb6d1e6  public.patch" | sha256sum -c
+          for e in PLAYER DEVELOPER; do
+            for d in GLES2 GLES3; do
+              unzip -p "$e.zip" "CARZON-P38-$e-$d-arm64-unsigned.apk" > "CARZON-P38-$e-$d-arm64.apk"
+            done
+          done
+          python3 - <<'REASSEMBLE'
+          from pathlib import Path
+          import struct, zlib, io
+          stream = io.BytesIO(Path("public.patch").read_bytes())
+          def read_size():
+              return struct.unpack(">I", stream.read(4))[0]
+          def segment():
+              return stream.read(read_size())
+          for path in sorted(Path(".").glob("CARZON-P38-*.apk")):
+              src = path.read_bytes()
+              signed = bytearray()
+              for _ in range(read_size()):
+                  signed.extend(segment())
+                  start, count = read_size(), read_size()
+                  signed.extend(src[start:start + count])
+              for _ in range(3):
+                  signed.extend(segment())
+                  codec = zlib.compressobj(9, zlib.DEFLATED, -15)
+                  signed.extend(codec.compress(segment()) + codec.flush())
+              signed.extend(segment())
+              path.write_bytes(signed)
+          assert not stream.read(1)
+          REASSEMBLE
+          cat > SHA256SUMS.txt <<'PUBLIC'
+          ef64abe8d6f6bc9d81c5c383cf01ebb8a0e86d4d892cc8ccfbda1c4f33228ede  CARZON-P38-PLAYER-GLES3-arm64.apk
+          e4a0644497588f4f7e55bb06c85e002fdfb509d024b330342ea8793049c4cc71  CARZON-P38-PLAYER-GLES2-arm64.apk
+          8b316990f6af3244fcd68ed7cc83f1ff0cf4748b971af86490607e62fde2ec6e  CARZON-P38-DEVELOPER-GLES3-arm64.apk
+          1822403f4106171d1ca582b01707873fe89643c39b2e85415471c5bf4d434a9f  CARZON-P38-DEVELOPER-GLES2-arm64.apk
+          PUBLIC
+          cat > SIGNING_VERIFICATION.txt <<'PUBLIC'
+          CARZON 0.10.0-p38 (17) | Android ARM64 | SDK 21 to target 36
+          Source 8f35081dea54436f693d7d1bb83a90f76c14a5b3
+          Signed in private workspace. No private signing material included.
+          Same public certificate as v0.9.0-p37 four editions (code 16).
+          Signer certificate SHA-256 ab3e59dabff8ba3134adbf2c427290f2fb57c375b26647e97d6cb6e58df2d7a7
+
+          CARZON-P38-PLAYER-GLES3-arm64.apk  org.carzon.game
+          PASS  v1/v2/v3  1 signer  CRC  zipalign 4 / deflated native libs / ELF PT_LOAD 16 KiB  2 ARM64 libs  258 unchanged entries  0 permissions  non-debuggable
+          CARZON-P38-PLAYER-GLES2-arm64.apk  org.carzon.compat
+          PASS  v1/v2/v3  1 signer  CRC  zipalign 4 / deflated native libs / ELF PT_LOAD 16 KiB  2 ARM64 libs  258 unchanged entries  0 permissions  non-debuggable
+          CARZON-P38-DEVELOPER-GLES3-arm64.apk  org.carzon.dev
+          PASS  v1/v2/v3  1 signer  CRC  zipalign 4 / deflated native libs / ELF PT_LOAD 16 KiB  2 ARM64 libs  258 unchanged entries  0 permissions  non-debuggable
+          CARZON-P38-DEVELOPER-GLES2-arm64.apk  org.carzon.dev.compat
+          PASS  v1/v2/v3  1 signer  CRC  zipalign 4 / deflated native libs / ELF PT_LOAD 16 KiB  2 ARM64 libs  258 unchanged entries  0 permissions  non-debuggable
+          PUBLIC
+
+          sha256sum -c SHA256SUMS.txt
+          for apk in CARZON-*.apk; do
+            sdk="$ANDROID_SDK_ROOT/build-tools/36.1.0"
+            "$sdk/apksigner" verify --verbose --print-certs "$apk" > "$apk-cert.txt"
+            grep -F "certificate SHA-256 digest: ab3e59dabff8ba3134adbf2c427290f2fb57c375b26647e97d6cb6e58df2d7a7" "$apk-cert.txt"
+            "$sdk/zipalign" -c -P 16 4 "$apk"
+          done
+      - name: Upload to private draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/releases/$REL" | jq -e '.draft and .prerelease and .target_commitish==env.SOURCE and .tag_name=="v0.10.0-p38"'
+          gh release upload v0.10.0-p38 CARZON-P38-*.apk SHA256SUMS.txt SIGNING_VERIFICATION.txt
