@@ -1,0 +1,14 @@
+CARZON 0.10.0-p38 (17) | Android ARM64 | SDK 21 to target 36
+Source 8f35081dea54436f693d7d1bb83a90f76c14a5b3
+Signed in private workspace. No private signing material included.
+Same public certificate as v0.9.0-p37 four editions (code 16).
+Signer certificate SHA-256 ab3e59dabff8ba3134adbf2c427290f2fb57c375b26647e97d6cb6e58df2d7a7
+
+CARZON-P38-PLAYER-GLES3-arm64.apk  org.carzon.game
+PASS  v1/v2/v3  1 signer  CRC  zipalign 4 / deflated native libs / ELF PT_LOAD 16 KiB  2 ARM64 libs  258 unchanged entries  0 permissions  non-debuggable
+CARZON-P38-PLAYER-GLES2-arm64.apk  org.carzon.compat
+PASS  v1/v2/v3  1 signer  CRC  zipalign 4 / deflated native libs / ELF PT_LOAD 16 KiB  2 ARM64 libs  258 unchanged entries  0 permissions  non-debuggable
+CARZON-P38-DEVELOPER-GLES3-arm64.apk  org.carzon.dev
+PASS  v1/v2/v3  1 signer  CRC  zipalign 4 / deflated native libs / ELF PT_LOAD 16 KiB  2 ARM64 libs  258 unchanged entries  0 permissions  non-debuggable
+CARZON-P38-DEVELOPER-GLES2-arm64.apk  org.carzon.dev.compat
+PASS  v1/v2/v3  1 signer  CRC  zipalign 4 / deflated native libs / ELF PT_LOAD 16 KiB  2 ARM64 libs  258 unchanged entries  0 permissions  non-debuggable
