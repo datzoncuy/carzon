@@ -217,8 +217,8 @@ func results():
 func play():
 	if g.shop.state in ["opening","ready"]:
 		txt(width*.5,131,"A1   /   LURUSKAN MOBIL   ·   < 20 KM/J",18,TEAL,true,1)
-	if g.shop.state=="cooldown" and g.shop.frame.origin.distance_to(g.race.player.pos)<20:
-		txt(width*.5,131,"A1   /   %d s    ·    GAS ATAU REM UNTUK LANJUT"%int(ceil(g.shop.wait/60.0)),17,TEAL,true,1)
+	if g.shop.state=="outside" and g.shop.inhibit and g.shop.frame.origin.distance_to(g.race.player.pos)<12:
+		txt(width*.5,131,"A1    ·    GAS UNTUK MASUK LAGI    /    REM UNTUK MUNDUR",17,TEAL,true,1)
 	var race=g.race
 	var v=race.player
 	var x=width/2

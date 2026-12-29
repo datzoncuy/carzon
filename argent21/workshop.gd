@@ -3,12 +3,11 @@ const P=preload("res://velora.gd")
 const FRAME_TICKS=110
 const END=-10.0
 const OUT=8.0
-const HANDOFF=900
+const CLEARED=6.3
 var frame=P.shop_frame()
 var state="idle"
 var ticks=0
 var door=0.0
-var wait=0
 var start=Vector3.ZERO
 var heading=0.0
 var saved_mode=0
@@ -23,7 +22,7 @@ var from_orbit=null
 var path_tick=0
 
 func editing(): return state=="customize"
-func locked(): return not state in ["idle","opening","ready","cooldown"]
+func locked(): return not state in ["idle","opening","ready","outside"]
 func go(next):
 	state=next
 	ticks=0
@@ -32,7 +31,6 @@ func reset(g):
 	go("idle")
 	door=0
 	armed=true
-	wait=0
 	inhibit=false
 	leave=false
 	panel=0
@@ -48,13 +46,18 @@ func shutter(g,open):
 func approach(g):
 	var v=g.race.player
 	var q=frame.xform_inv(v.pos)
-	if state=="cooldown":
-		wait-=1
-		if wait<=0: go("idle")
-	if q.z>14 or abs(q.x)>10: armed=true
-	if not armed or state=="cooldown": return
 	var angle=wrapf(v.yaw-P.BAY,-PI,PI)
-	var near=q.z>0 and q.z<12 and abs(q.x)<4.7 and abs(angle)<.84 and abs(v.speed)<9
+	# OUT is beyond the capture line but still within the outer approach
+	# sensor. Require actual inward travel, not a delay or a new race.
+	if state=="outside":
+		if q.z>CLEARED or abs(q.x)>6: armed=true
+		if q.z>14 or abs(q.x)>10:
+			go("idle")
+		elif armed and v.speed>.12 and abs(angle)<.84 and q.z<OUT-.02:
+			go("idle")
+		else: return
+	if not armed: return
+	var near=q.z>0 and q.z<12 and abs(q.x)<4.7 and abs(angle)<.84 and v.speed>=-.05 and v.speed<9
 	if not near:
 		shutter(g,false)
 		go("idle")
@@ -202,10 +205,9 @@ func step(g):
 				g.hud.zones.clear()
 				g.aid.clear()
 				g.valley.port.bay.parked=false
-				armed=false
 				inhibit=true
-				wait=HANDOFF
-				go("cooldown")
+				armed=frame.xform_inv(v.pos).z>CLEARED
+				go("outside")
 
 func orbit_camera(g):
 	var o=g.orb
