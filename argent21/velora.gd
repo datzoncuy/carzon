@@ -28,7 +28,11 @@ static func allowed(p):
 	var t=angle(p)
 	var s=lateral(p)
 	if abs(s)<HALF-1.31: return true
-	if t<.044 or t>.66 or s>0: return false
+	if t>.64 and t<.716 and s< -15:
+		var q=shop_frame().xform_inv(p)
+		if q.z<2.93: return false
+		if q.z<17.8 and abs(q.x)<7.6: return true
+	if t<.044 or t>.686 or s>0: return false
 	return (abs(s+48)<6.8 or (exit_at(t) and s>=-48) or (apron(t) and s< -15 and s> -82))
 static func tunnel(t):
 	t=wrapf(t,0,TAU)
@@ -42,3 +46,10 @@ static func outer_edge(t):
 static func inner_edge(t):
 	t=wrapf(t,0,TAU)
 	return -124.0-15.0*sin(t*.5)*sin(t*.5)
+
+# Bay at warehouse 105. Z+ points out of the opening; the service road is
+# slightly oblique to this wall. One frame for guidance, collision and art.
+const BAY=105.0*TAU/896.0
+static func shop_frame():
+	var axes=Basis(Vector3.UP,BAY)
+	return Transform(axes,at(BAY,-37.65)+axes.z*13)

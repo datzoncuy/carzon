@@ -32,13 +32,13 @@ void vertex(){
  if(UV.x>3.5){
   float age=fract(TIME*(.132+.045*wind)+floor(UV.x*.5)*.381);
   float sway=sin(age*14.+floor(UV.x*.5));
-  VERTEX+=vec3(wind*age*.55+.34*sway,-COLOR.a*12.*age,.32*cos(age*18.));
+  VERTEX+=vec3(wind*age*1.06+.49*sway,-COLOR.a*12.*age,.47*cos(age*18.));
   fade=smoothstep(.0,.13,age)*(1.-smoothstep(.8,.99,age));
  }else if(UV.x>1.5){
   float f=UV.y*UV.y*wind;
-  VERTEX+=vec3(.141*gust,-.087*gust,.05*sin(TIME+wp.z))*f;
+  VERTEX+=vec3(.36*gust,-.22*gust,.15*sin(TIME*1.7+wp.z))*f;
  }else{
-  VERTEX.x+=.061*gust*wind*smoothstep(4.,8.,wp.y);
+  VERTEX+=vec3(.19*gust,.048*sin(wp.x+TIME*3.),.091*gust)*wind*smoothstep(3.6,7.,wp.y);
  }
 }
 void fragment(){

@@ -348,6 +348,16 @@ func _strip(mesh,t,n,x1,x2,y,c):
 func _tree(mesh,p,h,i):
 	var w=h*rng.randf_range(.225,.405)*(1.16 if i==2 else 1.0)
 	var spin=fmod(abs(p.x*7+p.z*5),PI)
+	if i==2 and h>3.4 and h<17:
+		for j in range(4):
+			var radial=Vector3.RIGHT.rotated(UP,spin+1.57*j)
+			var at=p+UP*h*(.6+.06*j)+radial*w*.58
+			var a=radial*.085
+			var b=UP*.126
+			var tint=Color("ffc753") if j%2 else Color("e38c3c")
+			tint.a=h*(.55+.06*j)/14
+			var u=2+2*((int(spin*18)+j)%56)
+			mesh.quad(at-a+b,at+a+b,at+a-b,at-a-b,tint,Vector2(u,0),Vector2(u+1,1))
 	for a in [spin,spin+1.047,spin+2.094] if i==2 else [spin,spin+1.57]:
 		var dx=Vector3(cos(a),0,sin(a))*w
 		mesh.quad(p-dx+UP*h,p+dx+UP*h,p+dx,p-dx,Color("fff5d7").darkened(rng.randf()*0.29),Vector2(i*0.25+0.003,0),Vector2((i+1)*0.25-0.003,1))

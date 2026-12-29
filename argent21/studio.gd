@@ -45,7 +45,8 @@ var overlay=false
 var selection={}
 var category=0
 var priority=1
-var description=LineEdit.new()
+var description=TextEdit.new()
+var report_page=0
 var status=""
 var status_seconds=0.0
 var capturing=false
@@ -58,8 +59,7 @@ var safe_position=Vector3.ZERO
 var bridge=null
 func _ready():
 	if Engine.has_singleton("CarzonLab"): bridge=Engine.get_singleton("CarzonLab")
-	description.placeholder_text="Deskripsikan masalah visual..."
-	description.max_length=400
+	description.wrap_enabled=true
 	description.visible=false
 	description.add_font_override("font",g.hud.face(12,false))
 	g.hud.add_child(description)
@@ -276,6 +276,7 @@ func open_gallery():
 	reports=store.list_reports()
 	report_index=0
 func load_detail(id):
+	report_page=0
 	var d=store.read(id)
 	if d.empty():
 		notice("Laporan tidak tersedia")
@@ -370,6 +371,9 @@ func return_to_location():
 	collisions.update(body.translation,true)
 	apply_camera()
 func command(key):
+	if key=='ds_page':
+		report_page+=1
+		return
 	if capturing: return
 	match key:
 		"ds_exit": leave()
@@ -522,8 +526,14 @@ func draw(h):
 				h.txt(right,142,str(d.get("issue_category","?"))+" / "+str(d.get("issue_priority","?")),17,h.MILK)
 				h.txt(right,176,"ID "+detail_id,13,h.MUTE)
 				var text=str(d.get("owner_description",""))
-				for i in range(min(5,int(ceil(text.length()/36.0)))):
-					h.txt(right,207+i*23,text.substr(i*36,36),15,h.MILK)
+				var lines=[]
+				for paragraph in text.split("\n"):
+					for j in range(0,max(1,paragraph.length()),33): lines.append(paragraph.substr(j,33))
+				var pages=int(ceil(lines.size()/4.0))
+				report_page=report_page%max(1,pages)
+				for i in range(report_page*4,min(lines.size(),report_page*4+4)):
+					h.txt(right,205+(i%4)*20,lines[i],14,h.MILK)
+				if pages>1: h.button("ds_page",right,272,250,43,"LANJUT    %d / %d"%[report_page+1,pages])
 				h.txt(right,340,"Pos "+str(d.get("camera_world_position",[])).substr(0,56),13,h.MUTE)
 				h.button("ds_json",right,365,144,48,"JSON")
 				h.button("ds_txt",right+150,365,119,48,"TXT")
@@ -573,10 +583,10 @@ func draw(h):
 		h.txt(m,96,g.MAPS[map_id]+" / "+selection.get("object_id","AREA TANPA OBJEK"),15,cyan)
 		h.button("ds_category",m,130,w*.42,60,"KATEGORI  /  "+Store.CATEGORIES[category],true)
 		h.button("ds_priority",w*.53,130,w*.42,60,"PRIORITAS  /  "+Store.PRIORITIES[priority])
-		h.txt(m,240,"DESKRIPSI (opsional)",19,h.MUTE)
+		h.txt(m,240,"DESKRIPSI    /    %d KARAKTER"%description.text.length(),19,h.MUTE)
 		description.rect_position=Vector2(m,260)
-		description.rect_size=Vector2(w-2*m,65)
-		h.txt(m,360,"PNG tanpa HUD + JSON + TXT | Posisi dan kondisi kamera akan disimpan.",17,h.MILK)
+		description.rect_size=Vector2(w-2*m,114)
+		h.txt(m,408,"PNG tanpa HUD + JSON + TXT | Posisi dan kondisi kamera akan disimpan.",17,h.MILK)
 		h.button("ds_cancel",m,455,170,65,"BATAL")
 		h.button("ds_submit",w-m-275,455,275,65,"SIMPAN LAPORAN",true,true)
 	elif settings:

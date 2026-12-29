@@ -201,3 +201,6 @@ After 14faf7c. Layered wind-driven palm crowns and deciduous leaves on the same 
 
 ## Phase 3.7 A — baseline and physics
 Branch phase-3.7-interactive-workshop from 8ebe55c, plan 6774276. Verified 15 current reports, 45 hashes, P36 camera replay, 1368 response probes per build. Signed course peak averaged 16.28° → 18.96° on pad mode 4. Ordinary mode 0–3 beta delta 0. GLES2 P36 suite zero failures. No device result yet. New pooled tyre trails, sustained throttle flame and separate player reserve. Continue with A1 and preview, scenery, test both APIs before any edition promotion. No main changes.
+
+## Phase 3.7 B — physical workshop and preview
+A1 uses the street face at warehouse sector 105, a 7.6 × 5 m split opening, bounded approach, workshop orbit, and existing kits store. Initial GLES3 integration test passed seven entry/exit cycles, pause and simulated profile reload. Recheck touch, visibility, obstructions and weather before distribution. Effects checkpoint 82c8ada. All HP observations pending.

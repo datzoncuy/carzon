@@ -23,9 +23,19 @@ uniform float wind=1.0;
 varying vec3 wp;
 varying float depth_fade;
 varying float lightness;
+varying float leaf;
 void vertex(){
 	float h=1.0-UV.y;
-	VERTEX.x+=h*h*wind*(.086*sin(1.73*TIME+VERTEX.z*.15)+.038*sin(3.8*TIME+VERTEX.x));
+	leaf=1.;
+	if(UV.x>1.5){
+		float phase=floor(UV.x*.5);
+		float t=fract(phase*.382+TIME*(.144+.044*wind));
+		VERTEX+=vec3(t*1.2*wind+.54*sin(phase+t*14.),-t*COLOR.a*14.,.54*cos(t*13.+phase));
+		leaf=smoothstep(.0,.07,t)*(1.-smoothstep(.84,1.,t));
+	}else{
+		float gust=.29*sin(1.73*TIME+VERTEX.z*.15)+.089*sin(3.8*TIME+VERTEX.x*.8);
+		VERTEX.xz+=h*wind*gust*vec2(1.,.44);
+	}
 	wp=(WORLD_MATRIX*vec4(VERTEX,1.)).xyz;
 	depth_fade=smoothstep(65.,310.,distance(VERTEX,CAMERA_MATRIX[3].xyz));
 	lightness=.97+.11*sin(VERTEX.z*.24+VERTEX.x*.31);
@@ -34,6 +44,10 @@ uniform vec3 tint=vec3(1.);
 uniform float snowfall=0.;
 void fragment(){
 	vec4 c=texture(leaves,UV);
+	if(UV.x>1.5){
+		vec2 d=vec2(fract(UV.x),UV.y)-.5;
+		c=vec4(1.,1.,1.,leaf*(1.-smoothstep(.13,.23,dot(d,d))));
+	}
 	vec3 tone=c.rgb*COLOR.rgb*(1.24-.55*UV.y)*lightness;
 	float side=fract(UV.x*4.);
 	tone*=.84+.33*side;
@@ -48,6 +62,6 @@ void fragment(){
 	tone=weather_haze(tone,wp,CAMERA_MATRIX[3].xyz);
 	ALBEDO=OUTPUT_IS_SRGB?tone:pow(max(tone,vec3(.001)),vec3(2.2));
 	float taper=.034+.57*abs(side-.5);
-	ALPHA=c.a*smoothstep(taper,taper+.065,UV.y);
+	ALPHA=UV.x>1.5?c.a:c.a*smoothstep(taper,taper+.065,UV.y);
 	ALPHA_SCISSOR=.45-.14*depth_fade;
 }

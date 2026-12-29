@@ -20,7 +20,8 @@ var cars=[]
 var poses=[]
 var views=[]
 var free=false
-var angle_offset=0.0
+var orb=preload('res://orbit.gd').new()
+var shop=preload('res://workshop.gd').new()
 var wheel_input=0.0
 var tilt_zero=0.0
 var tilt_value=0.0
@@ -249,6 +250,8 @@ func save():
 		dropped=true
 
 func configure_grid(size):
+	shop.reset(self)
+	orb.reset()
 	aid.clear()
 	skid.reset()
 	effects.clear()
@@ -309,6 +312,21 @@ func configure_preview():
 	refresh(1.0)
 
 func command(key):
+	if key=="return_view":
+		orb.full=false
+		orb.finger=-99
+		return
+	if key in ["farther","nearer"]:
+		orb.desired=clamp(orb.desired+(.53 if key=="nearer" else -.53),-.53 if shop.editing() else -1.96,1.43)
+		return
+	if orb.full or orb.mix_in>0: return
+	if shop.editing() and key in ["back","reset"]:
+		shop.exit_shop(self)
+		return
+	if shop.locked() and state=="play":
+		if key in ["reset","back"]: shop.leave=true
+		if key!="pause": return
+
 	if key=="studio" and state=="garage":
 		studio.open()
 		return
@@ -357,7 +375,7 @@ func command(key):
 		"quick","explore":
 			free=key=="explore"
 			change("setup")
-		"rotate": angle_offset+=PI*.25
+		"rotate": orb.queued=min(8,orb.queued+1)
 		"start","restart":
 			auto_drive=false
 			start_race()
@@ -392,12 +410,16 @@ func _notification(what):
 	if what==MainLoop.NOTIFICATION_WM_FOCUS_IN or what==MainLoop.NOTIFICATION_APP_RESUMED: focus=true
 	if what==MainLoop.NOTIFICATION_WM_FOCUS_OUT or what==MainLoop.NOTIFICATION_APP_PAUSED:
 		focus=false
+		orb.finger=-99
 		if recording: finish_film(true)
 		hud.held.clear()
 		studio.release_controls()
 		if qa!="": stop_test(true)
 		if state in ["play","count"]: command("pause")
 	if what==MainLoop.NOTIFICATION_WM_GO_BACK_REQUEST:
+		if orb.full or orb.mix_in>0:
+			command("return_view")
+			return
 		if studio.active():
 			studio.back()
 			return
@@ -479,6 +501,7 @@ func _input(e):
 			if e.scancode==KEY_Q: command("down")
 
 func _physics_process(_dt):
+	if not focus: return
 	if studio.active():
 		studio.physics(_dt)
 		return
@@ -492,6 +515,12 @@ func _physics_process(_dt):
 		elif countdown%60==0: ping(0.9)
 		return
 	if state!="play" or lock_pose: return
+	if free and race.port and qa=="" and not recording and not auto_drive:
+		if not shop.locked(): shop.approach(self)
+		if shop.locked():
+			for i in range(race.count): poses[i].remember(race.grid[i])
+			shop.step(self)
+			return
 	if qa!="" and not shot and race.ticks==150:
 		lock_pose=true
 		return
@@ -502,7 +531,9 @@ func _physics_process(_dt):
 	if qa=="lab": lab.before_step()
 	var axes=race.player.test_inputs() if auto_drive else hud.axes()
 	if not auto_drive:
-		axes=aid.apply(race,axes,hud.held.values().has("drift") or Input.is_key_pressed(KEY_SPACE),cfg.options.assist)
+		if shop.inhibit and (axes.x>0 or axes.y>0): shop.inhibit=false
+		axes=aid.apply(race,axes,hud.held.values().has("drift") or Input.is_key_pressed(KEY_SPACE),0 if shop.inhibit or shop.state in ["opening","ready"] else cfg.options.assist)
+		if shop.state in ["opening","ready"] and shop.frame.xform_inv(race.player.pos).z<3.40 and race.player.speed>=0: axes.x=0
 	if qa=="lab" and lab.selection==6: axes=lab.lighthouse_inputs(race,axes)
 	if qa=="lab" and lab.selection==10: axes=lab.free_inputs(race,axes)
 	if qa=="lab" and lab.selection==8: axes=lab.rival_inputs(race,axes)
@@ -546,6 +577,9 @@ func _physics_process(_dt):
 
 func refresh(dt):
 	var garage=state in ["garage","options","lab","custom","setup"]
+	if garage:
+		orb.tick(dt,shop.editing())
+		if shop.editing(): shop.panel=min(1.0,shop.panel+dt*2.6)
 	var snap=lock_pose or snap_camera or mode!=previous_mode or garage or dt>=.5
 	previous_mode=mode
 	snap_camera=false
@@ -558,8 +592,8 @@ func refresh(dt):
 	var target
 	var fov
 	if garage:
-		orbit+=min(dt,0.033)
-		var a=angle_offset-0.81-0.16*sin(orbit*0.41)
+		if not orb.full and orb.mix_in==0 and not orb.queued: orbit+=min(dt,0.033)
+		var a=orb.turn-0.81-0.16*sin(orbit*0.41)
 		var toward=f*cos(a)+right*sin(a)
 		eye=v.pos+toward*7.28+up*1.86
 		target=v.pos+up*0.68+toward.cross(up).normalized()*1.62
@@ -589,6 +623,12 @@ func refresh(dt):
 			target=eye+path*18-up*(.74 if mode==1 else .49)
 			fov=76 if mode==1 else 66
 			snap=true
+	if shop.locked() or (garage and orb.mix_in>0):
+		var view=shop.camera(self,[eye,target,fov]) if shop.locked() else orb.preview(self,v,eye,target,fov)
+		eye=view[0]
+		target=view[1]
+		fov=view[2]
+		snap=true
 	camera.translation=eye if snap else camera.translation.linear_interpolate(eye,1.0-exp(-dt*18.0))
 	camera.look_at(target,up)
 	camera.fov=fov if snap else lerp(camera.fov,fov,1.0-exp(-dt*9.0))
@@ -599,8 +639,8 @@ func refresh(dt):
 		model.visible=i==0 or (not garage and race.times[i]==0 and unit.pos.distance_squared_to(camera.translation)<90000)
 		if model.visible:
 			model.sync(views[i],camera.translation,cfg.quality,driver=="GLES3",i>0)
-			model.shade.visible=mode==0 or i>0 or garage
-		model.glass.set_shader_param("inside",i==0 and not garage and mode==1)
+			model.shade.visible=mode==0 or i>0 or garage or shop.locked()
+		model.glass.set_shader_param("inside",i==0 and not garage and mode==1 and not shop.locked())
 	var beacon=valley.beacon
 	var lead=race.leader()
 	var dark=cfg.daytime>=2 or race.weather.values[1]>.55 or (race.port and R.tunnel(R.angle(v.pos)))
@@ -618,7 +658,7 @@ func refresh(dt):
 		lab.track_beacon()
 		if lock_pose and lab.selection==5: lab.inspection_view()
 	valley.update_lod(camera.translation,cfg.quality)
-	valley.atmosphere(race.weather,camera.translation,-camera.transform.basis.z,cfg.quality,race.port and R.tunnel(R.angle(v.pos)))
+	valley.atmosphere(race.weather,camera.translation,-camera.transform.basis.z,cfg.quality,race.port and (R.tunnel(R.angle(v.pos)) or (shop.locked() and shop.frame.xform_inv(camera.translation).z<0)))
 	if race.port: valley.port.update(camera.translation,cfg.quality,(race.gates[0]+1)%14,free,valley.tint,cfg.daytime)
 	else: markers.select(race.gates[0]+1)
 

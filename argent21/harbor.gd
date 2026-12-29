@@ -82,7 +82,10 @@ func rod(mesh,from,to,w,c):
 func band(mesh,t,n,u,v,y,h,col):
 	mesh.panel(R.at(t,u,y),R.at(n,u,y),R.at(n,v,h),R.at(t,v,h),col)
 
+var bay=preload('res://workshop_art.gd').new()
 func build(tar):
+	add_child(bay)
+	bay.build()
 	shade_mat.flags_transparent=true
 	beam_mat.shader=preload("res://cone.shader")
 	stone.shader=preload("res://port.shader")
@@ -452,9 +455,21 @@ func warehouse(i):
 	var h=7.8+float(i%4)*.7
 	var pale=Color(["9ca9a6","b8ada0","84949f","a8aaae"][int(i/15)%4])
 	var roof=Color(["3c6063","9a463b","4e5a66"][int(i/15)%3])
-	block(a,0,.23,0,w+.5,.23,l+.44,Color("777f83"))
-	block(a,0,h*.5,0,w,h*.5,l,pale)
+	if i==105:
+		# Retain the east loading face and roof. Split the street face at
+		# [-6.45,1.15] to make a real open bay instead of hiding a solid box.
+		for wall in [-1,1]:
+			block(a,wall*(w-.1),h*.5,0,.1,h*.5,l,pale)
+		block(a,0,h*.5,l-.1,w,h*.5,.1,pale)
+		block(a,-8.725,h*.5,-l+.1,2.275,h*.5,.1,pale)
+		block(a,6.075,h*.5,-l+.1,4.925,h*.5,.1,pale)
+		block(a,-2.65,(h+5)*.5,-l+.1,3.8,(h-5)*.5,.1,pale)
+		block(a,-2.65,-.065,-l-9,9,.051,9.2,Color("49515c"))
+	else:
+		block(a,0,.23,0,w+.5,.23,l+.44,Color("777f83"))
+		block(a,0,h*.5,0,w,h*.5,l,pale)
 	for side in [-1,1]:
+		if i==105 and side<0: continue
 		a.quad(p(w,.5,side*(l+.015)),p(-w,.5,side*(l+.015)),p(-w,h,side*(l+.015)),p(w,h,side*(l+.015)),pale,Vector2(6,0),Vector2(7,1))
 		var q=side*(l+.31)
 		block(b,-4.12,1.48,q,.83,1.25,.12,STEEL)
@@ -494,6 +509,7 @@ func warehouse(i):
 	for side in [-1,1]:
 		block(b,0,h-.25,side*(l+.07),w+.19,.11,.12,Color("a7a9a0"))
 		for k in [-1,0,1]:
+			if i==105 and side<0 and k<=0: continue
 			block(b,5.8*k,h*.5,side*(l+.06),.12,h*.47,.12,pale.darkened(.21))
 			block(b,5.8*k,h*.81,side*(l+.18),.72,.38,.11,STEEL)
 			for j in range(4):
@@ -846,11 +862,11 @@ func coastal_tree(root,h,seed_value,kind):
 			var limb=top+radial*h*.328-Y*h*(.13+.088*sin(j))
 			spray(limb,Vector3(h*.26,h*.17,.47),radial.cross(Y),j%4,Color("b6cc88") if seed_value%4 else Color("efbb65"))
 			# Staggered leaf particles use the same cutout draw and a world clock.
-			var dx=radial*.047
-			var dy=Y*.093
+			var dx=radial*.085
+			var dy=Y*.133
 			var tint=Color("ddb94f") if j%2 else Color("89a938")
 			tint.a=clamp((limb.y-root.y)/12.0,.01,.98)
-			leaves.quad(limb-dx+dy,limb+dx+dy,limb+dx-dy,limb-dx-dy,tint,Vector2(4+j*2,0),Vector2(5+j*2,1))
+			leaves.quad(limb-dx+dy,limb+dx+dy,limb+dx-dy,limb-dx-dy,tint,Vector2(4+j*2+seed_value%35*2,0),Vector2(5+j*2+seed_value%35*2,1))
 		for j in range(4):
 			spray(top,Vector3(.32*h,.25*h,.7),x.rotated(Y,j*1.2),j,Color("dfedba"))
 func palm(i):
@@ -1076,6 +1092,7 @@ func freighter():
 		rod(b,p(d*3.4,4.2,-33),p(d*9.1,1,-39),.082,STEEL)
 
 func update(eye,tier,gate,free,tone,hour,inspection=false):
+	bay.update(eye,hour,inspection)
 	if signals.visible!=free: focus=-1
 	signals.visible=free
 	blockers.visible=not free

@@ -42,12 +42,17 @@ func face(size,bold):
 		fonts[key]=f
 	return fonts[key]
 
+var dx=0.0
+func slide_by(value):
+	dx=value
+	draw_set_transform(Vector2(dx,0),0,Vector2.ONE)
+
 func txt(x,y,s,size,col=MILK,bold=false,align=0):
 	var font=face(size,bold)
 	var length=font.get_string_size(s).x/2
-	draw_set_transform(Vector2(x-align*length*0.5,y),0,Vector2.ONE*0.5)
+	draw_set_transform(Vector2(dx+x-align*length*0.5,y),0,Vector2.ONE*0.5)
 	draw_string(font,Vector2.ZERO,s,col)
-	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+	slide_by(dx)
 
 func box(x,y,w,h,color):
 	draw_rect(Rect2(x,y,w,h),color)
@@ -75,10 +80,28 @@ func _draw():
 	if g.state=="lab" or g.qa=="lab":
 		g.lab.draw(self)
 		return
+	if g.shop.locked() and g.state=="play": return
 	match g.state:
-		"garage": garage()
+		"garage":
+			if g.orb.mix_in<1:
+				slide_by(-width*smoothstep(0,1,g.orb.mix_in))
+				garage()
+				slide_by(0)
+			if g.orb.mix_in>0 or g.orb.full:
+				zones.clear()
+				if g.orb.full: g.orb.controls(self)
 		"setup": setup()
-		"custom": custom()
+		"custom":
+			if g.shop.editing():
+				var slide=(m+350)*(1-smoothstep(0,1,g.shop.panel))
+				g.plate_entry.rect_position.x=m+149-slide
+				g.paint_picker.rect_position.x=m-slide
+				slide_by(-slide)
+				custom()
+				slide_by(0)
+				if slide>0: zones.clear()
+				else: g.orb.controls(self)
+			else: custom()
 		"results": results()
 		"pause","options": options()
 		_: play()
@@ -192,6 +215,10 @@ func results():
 	button("restart",x+5,433,250,62,"BALAP LAGI",true,true)
 
 func play():
+	if g.shop.state in ["opening","ready"]:
+		txt(width*.5,131,"A1   /   LURUSKAN MOBIL   ·   < 20 KM/J",18,TEAL,true,1)
+	if g.shop.state=="cooldown" and g.shop.frame.origin.distance_to(g.race.player.pos)<20:
+		txt(width*.5,131,"A1   /   %d s    ·    GAS ATAU REM UNTUK LANJUT"%int(ceil(g.shop.wait/60.0)),17,TEAL,true,1)
 	var race=g.race
 	var v=race.player
 	var x=width/2
@@ -255,8 +282,10 @@ func play():
 
 func touch(id,position,pressed,drag=false):
 	held.erase(id)
-	if not pressed or not g.qa in ["","lab"] or g.recording: return
 	var p=(position-rect_position)/k
+	if g.shop.locked() and g.state=="play": return
+	if g.qa=="" and not g.recording and g.orb.touch(g,id,p,pressed,drag): return
+	if not pressed or not g.qa in ["","lab"] or g.recording: return
 	for key in zones:
 		if not zones[key].has_point(p): continue
 		if key=="wheel":
@@ -310,4 +339,4 @@ func minimap(r):
 	for i in range(r.count-1,-1,-1):
 		var p=r.grid[i].pos
 		draw_circle(Vector2(p.x,p.z)*scale_map,4 if i==0 else 2.6,TEAL if i==0 else FIRE)
-	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+	slide_by(0)
