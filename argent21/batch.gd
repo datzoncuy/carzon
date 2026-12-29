@@ -30,6 +30,7 @@ func panel(a,b,c,d,tint):
 	vertex(a,Vector2.ZERO,tint,n)
 	vertex(b,Vector2.RIGHT,tint,n)
 	vertex(c,Vector2.ONE,tint,n)
+	if c==d or a==d: return
 	vertex(a,Vector2.ZERO,tint,n)
 	vertex(c,Vector2.ONE,tint,n)
 	vertex(d,Vector2.DOWN,tint,n)

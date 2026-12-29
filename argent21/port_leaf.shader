@@ -19,15 +19,38 @@ vec3 weather_haze(vec3 col,vec3 wp,vec3 eye) {
  return mix(col,world_mist,extinction*.96);
 }
 uniform sampler2D base_tex;
+uniform sampler2D pinna;
+uniform float wind=1.;
+varying float fade;
 uniform vec3 tint=vec3(1.);
 uniform float snowfall=0.;
 varying vec3 wp;
 void vertex(){
  wp=(WORLD_MATRIX*vec4(VERTEX,1.)).xyz;
- VERTEX.x+=.037*sin(TIME*1.4+wp.z*.69+wp.x*.27)*smoothstep(4.,8.,wp.y);
+ float gust=sin(TIME*1.38+wp.z*.51+wp.x*.17)+.44*sin(TIME*2.75+wp.x*.9);
+ fade=1.;
+ if(UV.x>3.5){
+  float age=fract(TIME*(.132+.045*wind)+floor(UV.x*.5)*.381);
+  float sway=sin(age*14.+floor(UV.x*.5));
+  VERTEX+=vec3(wind*age*.55+.34*sway,-COLOR.a*12.*age,.32*cos(age*18.));
+  fade=smoothstep(.0,.13,age)*(1.-smoothstep(.8,.99,age));
+ }else if(UV.x>1.5){
+  float f=UV.y*UV.y*wind;
+  VERTEX+=vec3(.141*gust,-.087*gust,.05*sin(TIME+wp.z))*f;
+ }else{
+  VERTEX.x+=.061*gust*wind*smoothstep(4.,8.,wp.y);
+ }
 }
 void fragment(){
- vec4 c=texture(base_tex,UV);
+ vec4 c;
+ if(UV.x>3.5){
+  vec2 d=vec2(fract(UV.x)-.5,UV.y-.5);
+  c=vec4(vec3(1.),fade*(1.-smoothstep(.12,.20,dot(d,d))));
+ }else if(UV.x>1.5){
+  c=texture(pinna,vec2(UV.x-2.,UV.y));
+ }else{
+  c=texture(base_tex,UV);
+ }
  vec3 col=c.rgb*COLOR.rgb*(.91+.19*sin(wp.x*2.17+wp.z)+.14*clamp(wp.y-5.,0.,2.));
  col=mix(col,vec3(.88,.93,.96),snowfall*smoothstep(.30,.8,c.g)*(1.-.45*UV.y));
  col*=tint;
@@ -35,5 +58,5 @@ void fragment(){
  col=weather_haze(col,wp,CAMERA_MATRIX[3].xyz);
  ALBEDO=OUTPUT_IS_SRGB?col:pow(max(col,vec3(.001)),vec3(2.2));
  ALPHA=c.a;
- ALPHA_SCISSOR=.36;
+ ALPHA_SCISSOR=UV.x>1.5?.24:.36;
 }

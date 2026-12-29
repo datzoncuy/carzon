@@ -62,9 +62,11 @@ void fragment(){
 	}else if(UV.x>=6. && nearDetail>.0){
 		colour*=1.+nearDetail*(.085*sin(UV.x*489.)-.21*(1.-smoothstep(.01,.14,UV.y))-.08*grit);
 	}
+	if(snowfall>.001){
 	float ice=texture(surface_tex,p.xz*.17).g*.65+texture(surface_tex,p.xz*.036).r*.35;
 	float coat=snowfall*smoothstep(.44,.92,abs(n.y))*smoothstep(.30,.66,ice+.06*sin(p.x*.19+p.z*.31));
 	colour=mix(colour,vec3(.86,.91,.96)*tint*(.89+.22*ice),coat);
+	}
 	colour+=wet*abs(n.y)*vec3(.05,.08,.11);
 	float haze=mix(smoothstep(94.,430.,depth)*.64,smoothstep(4.,79.,depth),fog*fog);
 	vec3 emission=surface_light(p);

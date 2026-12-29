@@ -187,7 +187,7 @@ func start():
 	g.cfg.car=car
 	g.auto_drive=not manual
 	g.qa="lab"
-	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.7.0-p35 (14)",
+	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.8.0-p36 (15)",
 		"map":g.MAPS[o.map],"weather":g.race.weather.NAMES[o.weather],"weather_mode":g.race.weather.MODES[o.climate],
 		"camera":g.CAMERAS[o.camera],"controls":g.CONTROLS[o.control] if manual else "INTERNAL",
 		"transmission":"MANUAL" if manual and o.manual else "AUTO","seed":number,
@@ -251,7 +251,8 @@ func begin_row():
 		"shadows":g.valley.sunlight.shadow_enabled,"range_m":g.valley.sunlight.directional_shadow_max_distance,
 		"fog":g.valley.environment.fog_enabled,"headlights":daytime>=2,"beacon":g.valley.beacon.active and not g.race.port},
 		"tracking":{"player":0,"cpu":0,"off":0,"handoffs":0,"exits":0,"last":-1,"errors":0,"events":[]},
-		"draw_calls_peak":NA,"vertices_peak":NA,"cameras":[],"rivals":[],"prior_grids":[],
+		"puffs_peak":0,"outlets_peak":0,"districts_peak":NA,"street_groups_peak":NA,
+		"rear_slip_mps_peak":0.0,"objects_peak":NA,"draw_calls_peak":NA,"vertices_peak":NA,"cameras":[],"rivals":[],"prior_grids":[],
 		"transitions":[],"stall_trace":[],"post_sensor_stalls":0,"post_store_stalls":0,
 		"resets":0,"sensors":[],"physics":{},"thermal_max":NA,"battery_max_c":NA,
 		"engine_peak_bytes":NA,"pss_peak_kib":NA,"n":0,"seconds":0.0,"ai_gates":0}
@@ -459,6 +460,7 @@ func snapshot():
 func tick():
 	var now=OS.get_ticks_usec()
 	elapsed=(now-g.metrics.started)/1000000.0
+	row.rear_slip_mps_peak=max(row.rear_slip_mps_peak,abs(g.race.player.rear_slip))
 	if manual and g.race.player.slide>0: row.drift_peak_deg=max(row.drift_peak_deg,abs(rad2deg(g.race.player.drift)))
 	if elapsed>=next_render:
 		if not g.testing and Engine.has_singleton("CarzonLab"):
@@ -467,6 +469,13 @@ func tick():
 		next_render=elapsed+1
 		var calls=Performance.get_monitor(Performance.RENDER_DRAW_CALLS_IN_FRAME)
 		var vertices=Performance.get_monitor(Performance.RENDER_VERTICES_IN_FRAME)
+		var objects=Performance.get_monitor(Performance.RENDER_OBJECTS_IN_FRAME)
+		if objects>0: peak("objects_peak",objects)
+		peak("puffs_peak",g.effects.peak)
+		peak("outlets_peak",g.effects.jets.multimesh.visible_instance_count)
+		if g.race.port:
+			peak("districts_peak",g.valley.port.active_districts)
+			peak("street_groups_peak",g.valley.port.active_details)
 		if calls>0: peak("draw_calls_peak",calls)
 		if vertices>0: peak("vertices_peak",vertices)
 	# Both jobs can share one slow interval. These counters are not additive.

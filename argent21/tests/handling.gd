@@ -58,5 +58,14 @@ func _init():
 		r.player.pos=r.cpu.pos+Vector3.RIGHT*1.5
 		r.step(Vector3.ZERO)
 		expect(r.touches==1 and abs(Road.lateral(r.player.pos)-Road.lateral(r.cpu.pos))>1.99,"side separation")
+	for model in range(7):
+		var unit=Car.new()
+		unit.variant=model
+		unit.reset()
+		unit.speed=16
+		for k in range(25):
+			var before=unit.pos
+			unit.step(.42,0,1.0 if k<12 else -1.0)
+			expect(abs((unit.pos-before).normalized().dot(unit.forward().cross(Vector3.UP)))<.075,"normal travel")
 	print("HANDLING FAILURES ",problems)
 	quit(1 if problems else 0)

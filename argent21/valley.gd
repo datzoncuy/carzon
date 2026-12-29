@@ -418,6 +418,9 @@ func _landmarks():
 	var roof=Color("354052")
 	var pine=Color("734d34")
 	for i in range(14):
+		if i in [4,8,11]:
+			extra.append(fine.emit(self,flat))
+			fine=B.new()
 		var t=0.32+i*0.37
 		var side=-17 if i%2 else (21 if i%4 else 28)
 		var p=R.at(t,side)
@@ -472,11 +475,18 @@ func _landmarks():
 				var a=p+Vector3(k*1.36,1.94,3.07*j)
 				if k==0:
 					cabins.box(a-UP*.32,Vector3(.56,1.25,.095),Color("492e20"))
+					for jamb in [-1,1]:
+						fine.box(a+Vector3(jamb*.62,-.23,.13*j),Vector3(.054,1.21,.087),pine)
+						fine.box(a+Vector3(jamb*.225,.47,.12*j),Vector3(.187,.26,.031),Color("62849a"))
+						fine.box(a+Vector3(jamb*.216,-.57,.12*j),Vector3(.18,.44,.028),Color("73492f"))
+					fine.box(a+Vector3(0,1.0,.22*j),Vector3(.85,.064,.24),roof)
 					fine.box(a+Vector3(.34,-.38,.13*j),Vector3(.061,.061,.055),warm)
 					continue
 				cabins.box(a,Vector3(0.55,0.77,0.048),pine)
 				if (i*17+k*11+j)%5==0: windows.box(a+Vector3.BACK*0.057*j,Vector3(0.45,0.69,0.04),Color("f7c88d"))
 				else: cabins.box(a+Vector3.BACK*0.057*j,Vector3(0.45,0.69,0.04),Color("486b82"))
+				fine.box(a+Vector3(0,-.79,.18*j),Vector3(.592,.046,.20),Color("ad845f"))
+				fine.box(a+Vector3(0,.23,.12*j),Vector3(.45,.032,.048),pine)
 				cabins.box(a+Vector3.BACK*0.12*j,Vector3(0.031,0.68,0.044),pine)
 			var top=p+UP*(h+1.55+(i%4)*.42)
 			var edge=p+UP*(h-0.12)+Vector3.RIGHT*(w+0.48)*j
@@ -722,6 +732,10 @@ func atmosphere(weather,eye,forward,tier,under):
 	var code=weather.index+q[0]*.1+q[2]*.3+snow*.21+tier*10+hour*100
 	if abs(code-last_weather)<.002: return
 	last_weather=code
+	var breeze=.83+wet*.87+snow*.63+q[0]*.26
+	if port: port.greenery.set_shader_param("wind",breeze)
+	for material in panels:
+		if material.shader==preload("res://forest.shader"): material.set_shader_param("wind",breeze)
 	var flakes=snow>.16
 	precipitation.mesh.size=Vector2(.088,.088) if flakes else Vector2(.022,.49)
 	precipitation.mesh.material.albedo_texture=flake_texture if flakes else null

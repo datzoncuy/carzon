@@ -18,6 +18,7 @@ func contact_shadow(u,v,w,l,r):
 	shade_batch.quad(p(u-l,v,w-r),p(u+l,v,w-r),p(u+l,v,w+r),p(u-l,v,w+r),Color("222b34"))
 var beam_mat=ShaderMaterial.new()
 var cones
+var last_tone=Vector3(-1,-1,-1)
 var last_hour=-1
 var greenery=ShaderMaterial.new()
 var sectors=[]
@@ -27,6 +28,12 @@ var a
 var b
 var lamps
 var leaves
+var species=[0,0,0]
+var active_districts=0
+var active_details=0
+var facade
+var quay
+var parking
 var origin
 var x
 var z
@@ -80,6 +87,7 @@ func build(tar):
 	beam_mat.shader=preload("res://cone.shader")
 	stone.shader=preload("res://port.shader")
 	greenery.shader=preload("res://port_leaf.shader")
+	greenery.set_shader_param("pinna",preload("res://art/frond.png"))
 	greenery.set_shader_param("base_tex",preload("res://art/coast.png"))
 	stone.set_shader_param("surface_tex",preload("res://art/asphalt_02-Diffuse.jpg"))
 	var barrier=B.new()
@@ -90,6 +98,9 @@ func build(tar):
 		b=B.new()
 		lamps=B.new()
 		leaves=B.new()
+		facade=B.new()
+		quay=B.new()
+		parking=B.new()
 		var road=B.new()
 		for i in range(chunk*28,chunk*28+28):
 			var t=TAU*i/S
@@ -276,6 +287,10 @@ func build(tar):
 				if i%9==0:
 					frame(t,12)
 					palm(i)
+				# Additional planted bays outside the rail, clear of dock approaches.
+				elif i%9==4 and i%20>2 and i%20<18 and i%12>1 and i%12<11:
+					frame(t,12)
+					palm(i)
 				if i%20==0:
 					frame(t,R.outer_edge(t)+14)
 					boat(i,t>5)
@@ -314,7 +329,13 @@ func build(tar):
 		lamps.emit(base,lit)
 		road.emit(base,tar)
 		b.emit(fine,stone)
+		# Keep narrow street details spatially separate from inland facades and
+		# seaward rigging. Native AABB/frustum tests reject whole material batches.
+		facade.emit(fine,stone)
+		quay.emit(fine,stone)
+		parking.emit(fine,stone)
 		var foliage=leaves.emit(base,greenery)
+		if foliage: foliage.extra_cull_margin=1.4
 		shade_batch.emit(fine,shade_mat)
 		var shafts=cones.emit(fine,beam_mat)
 		base.name="District%02d"%chunk
@@ -493,6 +514,12 @@ func silo(w,i):
 			var v=Y*(18 if h==0 else (19 if h==18 else 25+i%9))
 			a.quad(q+d+u,q+e+u,q+e+v,q+d+v,(RED if h==18 else MILK).darkened(.19+.17*d.normalized().x))
 func tower(i,h):
+	var street=b
+	b=facade
+	facade_bays(i,h)
+	b=street
+
+func facade_bays(i,h):
 	var c=Color(["395569","657b81","a19e94","304153","647783","8c897e"][i%6])
 	var d=7.0+float(i%5)
 	var l=8.0+float(i%4)
@@ -531,6 +558,16 @@ func tower(i,h):
 	for side in [-1,1]:
 		var front=side*(d+.44)
 		var accent=[AQUA,ORANGE,Color("be996a"),MILK][kind]
+		# Folded marquee, brushed surrounds and inset transom above the entrance.
+		var lip=front+side*1.88
+		block(b,lip,3.32,0,.09,.09,l*.82,c.darkened(.45))
+		for k in [-1,1]:
+			block(b,front+side*.27,1.84,k*1.42,.09,1.13,.07,accent)
+			block(b,front+side*.24,1.27,k*.70,.035,.028,.64,MILK)
+			block(b,lip,3.14,k*l*.54,.04,.125,l*.19,STEEL)
+			for j in range(3):
+				block(b,lip+side*.048,3.14,k*(l*.54+.22*j),.015,.085,.039,accent)
+		block(b,front+side*.28,2.79,0,.104,.072,1.50,c.lightened(.34))
 		block(b,front,1.78,0,.13,.99,l*.76,Color("203847"))
 		for k in range(-3,4):
 			block(b,front+.16*side,1.78,k*l*.249,.051,1.07,.058,Color("98a59e"))
@@ -697,25 +734,26 @@ func parked_car(u,y,w,style,paint,flip):
 				if m==4 and j in [4,5,6,8,9]: c=glass
 				if m>=5 and j in [4,5,8,9]: c=glass.lightened(.25)
 				if m>=5 and j in [6,7]: c=paint.lightened(.18)
-				b.panel(transform*r[left],transform*q[left],transform*q[right],transform*r[right],c)
+				parking.panel(transform*r[left],transform*q[left],transform*q[right],transform*r[right],c)
 		for end in [-1,1]:
 			var row=rings[0 if end<0 else -1]
 			for m in range(indices.size()-1):
-				b.panel(transform*row[indices[m]],transform*row[indices[m+1]],transform*Vector3(0,.34,extent*end),transform*Vector3(0,.34,extent*end),paint)
+				parking.panel(transform*row[indices[m]],transform*row[indices[m+1]],transform*Vector3(0,.34,extent*end),transform*Vector3(0,.34,extent*end),paint)
 			var f=u+extent*end*-flip
-			block(b,f,.32+y,w,.047,.133,.58,tyre)
-			block(b,f-end*flip*.055,.33+y,w,.014,.071,.18,MILK)
-			block(b,f,.53+y,w+axis*.51,.065,.05,.218,Color("ed2015") if end>0 else Color("d5eef9"))
+			if axis==1:
+				block(parking,f,.32+y,w,.047,.133,.58,tyre)
+				block(parking,f-end*flip*.055,.33+y,w,.014,.071,.18,MILK)
+			block(parking,f,.53+y,w+axis*.51,.065,.05,.218,Color("ed2015") if end>0 else Color("d5eef9"))
 			var hub=transform*Vector3(.98*axis,.345,end*1.34)
 			var normal=z*axis*flip
-			tube(b,hub-normal*.205,hub,.345,.345,tyre,12)
+			tube(parking,hub-normal*.205,hub,.345,.345,tyre,12)
 			for k in range(12):
 				var d=x.rotated(normal,k*TAU/12)
 				var e=x.rotated(normal,(k+1)*TAU/12)
-				b.panel(hub+d*.345,hub+e*.345,hub+e*.221,hub+d*.221,tyre)
-				b.panel(hub+d*.223,hub+e*.223,hub,hub,Color("c7cdd0") if k%2 else STEEL)
+				parking.panel(hub+d*.345,hub+e*.345,hub+e*.221,hub+d*.221,tyre)
+				parking.panel(hub+d*.223,hub+e*.223,hub,hub,Color("c7cdd0") if k%2 else STEEL)
 	# Contact patch under the parked chassis.
-	b.panel(p(u-1.97,y+.004,w-.92),p(u+1.97,y+.004,w-.92),p(u+1.97,y+.004,w+.92),p(u-1.97,y+.004,w+.92),Color("323b45"))
+	parking.panel(p(u-1.97,y+.004,w-.92),p(u+1.97,y+.004,w-.92),p(u+1.97,y+.004,w+.92),p(u-1.97,y+.004,w+.92),Color("323b45"))
 
 func parking_group(site,u,y,w,capacity):
 	var occupied=occupancy(parking_seed,site,capacity)
@@ -747,6 +785,7 @@ func shrub(center,radius,seed_value):
 		spray(center,radius*1.28,x.rotated(Y,j*1.07+seed_value),(seed_value+j)%4,Color("cedbac"))
 
 func coastal_tree(root,h,seed_value,kind):
+	species[kind]+=1
 	var lean=x.rotated(Y,seed_value*.83)*h*.075
 	var top=root+Y*h+lean
 	var bark=Color(["806654","665042","88664d"][kind])
@@ -759,25 +798,31 @@ func coastal_tree(root,h,seed_value,kind):
 			var f=j/9.0
 			var at=root.linear_interpolate(mid,f*2) if f<.5 else mid.linear_interpolate(top,(f-.5)*2)
 			tube(b,at-Y*.025,at+Y*.025,r0*(1.0-.48*f)+.025,r0*(1.0-.48*f)+.025,bark.darkened(.34),7)
-		var foliage=Color("426d42") if kind==0 else Color("587e46")
-		for j in range(15 if kind==0 else 12):
-			var dir=x.rotated(Y,j*2.4+seed_value)
+		# Three crown strata. The curve and droop vary with frond age.
+		var n=28 if kind==0 else 23
+		for j in range(n):
+			var age=float(j)/n
+			var dir=x.rotated(Y,j*2.39996+seed_value+.13*cos(j))
 			var cross=dir.cross(Y)
-			var reach=h*(.58 if kind==0 else .44)*(.80+.22*sin(j*4.1+seed_value))
-			var rise=h*(.14+.13*sin(j*4.3))
-			var root_fr=top
-			var last=root_fr
-			for k in range(1,7):
-				var f=k/6.0
-				var q=root_fr+dir*reach*f+Y*(rise*sin(f*PI)-h*.16*f*f)
-				var w=reach*.13*sin(f*PI)+.025
-				var oldw=reach*.13*sin((k-1)*PI/6)+.025
-				a.panel(last-cross*oldw,last+cross*oldw,q+cross*w,q-cross*w,foliage.lightened(.12*cos(j+f*6)))
-				# Folded leaflets express palm frond structure instead of a green horizontal plank.
-				for d in [-1,1]:
-					var tip=q+cross*d*(w*1.65)+dir*reach*.09-Y*(h*.045+f*h*.025)
-					b.panel(last,q,tip,tip,foliage.darkened(.13+.10*d))
-				last=q
+			var reach=h*(.61 if kind==0 else .53)*(.87+.13*sin(j*4.1+seed_value))*smoothstep(-.22,.45,age)
+			var rise=h*(.35-.66*age+.055*cos(j*8.13))
+			var tint=Color("eff2bf").linear_interpolate(Color("6b995f"),age)
+			if j>n-4: tint=Color("af9251")
+			var pivot=top-Y*.24*age
+			var span=h*(.078 if kind==0 else .10)*(.93+.15*sin(j))
+			var twist=(cross+Y*(.41*sin(j+seed_value))).normalized()*span
+			var left=pivot-twist
+			var right=pivot+twist
+			for k in range(1,6):
+				var f=k*.2
+				var q=pivot+dir*reach*f+Y*(h*.134*sin(f*PI)+rise*f)+cross*.14*f*f
+				var wing=twist.rotated(dir,.54*f*sin(j*2.1))
+				leaves.quad(left,right,q+wing,q-wing,tint,Vector2(2.0,f-.2),Vector2(3.0,f))
+				left=q-wing
+				right=q+wing
+			if j<7:
+				var collar=top+dir*r0*.56
+				tube(b,collar-Y*.41,collar+dir*.23+Y*.2,r0*.29,.042,Color("919647"),4)
 	else:
 		var high=seed_value%2==0
 		var branch=root+Y*h*.43+lean*.26
@@ -796,6 +841,16 @@ func coastal_tree(root,h,seed_value,kind):
 				var size=Vector3(h*.273,h*(.26 if high else .196),k*.63)
 				spray(tip,size,v,(j+seed_value)%4,tint)
 				spray(tip+Y*.061*h,size*.95,v.cross(Y),(j+seed_value+1)%4,tint)
+		for j in range(6):
+			var radial=x.rotated(Y,j*2.4+seed_value)
+			var limb=top+radial*h*.328-Y*h*(.13+.088*sin(j))
+			spray(limb,Vector3(h*.26,h*.17,.47),radial.cross(Y),j%4,Color("b6cc88") if seed_value%4 else Color("efbb65"))
+			# Staggered leaf particles use the same cutout draw and a world clock.
+			var dx=radial*.047
+			var dy=Y*.093
+			var tint=Color("ddb94f") if j%2 else Color("89a938")
+			tint.a=clamp((limb.y-root.y)/12.0,.01,.98)
+			leaves.quad(limb-dx+dy,limb+dx+dy,limb+dx-dy,limb-dx-dy,tint,Vector2(4+j*2,0),Vector2(5+j*2,1))
 		for j in range(4):
 			spray(top,Vector3(.32*h,.25*h,.7),x.rotated(Y,j*1.2),j,Color("dfedba"))
 func palm(i):
@@ -942,6 +997,12 @@ func boat(i,sail):
 		fixture(p(d*6.4,.1,1.0),p(d*5.4,-2.78,.4),5.5,Color("ffe2bb"),.78)
 
 func vessel():
+	var street=b
+	b=quay
+	freighter()
+	b=street
+
+func freighter():
 	hull(a,11.0,43,-5.1,3.15,Color("31566c"),.64,true)
 	# deck equipment and separated container stacks; bow and stern remain open.
 	block(a,0,3.18,0,8.9,.18,33,Color("64737a"))
@@ -1018,9 +1079,11 @@ func update(eye,tier,gate,free,tone,hour,inspection=false):
 	if signals.visible!=free: focus=-1
 	signals.visible=free
 	blockers.visible=not free
-	stone.set_shader_param("tint",tone)
-	greenery.set_shader_param("tint",tone)
-	lit.albedo_color=Color(1.15,.92,.7) if hour>=2 else Color(.76,.86,.94)
+	if last_tone!=tone or hour!=last_hour:
+		last_tone=tone
+		stone.set_shader_param("tint",tone)
+		greenery.set_shader_param("tint",tone)
+		lit.albedo_color=Color(1.15,.92,.7) if hour>=2 else Color(.76,.86,.94)
 	if focus!=gate:
 		focus=gate
 		for i in range(14): gates[i].visible=free or i==gate or i==0
@@ -1044,10 +1107,14 @@ func update(eye,tier,gate,free,tone,hour,inspection=false):
 	last_inspection=inspection
 	last=eye
 	last_tier=tier
+	active_districts=0
+	active_details=0
 	for row in sectors:
 		var d=row[0].distance_to(eye)
 		row[1].visible=inspection or d<420+55*tier
 		row[2].visible=d<82+13*tier+(9 if row[2].visible else 0)
-		if row[4]: row[4].visible=d<192+23*tier
+		active_districts+=int(row[1].visible)
+		active_details+=int(row[2].visible)
+		if row[4]: row[4].visible=d<192+23*tier+(14 if row[4].visible else 0)
 		if row[5]: row[5].visible=hour>=2 and tier>=1 and row[2].visible
 		if row[3]: row[3].cast_shadow=GeometryInstance.SHADOW_CASTING_SETTING_DOUBLE_SIDED if tier>=3 and hour<3 and d<72 else GeometryInstance.SHADOW_CASTING_SETTING_OFF
