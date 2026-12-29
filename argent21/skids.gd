@@ -18,7 +18,7 @@ func sample(v,weather):
 		var strip=QuadMesh.new()
 		strip.size=Vector2.ONE
 		var mat=ShaderMaterial.new()
-		mat.shader=preload('res://rubber.shader')
+		mat.shader=preload("res://rubber.shader")
 		strip.material=mat
 		var pool=MultiMesh.new()
 		pool.transform_format=MultiMesh.TRANSFORM_3D

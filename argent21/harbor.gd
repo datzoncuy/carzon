@@ -98,8 +98,8 @@ func rod(mesh,from,to,w,c):
 func band(mesh,t,n,u,v,y,h,col):
 	mesh.panel(R.at(t,u,y),R.at(n,u,y),R.at(n,v,h),R.at(t,v,h),col)
 
-var coast=preload('res://coast.gd').new()
-var bay=preload('res://workshop_art.gd').new()
+var coast=preload("res://coast.gd").new()
+var bay=preload("res://workshop_art.gd").new()
 func build(tar):
 	add_child(bay)
 	bay.build()

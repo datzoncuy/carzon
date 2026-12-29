@@ -210,3 +210,6 @@ Following 35fa30e. Shoreline and temporary umbrellas, moving vents, beacons, tur
 
 ## Phase 3.7 D — input isolation
 CI 52424110137 stopped before export on an integer/string comparison in the historic multi-touch test. Scope orbit to showroom and bay, guard synthetic IDs, clear capture on screen changes and return by shortest arc. P21 test rerun on GLES2, zero failures. No artifact from that attempt may be distributed. Matrix probes completed 12 weather/camera cases per renderer.
+
+## Phase 3.7 E — packaging correction
+Runtime gates passed on both APIs in run 52424470276 at 723adbd, but the post-export inventory correctly failed. Do not use those artifacts. Local Godot 3.6.3 --export-pack reproduced the absent coast and workshop_art bytecode. Include both explicitly in all four presets. Rechecked all four exports, 145 entries each, no missing script bytecode, loose .gd or tests. No change to gameplay. The distribution archive must match this new source.
