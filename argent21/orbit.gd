@@ -38,7 +38,10 @@ func tick(dt,shop):
 
 func touch(g,id,p,pressed,drag):
 	var shop=g.shop.editing()
-	if finger==id:
+	if not (g.state=="garage" or shop): return false
+	# Synthetic control probes can use named fingers. Accept arbitrary
+	# identities without a mixed-type comparison on the Godot 3 VM.
+	if typeof(finger)==typeof(id) and finger==id:
 		if not pressed:
 			finger=-99
 		elif drag:
@@ -59,7 +62,7 @@ func touch(g,id,p,pressed,drag):
 	for zone in g.hud.zones.values():
 		if zone.has_point(p): return false
 	if full or shop or (p.x>g.hud.m+327 and p.y>97 and p.y<431 and not queued):
-		if finger==-99 and (not shop or p.x>g.hud.m+334):
+		if typeof(finger)==TYPE_INT and finger==-99 and (not shop or p.x>g.hud.m+334):
 			finger=id
 			last=p
 		return true
@@ -72,7 +75,7 @@ func controls(h):
 
 func preview(g,v,eye,target,fov):
 	var t=smoothstep(0,1,mix_in)
-	var a=lerp(turn-.81-.16*sin(g.orbit*.41),yaw,t)
+	var a=lerp_angle(turn-.81-.16*sin(g.orbit*.41),yaw,t)
 	var dir=v.forward().rotated(Vector3.UP,-a)
 	var centre=v.pos+Vector3.UP*.68
 	var dist=(7.28-zoom+g.cars[v.variant].extent-2.3)

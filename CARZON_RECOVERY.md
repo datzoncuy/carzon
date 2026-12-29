@@ -207,3 +207,6 @@ A1 uses the street face at warehouse sector 105, a 7.6 × 5 m split opening, bou
 
 ## Phase 3.7 C — four ARM64 candidates
 Following 35fa30e. Shoreline and temporary umbrellas, moving vents, beacons, turning head, service barriers and pump court, trim and axle sharing. P37 gates incl obstruction, loss of focus and 1191-character report passed GLES3 locally. Release restricted until CI, certificate, gameplay and visual evidence checks. Keep v0.8.0-p36 immutable.
+
+## Phase 3.7 D — input isolation
+CI 52424110137 stopped before export on an integer/string comparison in the historic multi-touch test. Scope orbit to showroom and bay, guard synthetic IDs, clear capture on screen changes and return by shortest arc. P21 test rerun on GLES2, zero failures. No artifact from that attempt may be distributed. Matrix probes completed 12 weather/camera cases per renderer.

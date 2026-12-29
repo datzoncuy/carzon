@@ -193,6 +193,7 @@ func change(next):
 	picker_touch=-1
 	cut_motion()
 	state=next
+	orb.finger=-99
 	if next!="play": aid.clear()
 	effects.visible=next in ["play","pause"]
 	skid.visible=next in ["play","pause","results"]
