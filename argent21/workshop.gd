@@ -213,10 +213,15 @@ func orbit_camera(g):
 	var o=g.orb
 	var delta=Vector3(sin(o.yaw)*cos(o.pitch),sin(o.pitch),cos(o.yaw)*cos(o.pitch))
 	var target=Vector3(0,.76,END)
-	var eye=target+delta*clamp(6.28-o.zoom+(g.cars[g.cfg.car].extent-2.3),4.85,6.78)
+	var radius=clamp(6.28-o.zoom+(g.cars[g.cfg.car].extent-2.3),4.85,6.78)
+	# Reserve the perimeter for machinery. Compensate the swept side-wall
+	# clearance in the field of view so the far zoom still frames the car.
+	var safe=min(radius,5.46/max(.01,abs(delta.x)))
+	var eye=target+delta*safe
 	var side=Vector3(cos(o.yaw),0,-sin(o.yaw))
 	var offset=clamp((g.hud.m+334)/g.hud.width,.23,.45)
-	return [frame.xform(eye),frame.xform(target-side*offset*4.25),max(44.0,56.0/g.screen.aspect()+13.0)+o.pitch*7]
+	var base=max(44.0,56.0/g.screen.aspect()+13.0)+o.pitch*7
+	return [frame.xform(eye),frame.xform(target-side*offset*4.25),rad2deg(2*atan(tan(deg2rad(base*.5))*radius/safe))]
 
 func blend(a,b,t):
 	return [a[0].linear_interpolate(b[0],t),a[1].linear_interpolate(b[1],t),lerp(float(a[2]),float(b[2]),t)]
