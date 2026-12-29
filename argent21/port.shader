@@ -15,8 +15,8 @@ vec3 surface_light(vec3 wp) {
 }
 vec3 weather_haze(vec3 col,vec3 wp,vec3 eye) {
  float d=length(wp-eye);
- float extinction=smoothstep(5.,77.,d)*world_fog*world_fog;
- return mix(col,world_mist,extinction*.96);
+ float extinction=smoothstep(11.,151.,d)*world_fog*world_fog*(1.-.30*smoothstep(11.,68.,wp.y));
+ return mix(col,world_mist,extinction*.79);
 }
 uniform vec3 sun=vec3(.53,.72,.42);
 uniform vec3 tint=vec3(1.);
@@ -68,7 +68,7 @@ void fragment(){
 	colour=mix(colour,vec3(.86,.91,.96)*tint*(.89+.22*ice),coat);
 	}
 	colour+=wet*abs(n.y)*vec3(.05,.08,.11);
-	float haze=mix(smoothstep(94.,430.,depth)*.64,smoothstep(4.,79.,depth),fog*fog);
+	float haze=mix(smoothstep(94.,430.,depth)*.64,smoothstep(10.,147.,depth)*(.87-.25*smoothstep(10.,64.,p.y)),fog*fog);
 	vec3 emission=surface_light(p);
 	colour+=emission*(.27+.50*COLOR.rgb)*(.68+.32*abs(n.y));
 	// Pylon apron and vertical washer gradient use the same warm light as the fittings.

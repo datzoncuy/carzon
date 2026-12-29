@@ -15,8 +15,8 @@ vec3 surface_light(vec3 wp) {
 }
 vec3 weather_haze(vec3 col,vec3 wp,vec3 eye) {
  float d=length(wp-eye);
- float extinction=smoothstep(5.,77.,d)*world_fog*world_fog;
- return mix(col,world_mist,extinction*.96);
+ float extinction=smoothstep(11.,151.,d)*world_fog*world_fog*(1.-.30*smoothstep(11.,68.,wp.y));
+ return mix(col,world_mist,extinction*.79);
 }
 uniform sampler2D base_tex;
 uniform bool textured=false;

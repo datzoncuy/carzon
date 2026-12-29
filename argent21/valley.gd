@@ -137,6 +137,7 @@ func _ready():
 	sunlight.shadow_bias=0.031
 	add_child(sunlight)
 	_collect(self)
+	build_banks()
 
 # Index materials once. Presets change the lighting inputs, not a screen overlay.
 func _collect(node):
@@ -596,7 +597,7 @@ func select_map(enabled):
 		port=preload("res://harbor.gd").new()
 		port.parking_seed=parking_seed
 		for child in get_children():
-			if child is Spatial and not child in [sky,water_node,sunlight,precipitation,light_root]: local_nodes.append(child)
+			if child is Spatial and not child in [sky,water_node,sunlight,precipitation,light_root,banks]: local_nodes.append(child)
 		add_child(port)
 		port.build(asphalt)
 		port_lighting.build(port.fixtures,650.0)
@@ -723,9 +724,53 @@ func precipitation_pool():
 	precipitation.spread=5
 	precipitation.emitting=false
 
-func atmosphere(weather,eye,forward,tier,under):
+var marine=ShaderMaterial.new()
+var banks
+var inspector_time=0.0
+
+func build_banks():
+	# Generate once. A tileable scalar field and one opaque-depth-tested batch
+	# avoid a full-screen postprocess, depth sampler or per-frame emitters.
+	var n=OpenSimplexNoise.new()
+	n.seed=3810
+	n.octaves=5
+	n.period=37.0
+	n.persistence=.58
+	var field=ImageTexture.new()
+	field.create_from_image(n.get_seamless_image(128),Texture.FLAG_FILTER|Texture.FLAG_REPEAT|Texture.FLAG_MIPMAPS)
+	marine.shader=preload("res://marine_mist.shader")
+	marine.set_shader_param("field",field)
+	var b=B.new()
+	for i in range(3):
+		var radius=[24.0,53.0,106.0][i]
+		for k in range(40):
+			var u=Vector3.RIGHT.rotated(UP,k*TAU/40)
+			var v=Vector3.RIGHT.rotated(UP,(k+1)*TAU/40)
+			var lo=-5.0-4.5*i
+			var hi=10.0+7*i
+			b.quad(u*radius+UP*lo,v*radius+UP*lo,v*radius+UP*hi,u*radius+UP*hi,Color.white,Vector2(i,0),Vector2(i,1))
+	banks=b.emit(self,marine)
+	banks.visible=false
+
+func move_banks(eye,amount,under,time):
+	if time<0:
+		inspector_time+=min(.1,get_process_delta_time())
+		time=inspector_time
+	banks.visible=not under and amount>.14
+	if not banks.visible: return
+	# Shore layer at sea level and a broader inversion in the lake valley.
+	# The player can look down on it from a bridge or in Inspector.
+	var level=clamp(eye.y-1.8,6.0,18.0)
+	if city:
+		var port_road=preload("res://velora.gd")
+		level=lerp(3.6,port_road.height(port_road.angle(eye)),1.0-smoothstep(30,105,abs(port_road.lateral(eye))))
+	banks.translation=Vector3(eye.x,level,eye.z)
+	marine.set_shader_param("drift",time)
+
+func atmosphere(weather,eye,forward,tier,under,time=-1.0):
 	_update_dynamic_lights(eye,tier)
 	var q=weather.values
+	move_banks(eye,q[2],under,time)
 	var wet=q[1]
 	var snow=q[3]
 	if abs(snow-last_snow)>.002:
@@ -769,13 +814,16 @@ func atmosphere(weather,eye,forward,tier,under):
 		port.stone.set_shader_param("fog",q[2])
 		port.stone.set_shader_param("wet",wet)
 		port.stone.set_shader_param("snowfall",snow)
-		var tone=environment.fog_color
+		var tone=environment.fog_color.linear_interpolate(Color("607e91") if hour!=3 else Color("253750"),q[2]*.57)
 		port.stone.set_shader_param("mist",Vector3(tone.r,tone.g,tone.b))
-	environment.fog_depth_begin=lerp(float([68,137,92,72][hour]),4.0,q[2])
-	environment.fog_depth_end=lerp(float([780,1120,890,644][hour]),86.0,q[2])
-	environment.fog_depth_curve=lerp([1.62,2.65,1.84,1.8][hour],.82,q[2])
+	environment.fog_depth_begin=lerp(float([68,137,92,72][hour]),10.0,q[2])
+	environment.fog_depth_end=lerp(float([780,1120,890,644][hour]),169.0,q[2])
+	environment.fog_depth_curve=lerp([1.62,2.65,1.84,1.8][hour],1.35,q[2])
 	sunlight.light_energy=[1.3,1.03,1.46,.54][hour]*(1-.58*q[0])
-	var mist=environment.fog_color.linear_interpolate(Color("91afc3"),.28*q[2]) if hour!=3 else environment.fog_color.linear_interpolate(Color("657f9d"),.45*q[2])
+	var mist=environment.fog_color.linear_interpolate(Color("6d8b9d"),.58*q[2]) if hour!=3 else environment.fog_color.linear_interpolate(Color("485e78"),.48*q[2])
+	marine.set_shader_param("haze",Vector3(mist.r,mist.g,mist.b))
+	marine.set_shader_param("basin",0.0 if city else 1.0)
+	marine.set_shader_param("strength",smoothstep(.14,1.0,q[2]))
 	for m in panels:
 		if m.shader==preload("res://basin_sky.shader"): m.set_shader_param("cloud_cover",q[0])
 		if m.shader and m.shader.resource_path.get_file() in ["tarmac.shader","winter.shader","forest.shader","ridge.shader","range.shader","water.shader","port_leaf.shader"]:
