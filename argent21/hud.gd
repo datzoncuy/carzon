@@ -288,7 +288,7 @@ func touch(id,position,pressed,drag=false):
 	if not pressed or not g.qa in ["","lab"] or g.recording: return
 	for key in zones:
 		if not zones[key].has_point(p): continue
-		if key=="wheel":
+		if key=="wheel" and g.state!="custom":
 			held[id]=key
 			g.wheel_input=clamp((zones[key].position.x+94-p.x)/72.0,-1,1)
 		elif key in ["left","right","gas","brake","drift"]:

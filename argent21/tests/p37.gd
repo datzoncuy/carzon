@@ -70,7 +70,17 @@ func run():
 			print("STRANDED ",shop.state," ",bay.xform_inv(v.pos)," ",v.speed)
 			continue
 		g.refresh(.5)
-		g.command("wheel")
+		# Exercise the actual touch zone, shared with the driving wheel ID.
+		g.hud.update()
+		yield(self,"idle_frame")
+		yield(VisualServer,"frame_post_draw")
+		check(g.hud.zones.has("wheel"),"wheel zone")
+		if g.hud.zones.has("wheel"):
+			var rect=g.hud.zones["wheel"]
+			var point=g.hud.rect_position+(rect.position+rect.size*.5)*g.hud.k
+			g.hud.touch(5,point,true)
+			g.hud.touch(5,point,false)
+			check(g.cfg.kits[i].get("wheel",0)==1 and g.wheel_input==0,"rim tap independent from steering")
 		g.set_plate("TEST"+str(i))
 		var stored=preload("res://profile.gd").new()
 		stored.path=g.cfg.path

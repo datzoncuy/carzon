@@ -213,3 +213,6 @@ CI 52424110137 stopped before export on an integer/string comparison in the hist
 
 ## Phase 3.7 E — packaging correction
 Runtime gates passed on both APIs in run 52424470276 at 723adbd, but the post-export inventory correctly failed. Do not use those artifacts. Local Godot 3.6.3 --export-pack reproduced the absent coast and workshop_art bytecode. Include both explicitly in all four presets. Rechecked all four exports, 145 entries each, no missing script bytecode, loose .gd or tests. No change to gameplay. The distribution archive must match this new source.
+
+## Phase 3.7 F — physical input path
+Evidence review of the A1 movie showed actual wheel taps went to steering while direct customization commands worked. Limit the steering zone to driving outside custom state. Exercise the actual HUD wheel rectangle before persisting/loading all seven kits. Retest GLES2 on the real touch path passed locally. Supersede ff35a84 for release, use the source of the final green Actions run with version 16. Original A1 capture is pre-correction.
