@@ -247,3 +247,6 @@ Branch phase-3.9-vehicle-identity-ui-verdant-vale from c126ac3, APK source 8f350
 
 ### P39 W1–W5 integration snapshot
 The working branch now has original combustion and tire loops (tools/powertrain39.py), contact and afterfire mixer, camera-independent routing, rendered part and route atlases, parameterized cabin, presets, new controller/layout and photo paths, rolling selection, distance-based Vale and continued driving across the finish. Three-map finish boundaries, carousel and photo smoke ran on both software APIs. Final QA including reset penalties, handling, visual fit, thermal/performance, APK inventory and distribution is open. Do not publish this checkpoint. Continue with W6/W7 and docs in the approved P39 results folder. Temporary captures stay outside git.
+
+### W6 candidate after 009b755
+Finalized loaded suspension contact, seat pose, live standings and chase camera arc. Photo temporarily uses single-sample readback on GLES2 and restores AA. Included catalog and cabin explicitly after the Linux pack inventory identified missing dependencies. Added 16-sector Vale QA coverage and Lab Free Drive. Local 3.6.3 boundary fixtures both renderers and audio mixer passed. Build requested on the isolated branch. Signing, public re-download checks, Drive handoff and on-device review remain separate gates.

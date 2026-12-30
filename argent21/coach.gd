@@ -40,6 +40,8 @@ const ARCH=.438
 const AXLE=.35
 const POLISH=[1.0,1.26,.24,.49,2.16,1.17,.71,.31,1.46,1.26,1.10,1.10,1.10,1.10,1.10]
 var brakes=[]
+var contact=[0.0,0.0,0.0,0.0]
+var floor_limit=.122
 var glow
 var rail
 var base_height=0.0
@@ -235,7 +237,16 @@ func ribbon(batch,front,s,x1,x2,y1,y2,w1,w2,d,c):
 		var hi=(i+1)/float(steps)
 		var a=_face(front,s*lerp(x1,x2,lo),lerp(y1,y2,lo),d)
 		var b=_face(front,s*lerp(x1,x2,hi),lerp(y1,y2,hi),d)
-		batch.panel(a,b,b+UP*lerp(w1,w2,hi),a+UP*lerp(w1,w2,lo),c)
+		var u=a+UP*lerp(w1,w2,lo)
+		var v=b+UP*lerp(w1,w2,hi)
+		batch.panel(a,b,v,u,c)
+		# Return the lamp surrounds and air inlets to the moulded nose.
+		if batch==dark and c==BLACK and d>.03:
+			var back=Z*(d+.066)*(1 if front else -1)
+			dark.panel(u,v,v+back,u+back,CARBON)
+			dark.panel(a,b,b+back,a+back,BLACK)
+			if i==0: dark.panel(a,u,u+back,a+back,BLACK)
+			if i==steps-1: dark.panel(b,v,v+back,b+back,BLACK)
 
 func _fascia():
 	dark.box(Vector3(0,.146,0),Vector3(.536,.023,extent-.097),BLACK)
@@ -459,6 +470,7 @@ func body_kit():
 	var forks=[0,1,0,3,0,2,1,2,0,1,3,2,3,0,4][id]
 	var fins=[0,3,2,5,3,4,3,2,4,2,5,3,6,4,6][id]
 	var offset=[0,.0,.01,-.017,.006,.023,-.013,.013,-.015,.011,-.024,.018,-.021,-.007,-.019][id]
+	floor_limit=min(.120,.120+offset)
 	var sill=sections(0,1)[2].x
 	var bright=id in [1,4,7,9,11,12]
 	var face=color if bright else Color("232c39")
@@ -547,7 +559,11 @@ func _ring(batch,p,radius,inside,c):
 		var a=UP.rotated(Z,TAU*i/20)
 		var b=UP.rotated(Z,TAU*(i+1)/20)
 		batch.quad(p+a*radius,p+b*radius,p+b*inside,p+a*inside,c.darkened(0.24*(1-a.y)))
-		if batch==dark: batch.quad(p+a*inside,p+b*inside,p,p,BLACK)
+		if batch==dark: batch.panel(p+a*inside,p+b*inside,p,p,BLACK)
+		# Projector barrels and tailpipe sleeves are opaque around the sides.
+		if (batch==dark and radius>=.044) or (batch!=dark and radius>=.068):
+			var back=p-Z*sign(p.z)*.169
+			dark.panel(p+a*radius,p+b*radius,back+b*radius,back+a*radius,CARBON.lightened(.064*(a.y+1.0)))
 
 func _cabin():
 	for s in [-1,1]:
@@ -695,17 +711,29 @@ func sync(v,eye,tier,advanced,rival=false,driver=null):
 	body.rotation=Vector3(v.pitch,0,v.roll)
 	shade.rotation=body.rotation
 	shade.translation.y=0.077
-	# The body can compress as far as the physical wheel well allows.
-	# Ground contact stays in world space even at maximum droop or full lock.
-	body.translation.y=base_height
+	# Keep wheel travel along the inclined strut. Lifting the shell along
+	# that same axis leaves all four world-space contact patches fixed.
+	body.translation=UP*base_height
 	if full:
 		var rise=0.0
-		var up=max(.80,body.transform.basis.y.y)
-		for w in wheels[0]:
-			var p=body.to_global(w.translation)
-			w.translation.y+=(road.floor_at(p)+AXLE-p.y)/up
+		var strut=body.transform.basis.y
+		for i in range(4):
+			var w=wheels[0][i]
+			var p=body.to_global(w.translation-UP*AXLE)
+			var correction=(road.floor_at(p)-p.y)*strut.y
+			w.translation.y+=correction
+			if abs(correction)>.012:
+				p=body.to_global(w.translation-UP*AXLE)
+				w.translation.y+=(road.floor_at(p)-p.y)*strut.y
+			contact[i]=w.translation.y-AXLE
 			rise=max(rise,w.translation.y-.404)
-		body.translation.y+=rise*up
+		# Long nose and diffuser overhangs can touch before the bump stops.
+		if base_height<0 or floor_limit<.12:
+			for end in [-1,1]:
+				for side in [-1,1]:
+					var p=body.to_global(Vector3(side*.91,floor_limit,end*(extent+.20)))
+					rise=max(rise,(road.floor_at(p)+.019-p.y)*strut.y)
+		body.translation+=strut*rise
 		for i in range(4):
 			var w=wheels[0][i]
 			w.translation.y-=rise
@@ -715,9 +743,16 @@ func sync(v,eye,tier,advanced,rival=false,driver=null):
 			if not rival:
 				brakes[i].translation=w.translation
 				brakes[i].rotation.y=turn
+		# The contact shadow and light pool rest on the road, independently
+		# of longitudinal dive, body roll and user ride height.
+		var front=contact[0]+contact[1]
+		var rear=contact[2]+contact[3]
+		shade.rotation.x=v.pitch+atan((front-rear)/5.36)
+		shade.rotation.z=v.roll+atan((contact[1]+contact[3]-contact[0]-contact[2])/3.532)
+		shade.translation.y=.025+base_height+(front+rear)*.25
 	if glow:
-		glow.rotation=body.rotation
-		glow.translation.y=.044
+		glow.rotation=shade.rotation
+		glow.translation.y=shade.translation.y+.009
 	lens.albedo_color=Color(1.75,1.72,1.84) if v.brake else (Color(1.18,1.05,.89) if dark_hour else Color("d85b4c"))
 
 func rgb(hex):

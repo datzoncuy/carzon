@@ -233,8 +233,8 @@ func setup():
 	button("back",m,506,116,60,"KEMBALI")
 	button("start",m+124,506,170,60,"MULAI    ›",true,true)
 	var x=width-m-216
-	surface(x,20,216,163,FOG)
-	route.render(self,Vector2(x+108,114),Vector2(182,109),true)
+	surface(x,20,216,147,FOG)
+	route.render(self,Vector2(x+108,107),Vector2(182,94),true)
 	txt(x+14,48,g.MAPS[o.map],20,MILK,true)
 	txt(x+202,47,"%.2f km"%(route.meters[route.SAMPLES]/1000),16,TEAL,false,2)
 	route.scenery(self,o.map)
@@ -243,7 +243,7 @@ func custom():
 	var keys=g.cfg.catalog.KEYS
 	shade(m+160)
 	txt(m,60,"CUSTOMIZE",42,MILK,true)
-	txt(m,90,MODELS[g.cfg.car]+"    /    AUTO SAVE",16,TEAL)
+	txt(m,90,MODELS[g.cfg.car]+"    /    SIMPAN OTOMATIS",16,TEAL)
 	for i in range(keys.size()):
 		button(keys[i],m+(i%2)*124,107+int(i/2)*57,118,51,CATEGORY[i],keys[i]==category)
 	txt(m,430,"PLAT",17,MUTE)
@@ -434,11 +434,13 @@ func play():
 			if o.control==2 and ((key in ["left","right"] and g.tilt_ok) or (key=="calibrate" and not g.tilt_ok)): continue
 			if key in ["down","up"] and not v.manual: continue
 		drive_button(key,pad.areas[key])
-	surface(x-99,498,198,77,FOG)
-	txt(x-7,552,"%03d"%int(abs(v.speed)*3.6),57,MILK,true,1)
-	txt(x-77,542,"R" if v.gear()<0 else str(v.gear()),30,TEAL,true,1)
-	txt(x+41,542,"KM/H",15,MUTE)
-	for i in range(22): box(x-86+i*7.9,560,6,5,(FIRE if i>18 else TEAL) if i/22.0<v.rpm()/7400.0 else SOFT)
+	# The modeled cockpit already shows live speed, gear and RPM.
+	if g.mode!=1 or pad.editing:
+		surface(x-99,498,198,77,FOG)
+		txt(x-7,552,"%03d"%int(round(abs(v.speed)*3.6)),57,MILK,true,1)
+		txt(x-77,542,"R" if v.gear()<0 else str(v.gear()),30,TEAL,true,1)
+		txt(x+41,542,"KM/H",15,MUTE)
+		for i in range(22): box(x-86+i*7.9,560,6,5,(FIRE if i>=18 else TEAL) if i/22.0<v.rpm()/8000.0 else SOFT)
 	if pad.editing: return
 	if g.state=="count":
 		txt(x,264,str(int(ceil(g.countdown/60.0))),122,MILK,true,1)

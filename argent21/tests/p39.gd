@@ -27,7 +27,7 @@ func run():
 			if i==10:
 				var a=g.cars[old]
 				var b=g.cars[target]
-				expect(a.visible and b.visible and a.translation.distance_to(b.translation)>9,"separation")
+				expect(a.visible and b.visible and a.translation.distance_to(b.translation)>7.72,"separation")
 				expect(abs(a.wheels[0][0].rotation.x)>.02 and abs(b.wheels[0][0].rotation.x)>.02,"rolling")
 		expect(g.cfg.car==target and g.state=="garage" and not g.carousel.active,"wrap and spam")
 	g.command("next_car")
@@ -35,6 +35,8 @@ func run():
 	g._notification(MainLoop.NOTIFICATION_WM_FOCUS_IN)
 	g.refresh(.02)
 	expect(g.cfg.car==1 and not g.carousel.active and g.cars[1].visible,"interrupted")
+	g.set_quality(4)
+	var old_msaa=g.world.msaa
 	g.command("photo")
 	g.command("tele")
 	g.refresh(.02)
@@ -46,9 +48,18 @@ func run():
 	g.command("save_photo")
 	var image=Image.new()
 	expect(not g.photo.path.empty() and image.load(g.photo.path)==OK and image.get_size()==g.world.size,"photo round trip")
+	var thumb=image.duplicate()
+	thumb.resize(16,8)
+	thumb.lock()
+	var high=0.0
+	for x in range(16):
+		for y in range(8): high=max(high,thumb.get_pixel(x,y).v)
+	thumb.unlock()
+	expect(high>.18,"non-black")
 	g.command("retry")
 	g.command("back")
-	expect(g.cfg.car==1 and g.state=="garage" and not g.photo.preview,"return")
+	expect(g.cfg.car==1 and g.state=="garage" and not g.photo.preview and g.world.msaa==old_msaa,"return")
+	g.set_quality(2)
 	for track in range(3):
 		g.cfg.options.map=track
 		g.set_time(track+1)

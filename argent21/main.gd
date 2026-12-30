@@ -619,7 +619,7 @@ func _physics_process(_dt):
 		else:
 			ping(1.21)
 			timer=55
-			message="CP 0%d    /    %s" % [race.gates[0],race.clock(race.split)]
+			message="CP %02d    /    %s" % [1+(race.gates[0]-1)%race.SECTORS,race.clock(race.split)]
 
 func sample_surfaces():
 	for i in range(race.count):
@@ -658,6 +658,14 @@ func refresh(dt):
 		var speed=abs(v.speed)
 		var path=f+up*v.pitch
 		eye=v.pos-path*((6.55 if mode==0 else 8.25)+speed*0.017)+up*(2.10 if mode==0 else 3.85)
+		var sweep=0.0
+		if mode==0 and state in ["coast","results"]:
+			# Arc from chase to the front quarter. Swing inwards from the
+			# right-hand cooldown lane, high enough to clear nearby opponents.
+			sweep=smoothstep(.0,205.0,float(coast_ticks))
+			var turn=sweep*2.67
+			eye=v.pos-(path*cos(turn)+right*sin(turn))*lerp(6.55+speed*.017,5.8,sweep)
+			eye+=up*(2.1+sin(turn)*1.33)
 		var t=R.angle(eye)
 		var lateral=R.lateral(eye)
 		var cap=8.3 if race.port else 6.2
@@ -665,6 +673,9 @@ func refresh(dt):
 		eye.y=max(eye.y,R.floor_at(eye)+1.24)
 		target=v.pos+path*4.7-up*(0.32 if mode==0 else 1.4)
 		fov=(53.0 if mode==0 else 56.0)+speed*0.18
+		if sweep>0:
+			target=target.linear_interpolate(v.pos+up*.71+(v.pos-eye).cross(up).normalized()*-1.35,sweep)
+			fov=lerp(fov,43.0,sweep)
 		if screen.aspect()<1.65:
 			fov=rad2deg(2.0*atan(tan(deg2rad(fov*0.5))*1.65/screen.aspect()))
 		eye+=right*v.impact*0.059*sin(race.ticks*2.15)
@@ -673,10 +684,6 @@ func refresh(dt):
 			var extent=cars[cfg.car].extent
 			var off=[Vector3.ZERO,Vector3(-.318,h,-.045),Vector3(0,h-.055,-extent*.51),Vector3(0,.546,-extent-.24)][mode]
 			eye=v.pos+right*off.x+up*off.y-path*off.z
-			if mode==1:
-				# Keep the driver anchored to the seat on grades and during body roll.
-				off.y=Coach.SEAT[cfg.car]
-				eye=v.pos+up*(h-off.y)+Basis(Vector3(v.pitch,v.yaw,v.roll)).xform(off)
 			target=eye+path*18-up*(.74 if mode==1 else .49)
 			fov=76 if mode==1 else 66
 			snap=true
@@ -704,6 +711,9 @@ func refresh(dt):
 		if model.visible:
 			var inside=i==0 and not garage and mode==1 and not shop.locked()
 			model.sync(views[i],camera.translation,cfg.quality,driver=="GLES3",i>0,race.player if inside else null)
+			if inside:
+				# Follow the seat after the suspension settles, including the bump stops.
+				camera.translation=model.body.to_global(Vector3(-.318,Coach.SEAT[unit.variant],-.045))
 			model.shade.visible=mode==0 or i>0 or garage or shop.locked()
 		if i==0 and model.glow: model.preview(state=="custom" and preview_neon)
 		model.glass.set_shader_param("inside",i==0 and not garage and mode==1 and not shop.locked())

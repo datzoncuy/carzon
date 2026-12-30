@@ -17,6 +17,13 @@ func prepare(r):
 	bounds=Rect2(Vector2(last.x,last.z),Vector2.ZERO)
 	var length=0.0
 	for j in range(SAMPLES+1):
+		# Subdivide the longest circuit for odometry, keeping the small
+		# display polyline at 256 segments on all devices.
+		if j>0 and r.vale:
+			for k in range(1,4):
+				var mid=road.at((j-1+k*.25)*TAU/SAMPLES)
+				length+=last.distance_to(mid)
+				last=mid
 		var p=road.at(j*TAU/SAMPLES)
 		length+=last.distance_to(p)
 		last=p

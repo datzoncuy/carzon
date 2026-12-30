@@ -179,7 +179,7 @@ func start():
 	var o=g.cfg.options
 	if selection==6: o.map=0
 	if selection==9: o.climate=2
-	if selection==10: o.map=1
+	if selection==10 and o.map!=2: o.map=1
 	if selection==4 and o.map: seconds=max(seconds,300 if o.map==2 else 180)
 	if selection==6: seconds=max(seconds,60)
 	g.set_time(daytime)
@@ -273,7 +273,8 @@ func begin_row():
 # Independent fixture using the shipping vehicle and race classes before timing.
 func probe():
 	var r=preload("res://race.gd").new()
-	r.begin(car)
+	var course=2 if g.race.vale else 0
+	r.begin(car,course)
 	var v=r.player
 	for _i in range(120): v.step(1,0,0)
 	var speed=v.speed
@@ -286,8 +287,8 @@ func probe():
 	v.yaw+=1.22
 	for _i in range(25): v.step(1,0,0)
 	var rail=v.hits
-	r.begin(car)
-	r.player.pos=r.cpu.pos+Vector3.RIGHT*1.5
+	r.begin(car,course)
+	r.player.pos=r.cpu.pos+(r.R.normal(0) if r.vale else Vector3.RIGHT)*1.5
 	r.step(Vector3.ZERO)
 	return {"speed_2s":speed,"brake_ticks":brakes,"rail_hits":rail,"contacts":r.touches,
 		"fixture_ok":speed>10 and brakes>30 and brakes<150 and rail>0 and r.touches==1}
@@ -606,6 +607,7 @@ func draw(h):
 
 # Turn through the centre access into the service road with normal inputs.
 func free_inputs(r,axes):
+	if r.vale: return axes
 	var t=r.current[0]
 	if t<.027: return axes
 	if t>.55: return Vector3(0,.55 if r.player.speed>1 else 0,0)

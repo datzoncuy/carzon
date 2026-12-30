@@ -14,6 +14,7 @@ var status=""
 var path=""
 var pending=false
 var generation=0
+var previous_msaa=0
 
 func open(g):
 	clear()
@@ -22,6 +23,10 @@ func open(g):
 	radius=7.25
 	pan=Vector2.ZERO
 	panning=false
+	previous_msaa=g.world.msaa
+	# GLES2 multisample readback can be black. Use a single-sample target
+	# for the photo session only, restoring the actual previous AA on exit.
+	if g.driver=="GLES2": g.world.msaa=Viewport.MSAA_DISABLED
 	g.change("photo")
 	g.refresh(1)
 
@@ -72,6 +77,7 @@ func touch(h,id,p,pressed,drag):
 func action(g,key):
 	if key=="back":
 		clear()
+		g.world.msaa=previous_msaa
 		g.change("garage")
 		g.refresh(0.0)
 		return

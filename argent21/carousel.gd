@@ -1,6 +1,6 @@
 extends Reference
-# Drive the two cached coaches on the SAME axis. Separation stays constant;
-# neither physics nor a partly advanced selection can leak out of the lobby.
+# Drive the two cached coaches on the SAME axis. Closest approach is 7.75 m.
+# Neither physics nor a partly advanced selection can leak out of the lobby.
 const LENGTH=15.5
 const DURATION=1.20
 var active=false
@@ -30,7 +30,8 @@ func tick(g,dt):
 	var progress=smoothstep(0,1,age/DURATION)
 	for id in [g.cfg.car,target]:
 		var model=g.cars[id]
-		var distance=(progress-(1 if id==target else 0))*LENGTH*sign_dir
+		var travel=progress if id!=target else 1-progress
+		var distance=travel*travel*LENGTH*sign_dir*(-1 if id==target else 1)
 		entrant.pos=v.pos+v.forward()*distance
 		entrant.pos.y=g.R.floor_at(entrant.pos)
 		entrant.yaw=v.yaw
