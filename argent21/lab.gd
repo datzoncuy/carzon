@@ -49,6 +49,8 @@ var preview=false
 const CHECKS=["STANDAR","ADAPTIF","AA MATI","FXAA","PSS MIN","MANUAL","MANUAL ADAPTIF","MSAA 2X","TANPA INTERPOLASI"]
 const VIEWS=["JALAN","CP 02 • DERMAGA","CP 06 • MERCUSUAR"]
 var vista=0
+func vista_label(map):
+	return [VIEWS,["JALAN","TERMINAL","JEMBATAN"],["JALAN","SUNGAI","PERBUKITAN"]][map][vista]
 var daytime=1
 var passed=false
 var overview=false
@@ -178,7 +180,7 @@ func start():
 	if selection==6: o.map=0
 	if selection==9: o.climate=2
 	if selection==10: o.map=1
-	if selection==4 and o.map: seconds=max(seconds,180)
+	if selection==4 and o.map: seconds=max(seconds,300 if o.map==2 else 180)
 	if selection==6: seconds=max(seconds,60)
 	g.set_time(daytime)
 	if selection!=0: choice=0
@@ -187,7 +189,7 @@ func start():
 	g.cfg.car=car
 	g.auto_drive=not manual
 	g.qa="lab"
-	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.10.0-p38 (17)",
+	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.11.0-p39 (18)",
 		"map":g.MAPS[o.map],"weather":g.race.weather.NAMES[o.weather],"weather_mode":g.race.weather.MODES[o.climate],
 		"camera":g.CAMERAS[o.camera],"controls":g.CONTROLS[o.control] if manual else "INTERNAL",
 		"transmission":"MANUAL" if manual and o.manual else "AUTO","seed":number,
@@ -195,7 +197,7 @@ func start():
 		"racers":6 if selection in [6,7,8] else racers,
 		"os":OS.get_name(),"api":bridge.sdk() if bridge else NA,"engine":Engine.get_version_info().string,
 		"gpu":VisualServer.get_video_adapter_name(),"muted":g.cfg.muted,"adaptive":g.cfg.adaptive,"manual":manual,"diagnostic":CHECKS[choice],"cores":OS.get_processor_count(),"screen":str(g.screen),"renderer":g.driver,
-		"daytime":g.HOURS[daytime],"view":(["JALAN","TERMINAL","JEMBATAN"][vista] if o.map else VIEWS[vista]) if selection==5 else g.CAMERAS[o.camera],
+		"daytime":g.HOURS[daytime],"view":vista_label(o.map) if selection==5 else g.CAMERAS[o.camera],
 		"car":g.hud.MODELS[car],"scenario":MODES[selection],"requested_s":seconds,"warmup_s":5,
 		"route":g.MAPS[o.map]+" / 60 Hz / "+("manual" if manual else ("test_inputs + yield at 4.37 rad" if selection==6 else "test_inputs v2")),"status":"PARTIAL","rows":[],"partial":{},
 		"method":"Monotonic process intervals. FPS=n/s, min/max reciprocal extrema, nearest rank p95/p99, low1 reciprocal mean slowest ceil(1%). Stalls >50ms. See adaptive and resolution_log. Manual input does not measure physical touch latency. Battery is not CPU/GPU. PSS KiB separate from engine bytes. Includes sampling overhead.",
@@ -249,7 +251,7 @@ func begin_row():
 		"vsync_requested":OS.vsync_enabled,"glow":g.valley.environment.glow_enabled,
 		"lighting":{"sun":str(g.valley.sunlight.rotation_degrees),"directional":g.valley.sunlight.visible,
 		"shadows":g.valley.sunlight.shadow_enabled,"range_m":g.valley.sunlight.directional_shadow_max_distance,
-		"fog":g.valley.environment.fog_enabled,"headlights":daytime>=2,"beacon":g.valley.beacon.active and not g.race.port},
+		"fog":g.valley.environment.fog_enabled,"headlights":daytime>=2,"beacon":g.valley.beacon.active and not g.race.port and not g.race.vale},
 		"tracking":{"player":0,"cpu":0,"off":0,"handoffs":0,"exits":0,"last":-1,"errors":0,"events":[]},
 		"puffs_peak":0,"outlets_peak":0,"districts_peak":NA,"street_groups_peak":NA,
 		"rear_slip_mps_peak":0.0,"objects_peak":NA,"draw_calls_peak":NA,"vertices_peak":NA,"cameras":[],"rivals":[],"prior_grids":[],
@@ -306,7 +308,7 @@ func track_beacon():
 	var t=row.tracking
 	var actual=g.valley.beacon.target
 	var lead=r.leader()
-	var inside=wrapf(r.current[lead],0,TAU)>=4.18 and wrapf(r.current[lead],0,TAU)<=5.53 and r.times[lead]==0 and not r.invalid and not r.port
+	var inside=wrapf(r.current[lead],0,TAU)>=4.18 and wrapf(r.current[lead],0,TAU)<=5.53 and r.times[lead]==0 and not r.invalid and not r.port and not r.vale
 	if actual!=(lead if inside and daytime>=2 else -1): t.errors+=1
 	if actual==-1: t.off+=1
 	elif actual==0: t.player+=1
@@ -338,6 +340,12 @@ func tower_view():
 
 func inspection_view():
 	if vista==0: return
+	if g.race.vale:
+		var t=TAU*(256 if vista==1 else 1792)/2048
+		g.camera.translation=g.R.at(t-.021,26,10) if vista==1 else g.R.at(t,-34,53)
+		g.camera.look_at(g.R.at(t,0,-.8) if vista==1 else g.R.at(t+.103,0,1),Vector3.UP)
+		g.camera.fov=54
+		return
 	if g.race.port:
 		var t=.91 if vista==1 else 3.28
 		g.camera.translation=g.R.at(t,5,13)

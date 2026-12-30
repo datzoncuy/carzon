@@ -25,6 +25,7 @@ uniform sampler2D occluders;
 uniform bool lit=false;
 uniform bool low_beams=false;
 uniform bool city=false;
+uniform bool vale=false;
 uniform float wet=0.;
 uniform float snowfall=0.;
 uniform float grade=2.0;
@@ -83,6 +84,7 @@ void fragment(){
  float ribs=1.-smoothstep(.045,.095+spread,abs(fract(station*2.245+across*.034)-.5));
  float shade=max(canopy*.32,under*(.34+.29*ribs));
  if(city){float angle=atan(-p.z,p.x); under=smoothstep(-1.99,-1.90,angle)*(1.-smoothstep(-1.46,-1.38,angle)); shade=under*(.52+.12*sin(station*2.3));}
+ if(vale) shade=canopy*(.12+.34*COLOR.g);
  shade+=.19*smoothstep(3.86,5.21,x);
  col*=mix(vec3(1.08,1.03,.95),vec3(.38,.49,.65),shade);
  col=mix(col,vec3(.56,.67,.72),smoothstep(50.0,240.0,d)*.58);
@@ -106,7 +108,7 @@ void fragment(){
  vec3 illumination=surface_light(p);
  col+=illumination*(vec3(.27,.25,.21)+a*.62+lane*.26+stripe*.20);
  if(low_beams){
-  float lit_area=(hour>1.5&&!city)?1.-smoothstep(1.,6.4,distance(p,focus_point)):0.;
+  float lit_area=(hour>1.5&&!city&&!vale)?1.-smoothstep(1.,6.4,distance(p,focus_point)):0.;
   float lights=max(headlights(p.xz,car_a),headlights(p.xz,car_b));
   vec3 snow=vec3(.84,.94,1.);
   col+=snow*lights*(a*.86+.18+lane*.37+stripe*.20)*(hour>2.5?1.:.46);

@@ -70,8 +70,9 @@ func touch(g,id,p,pressed,drag):
 
 func controls(h):
 	if full: h.button("return_view",h.width-h.m-146,24,146,54,"KEMBALI")
-	h.button("farther",h.width-h.m-135,514,62,59,"−",false,true)
-	h.button("nearer",h.width-h.m-67,514,62,59,"+",true,true)
+	var y=514 if full else 24
+	h.button("farther",h.width-h.m-135,y,62,59,"−",false,true)
+	h.button("nearer",h.width-h.m-67,y,62,59,"+",true,true)
 
 func preview(g,v,eye,target,fov):
 	var t=smoothstep(0,1,mix_in)

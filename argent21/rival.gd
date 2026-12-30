@@ -28,7 +28,7 @@ func racing_inputs(r,me,pace):
 	var bend=r.pace_map.curvature[k]
 	var speed_limit=lerp(envelope[k],envelope[(k+1)%r.pace_map.N],fposmod(index,1.0))
 	target_speed=min(me.TOP[me.variant],speed_limit*sqrt(me.traction)*clamp(1+(pace-1)*.62,.88,1.0 if me.GRIP[me.variant]<12 else 1.032))
-	if r.port and me.traction<1:
+	if (r.port or r.vale) and me.traction<1:
 		target_speed*=1.0-0.34*(1.0-me.traction)
 	if me.GRIP[me.variant]<12:
 		# Leave recovery grip for the heavier and oversteering chassis.
@@ -139,7 +139,7 @@ func drive(r,i):
 	if r.ticks==1 or (r.ticks+3*i)%delay==0: decide(r,i)
 	var lateral_speed=2.3+style*1.9
 	if not envelope.empty(): lateral_speed*=1.0-.56*smoothstep(24.0,37.0,me.speed)
-	if r.port and not envelope.empty() and me.traction<1:
+	if (r.port or r.vale) and not envelope.empty() and me.traction<1:
 		# Leave grip for braking and steering when crossing lanes on wet pavement.
 		lateral_speed*=me.traction*me.traction
 	me.lane=move_toward(me.lane,goal,lateral_speed/60.0)

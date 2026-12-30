@@ -20,6 +20,7 @@ vec3 weather_haze(vec3 col,vec3 wp,vec3 eye) {
 }
 uniform sampler2D base_tex;
 uniform bool textured=false;
+uniform bool meadow=false;
 uniform vec3 tint=vec3(1.);
 uniform float snowfall=0.;
 varying vec3 wp;
@@ -32,7 +33,14 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 void fragment(){
  vec3 col=COLOR.rgb;
- if(textured) col*=texture(base_tex,UV).rgb;
+ if(meadow){
+  float grain=texture(base_tex,UV).r;
+  float row=sin(wp.x*.68-wp.z*1.63);
+  vec2 slopes=normalize(wn).xz;
+  float diffuse=clamp(dot(slopes,vec2(.48,-.24)),-.17,.21);
+  col*=.53+grain*.94+smoothstep(.6,.8,col.r)*row*.083+diffuse;
+  col=mix(col,vec3(.39,.51,.50),.58*smoothstep(54.,446.,distance(wp,CAMERA_MATRIX[3].xyz)));
+ }else if(textured) col*=texture(base_tex,UV).rgb;
  float patch=.65*noise2(wp.xz*.29)+.35*noise2(wp.xz*1.41);
  float up=smoothstep(.25,.79,abs(normalize(wn).y));
  float amount=snowfall*up*smoothstep(.29,.68,patch+.11*up);

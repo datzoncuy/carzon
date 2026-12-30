@@ -38,8 +38,13 @@ func run():
 	profile.read_values(data)
 	expect(profile.car==2 and abs(profile.best[2]-38.91)<.001,"third car record")
 	yield(frame(),"completed")
-	tap("model2")
-	yield(frame(),"completed")
+	for car in [1,2]:
+		tap("next_car")
+		expect(app.carousel.active,"start carousel")
+		for _i in range(26): app.refresh(.05)
+		app.hud.update()
+		yield(frame(),"completed")
+		expect(app.cfg.car==car and not app.carousel.active,"commit carousel")
 	expect(app.cfg.car==2 and app.cars[2].visible and not app.cars[0].visible,"garage selection")
 	tap("lab")
 	var l=app.lab

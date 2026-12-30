@@ -1,6 +1,7 @@
 extends Reference
 const Lake=preload("res://road.gd")
 const Port=preload("res://velora.gd")
+const Vale=preload("res://vale_route.tres")
 var Road=Lake
 var free_drive=false
 var traction=1.0
@@ -52,6 +53,9 @@ var heat=0.0
 var accent=0.0
 var loaded=false
 var shifted=false
+var ignitions=0
+var ignition_ttl=0.0
+var fueled=0.0
 var requested_speed=0.0
 var drift = 0.0
 var yaw_rate = 0.0
@@ -62,6 +66,8 @@ var lane = 1.65
 func reset(t=0.0):
 	pos = Road.at(t,lane)
 	damage=0
+	ignition_ttl=0.0
+	fueled=0.0
 	rear_slip=0
 	burn=0
 	drift_load=0
@@ -102,10 +108,13 @@ func lock_angle():
 # Arcade flame envelope, independent of render cadence. The coast floor
 # requires a previous combustion event (a car placed on a slope stays cold).
 func exhaust(old_gear,gas):
+	ignition_ttl=max(0,ignition_ttl-STEP)
 	var moving=smoothstep(.01,.42,speed)
 	var demand=max(gas,drift_load*smoothstep(4,9,speed)) if handbrake else gas
 	drift_load=0.0
 	var work=clamp(rpm()/7800.0,.14,1.0)
+	var lift=fueled>.61 and demand<.24
+	fueled=demand
 	if moving==0 or brake or impact>0:
 		heat=0
 		burn=0
@@ -114,7 +123,12 @@ func exhaust(old_gear,gas):
 		shifted=false
 		return
 	loaded=moving>0 and demand>.05
-	if loaded and (shifted or old_gear!=gear()): accent=.13
+	var upshift=loaded and (shifted or old_gear<gear())
+	if upshift: accent=.13
+	if (lift or upshift) and ignition_ttl<=0 and speed>7 and heat>.46 and rpm()>2350:
+		ignitions+=1
+		ignition_ttl=.29+.027*((variant+ignitions)%5)
+		accent=.28 if lift else .19
 	shifted=false
 	accent=max(0,accent-STEP)
 	var fuel=sqrt(demand)*(.79+.21*work)
@@ -233,7 +247,7 @@ func step(gas,pedal,wheel):
 		burn=0
 		slide=0
 		drift=0
-		pos -= Vector3(cos(t),0,-sin(t))*(push+sign(push)*0.025)
+		pos -= (Road.normal(t) if Road==Vale else Vector3(cos(t),0,-sin(t)))*(push+sign(push)*0.025)
 		var error = wrapf(yaw-Road.direction(t),-PI,PI)
 		if abs(error)>PI/2:
 			error -= sign(error)*PI
@@ -281,6 +295,9 @@ func test_inputs(tempo=1.0):
 		var curve2=abs(wrapf(Road.direction(t+.09)-Road.direction(t),-PI,PI))
 		target=clamp(39-35*max(curve2,.72*curve),13,37)*tempo
 		if wrapf(t,0,TAU)>1.36 and wrapf(t,0,TAU)<1.7: target=min(target,17.0)
+	if Road==Vale:
+		var station=int(fposmod(t*Vale.N/TAU,Vale.N))%Vale.N
+		target=Vale.pace[station]*min(1.0,tempo)
 	target*=sqrt(traction)
 	requested_speed=target
 	return Vector3(clamp((target-speed)*0.85+0.26,0,1),clamp((speed-target)*0.6,0,1),clamp(atan(2*WHEELBASE*sin(error)/look)/lock_angle(),-1,1))

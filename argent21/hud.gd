@@ -1,35 +1,51 @@
 extends Control
 const REG=preload("res://art/Barlow-SemiBold.ttf")
 const BOLD=preload("res://art/BarlowCondensed-BoldItalic.ttf")
-const INK=Color("081321")
-const MILK=Color("eef6f5")
-const MUTE=Color("b3c7d4")
-const TEAL=Color("4affe0")
-const FIRE=Color("ff8256")
-const FOG=Color(0.025,0.05,0.09,0.82)
-const SOFT=Color(0.55,0.74,0.87,0.19)
+const INK=Color("09151e")
+const MILK=Color("f2f9fa")
+const MUTE=Color("b4c8d0")
+const TEAL=Color("37f3d7")
+const FIRE=Color("ff9369")
+const FOG=Color(.025,.064,.093,.88)
+const GLASS=Color(.018,.041,.059,.59)
+const SOFT=Color(.62,.82,.9,.22)
+const TILE=Color("162832")
 const MODELS=["VANTA R","ELARA GT","NIVRA S","AUREX X1","KAIRO DRS","RAVEX RS","BRAVON V8"]
 const LEVELS=["LEGACY","LOW","MEDIUM","HIGH","ULTRA"]
+const CATEGORY=["WARNA BODI","FINISH CAT","VELG","WARNA VELG","KALIPER","SAYAP","BODY KIT","TINGGI","KACA","NEON"]
 var g
 var fonts={}
+var styles={}
 var zones={}
 var held={}
+var pad=preload("res://touch_layout.gd").new()
+var route=preload("res://route_hud.gd").new()
+var category="paint"
+var page=0
+var parts
 var width=1200.0
 var k=1.0
-var m=50.0
+var m=38.0
 
 func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	layout()
+	g.plate_entry.add_stylebox_override("normal",style(TILE,SOFT))
+	g.plate_entry.add_stylebox_override("focus",style(TILE,TEAL))
+	g.plate_entry.add_color_override("font_color",MILK)
+	g.plate_entry.align=LineEdit.ALIGN_CENTER
 
-func layout():
-	var size=get_viewport_rect().size
+func layout(safe=null):
+	var screen=get_viewport_rect()
+	if safe==null and OS.get_name()=="Android": safe=OS.get_window_safe_area()
+	if safe is Rect2 and safe.intersects(screen): screen=screen.clip(safe)
+	var size=screen.size
 	k=min(size.y/600.0,size.x/920.0)
-	width=size.x/k
+	width=max(920.0,size.x/k)
 	rect_scale=Vector2.ONE*k
 	rect_size=Vector2(width,600)
-	rect_position=Vector2(0,(size.y-600*k)*0.5)
-	m=clamp(width*0.05,40,75)
+	rect_position=screen.position+Vector2(0,(size.y-600*k)*0.5)
+	m=clamp(width*.032,26,52)
 	update()
 
 func face(size,bold):
@@ -50,7 +66,7 @@ func slide_by(value):
 func txt(x,y,s,size,col=MILK,bold=false,align=0):
 	var font=face(size,bold)
 	var length=font.get_string_size(s).x/2
-	draw_set_transform(Vector2(dx+x-align*length*0.5,y),0,Vector2.ONE*0.5)
+	draw_set_transform(Vector2(dx+x-align*length*.5,y),0,Vector2.ONE*.5)
 	draw_string(font,Vector2.ZERO,s,col)
 	slide_by(dx)
 
@@ -60,16 +76,44 @@ func box(x,y,w,h,color):
 func panel(x,y,w,h,color,cut=10.0):
 	draw_colored_polygon(PoolVector2Array([Vector2(x+cut,y),Vector2(x+w,y),Vector2(x+w-cut,y+h),Vector2(x,y+h)]),color)
 
+# Reuse a small palette of rounded surfaces on every menu, including Lab.
+func style(color,edge):
+	if not styles.has(color): styles[color]={}
+	if not styles[color].has(edge):
+		var s=StyleBoxFlat.new()
+		s.bg_color=color
+		s.set_corner_radius_all(10)
+		s.corner_detail=4
+		s.border_color=edge
+		s.set_border_width_all(2 if edge==TEAL else 1)
+		styles[color][edge]=s
+	return styles[color][edge]
+
+func surface(x,y,w,h,color=FOG,edge=SOFT):
+	draw_style_box(style(color,edge),Rect2(x,y,w,h))
+
 func button(action,x,y,w,h,label,active=false,big=false):
 	zones[action]=Rect2(x,y,w,h)
 	var on=active or held.values().has(action)
-	panel(x,y,w,h,TEAL if on else FOG)
-	txt(x+w/2,y+h/2+(8 if big else 6),label,26 if big else 17,INK if on else MILK,big,1)
+	surface(x,y,w,h,TEAL if on else TILE,TEAL if on else SOFT)
+	var size=26 if big else 17
+	if face(size,big).get_string_size(label).x*.5>w-10: size-=2
+	txt(x+w/2,y+h/2+size*.33,label,size,INK if on else MILK,big,1)
+
+func chevron(c,d,length,col,line):
+	var step=Vector2(d*length*.48,0)
+	for side in [-1,1]:
+		draw_line(c+step,c-step+Vector2(0,length*side),col,line,true)
+
+func camera_icon(c,col):
+	draw_rect(Rect2(c-Vector2(15,9),Vector2(30,21)),col,false,2.7,true)
+	draw_arc(c+Vector2(0,1),6,0,TAU,18,col,2.5,true)
+	draw_line(c-Vector2(7,13),c+Vector2(7,-13),col,3,true)
 
 func logo():
-	for i in range(3): panel(m+i*11,36,16,24,TEAL,9)
-	txt(m+48,61,"CARZON",36,MILK,true)
-	txt(m+171,58,"/    "+g.MAPS[g.cfg.options.map],14,MUTE)
+	for i in range(3): panel(m+i*11,34,16,24,TEAL,9)
+	txt(m+47,59,"CARZON",36,MILK,true)
+	txt(m+167,56,"/    "+g.MAPS[g.cfg.options.map],15,MUTE)
 
 func _draw():
 	if not g: return
@@ -90,214 +134,347 @@ func _draw():
 			if g.orb.mix_in>0 or g.orb.full:
 				zones.clear()
 				if g.orb.full: g.orb.controls(self)
+		"photo": g.photo.draw_ui(self)
 		"setup": setup()
 		"custom":
-			if g.shop.editing():
-				var slide=(m+350)*(1-smoothstep(0,1,g.shop.panel))
-				g.plate_entry.rect_position.x=m+149-slide
-				g.paint_picker.rect_position.x=m-slide
-				slide_by(-slide)
-				custom()
-				slide_by(0)
-				if slide>0: zones.clear()
-				else: g.orb.controls(self)
-			else: custom()
+			var slide=(m+280)*(1-smoothstep(0,1,g.shop.panel)) if g.shop.editing() else 0
+			g.plate_entry.rect_position=Vector2(m+65-slide,400)
+			slide_by(-slide)
+			custom()
+			slide_by(0)
+			if slide>0: zones.clear()
+			else:
+				gallery()
+				if g.shop.editing(): g.orb.controls(self)
+		"coast": return
 		"results": results()
-		"pause","options": options()
-		_: play()
-	if g.cut>0: box(0,-100,width,800,Color(0.015,0.035,0.067,g.cut*2.9))
+		"pause","options":
+			if pad.editing:
+				box(-width,-600,width*3,1800,Color(.01,.025,.04,.63))
+				play()
+				pad.toolbar(self)
+			else: options()
+		"play","count": play()
+	if g.cut>0: box(-width,-600,width*3,1800,Color(.015,.035,.067,g.cut*2.9))
 	if g.dropped: txt(width/2,567,"Gagal menyimpan pengaturan",17,FIRE,false,1)
 	if g.qa!="" and g.qa!="profiles":
 		box(0,589,width,11,INK)
 		box(0,589,width*g.test_fraction(),11,TEAL)
 		txt(width/2,581,"TEST    %s    /    %s    /    %d FPS" % [g.driver,LEVELS[g.cfg.quality],Engine.get_frames_per_second()],14,MILK,false,1)
 
+func shade(w):
+	var deep=Color(.012,.033,.05,.95)
+	var clear=Color(.012,.033,.05,0)
+	box(-width,-600,width+w,1800,deep)
+	draw_polygon(PoolVector2Array([Vector2(w,-600),Vector2(w+211,-600),Vector2(w+211,1200),Vector2(w,1200)]),PoolColorArray([deep,clear,clear,deep]))
+	draw_polygon(PoolVector2Array([Vector2(w,448),Vector2(width+200,448),Vector2(width+200,652),Vector2(w,652)]),PoolColorArray([clear,clear,deep,deep]))
+
+func busy():
+	return g.carousel.active
+
 func garage():
-	var deep=Color(0.014,0.044,0.085,0.98)
-	var clear=Color(0.014,0.044,0.085,0)
-	var left=width*0.14
-	var right=width*0.54
-	var margin=rect_position.y/k
-	box(0,-margin,left,600+2*margin,deep)
-	draw_polygon(PoolVector2Array([Vector2(left,-margin),Vector2(right,-margin),Vector2(right,600+margin),Vector2(left,600+margin)]),PoolColorArray([deep,clear,clear,deep]))
-	draw_polygon(PoolVector2Array([Vector2(0,445),Vector2(width,445),Vector2(width,600+margin),Vector2(0,600+margin)]),PoolColorArray([clear,clear,deep,deep]))
+	shade(m+156)
 	logo()
-	button("hour",width-m-482,27,112,50,g.HOURS[g.cfg.daytime]+"   ›",true)
-	button("lab",width-m-363,27,194,50,"PERFORMANCE LAB")
-	button("options",width-m-162,27,162,50,"PENGATURAN")
+	var right=width-m
+	button("hour",right-507,20,108,54,g.HOURS[g.cfg.daytime]+"   ›")
+	button("lab",right-391,20,171,54,"PERFORMANCE LAB")
+	button("options",right-212,20,144,54,"PENGATURAN")
+	zones.photo=Rect2(right-60,20,60,54)
+	surface(right-60,20,60,54,FOG)
+	camera_icon(Vector2(right-30,47),TEAL)
+	if not OS.has_feature("player_edition"): button("studio",right-212,82,212,49,"DEVELOPER STUDIO   ›")
 	var id=g.cfg.car
-	txt(m,126,"MY GARAGE     /     0%d   —   07" % (id+1),16,TEAL)
-	txt(m,194,MODELS[id],63,MILK,true)
-	txt(m,226,["KUPE    /    SPORT","GRAND TOURER","RALLY    /    TURBO","MID ENGINE    /    SUPER","DRIFT    /    RWD","SPORT SEDAN    /    AWD","MUSCLE    /    V8"][id],17)
+	txt(m,142,"GARASI     /     0%d   —   07" % (id+1),17,TEAL)
+	txt(m,209,MODELS[id],63,MILK,true)
+	txt(m,241,["KUPE    /    SPORT","GRAND TOURER","RALLY    /    TURBO","MID ENGINE    /    SUPER","DRIFT    /    RWD","SPORT SEDAN    /    AWD","MUSCLE    /    V8"][id],17)
 	var v=g.race.player
 	for i in range(3):
-		var y=269+i*30
-		txt(m,y,["TENAGA","KEMUDI","GRIP"][i],14,MUTE)
+		var y=291+i*33
+		txt(m,y,["TENAGA","KEMUDI","GRIP"][i],15,MUTE)
 		var fraction=[v.POWER[id]/420.0,v.TURN[id]/.63,v.GRIP[id]/15][i]
-		for j in range(16): panel(m+97+j*11,y-10,10,8,TEAL if j/16.0<fraction else SOFT,2)
-	txt(m,367,"%s kW    /    %s Nm    /    %s kg"%[v.POWER[id],v.TORQUE[id],v.MASS[id]],16,MILK)
-	txt(m,401,"REKOR    "+(g.race.clock(g.cfg.personal()) if g.cfg.personal()>0 else "--:--.---"),16,MUTE)
-	var w=(width-2*m)/7
-	for i in range(7): button("model"+str(i),m+i*w,424,w-3,55,MODELS[i],id==i)
-	if not OS.has_feature("player_edition"): button("studio",width-m-228,88,228,47,"DEVELOPER STUDIO   ›")
-	button("custom",m,497,171,62,"CUSTOMIZE")
-	button("rotate",m+178,497,121,62,"PUTAR 45°")
-	button("explore",width-m-436,497,200,62,"FREE DRIVE",false,true)
-	button("quick",width-m-228,497,228,62,"QUICK RACE   ›",true,true)
+		box(m+85,y-9,145,6,SOFT)
+		box(m+85,y-9,145*fraction,6,TEAL)
+	txt(m,401,"%s kW    /    %s Nm    /    %s kg"%[v.POWER[id],v.TORQUE[id],v.MASS[id]],16)
+	txt(m,435,"REKOR    "+(g.race.clock(g.cfg.personal()) if g.cfg.personal()>0 else "--:--.---"),16,MUTE)
+	for i in range(2):
+		var x=m+253 if i==0 else right-55
+		zones[["prev_car","next_car"][i]]=Rect2(x,266,60,80)
+		surface(x+1,271,58,70,GLASS)
+		chevron(Vector2(x+30,306),-1 if i==0 else 1,15,MUTE if busy() else TEAL,5)
+	button("custom",m,503,153,64,"CUSTOMIZE",false,true)
+	button("rotate",m+162,503,126,64,"PUTAR 45°")
+	button("explore",right-413,503,191,64,"FREE DRIVE",false,true)
+	button("quick",right-213,503,213,64,"QUICK RACE   ›",true,true)
+	if busy(): zones.clear()
 
 func setup():
+	shade(m+235)
 	var o=g.cfg.options
 	var w=g.race.weather
-	box(0,0,414,600,FOG)
-	txt(m,68,"FREE DRIVE" if g.free else "QUICK RACE",46,MILK,true)
-	txt(m,103,MODELS[g.cfg.car]+"    /    "+("2.884 M" if o.map else "739 M"),17,TEAL)
-	var actions=["map","traffic" if g.free else "laps","difficulty","hour","climate","weather"]
-	var labels=[g.MAPS[o.map],("AI LALU LINTAS" if o.traffic else "SENDIRI") if g.free else "%d PUTARAN   /   6 MOBIL"%o.laps,"AI    /    "+g.race.Brain.LEVELS[o.difficulty],g.HOURS[g.cfg.daytime],"CUACA    /    "+w.MODES[o.climate],w.NAMES[o.weather] if o.climate!=1 else "ACAK SAAT MULAI"]
-	for i in range(6): button(actions[i],m,125+i*56,310,50,labels[i]+"    ›",i==0)
-	button("back",m,488,115,63,"KEMBALI")
-	button("start",m+119,488,191,63,"MULAI    ›",true,true)
+	txt(m,64,"FREE DRIVE" if g.free else "QUICK RACE",46,MILK,true)
+	txt(m,96,MODELS[g.cfg.car],18,TEAL)
+	var labels={"map":["SIRKUIT",g.MAPS[o.map]]}
+	if g.free: labels.traffic=["MOBIL AI","AKTIF" if o.traffic else "SENDIRI"]
+	else:
+		labels.laps=["PUTARAN",str(o.laps)]
+		labels.racers=["LAWAN",str(o.racers-1)]
+	if not g.free or o.traffic: labels.difficulty=["LEVEL AI",g.race.Brain.LEVELS[o.difficulty].to_upper()]
+	labels.hour=["WAKTU",g.HOURS[g.cfg.daytime]]
+	labels.climate=["CUACA",w.MODES[o.climate]]
+	if o.climate!=1: labels.weather=["KONDISI",w.NAMES[o.weather]]
+	var y=115
+	for key in labels:
+		zones[key]=Rect2(m,y,294,48)
+		surface(m,y,294,48,TILE)
+		txt(m+15,y+29,labels[key][0],15,MUTE)
+		txt(m+253,y+30,labels[key][1],18,MILK,false,2)
+		chevron(Vector2(m+272,y+24),1,7,TEAL,2.5)
+		y+=54
+	button("back",m,506,116,60,"KEMBALI")
+	button("start",m+124,506,170,60,"MULAI    ›",true,true)
+	var x=width-m-216
+	surface(x,20,216,163,FOG)
+	route.render(self,Vector2(x+108,114),Vector2(182,109),true)
+	txt(x+14,48,g.MAPS[o.map],20,MILK,true)
+	txt(x+202,47,"%.2f km"%(route.meters[route.SAMPLES]/1000),16,TEAL,false,2)
+	route.scenery(self,o.map)
 
 func custom():
-	box(0,0,m+334,600,FOG)
-	txt(m,63,"CUSTOMIZE",44,MILK,true)
-	txt(m,95,MODELS[g.cfg.car]+"     /     OTOMATIS DISIMPAN",15,TEAL)
-	var d=g.cfg.kits[g.cfg.car]
-	var keys=["finish","wheel","rim","caliper","spoiler","body","height","tint"]
-	var labels=["CAT","VELG","WARNA","KALIPER","SAYAP","KIT","TINGGI","KACA"]
-	for i in range(8):
-		var value=d.get(keys[i],0)
-		var label=["GLOSS","METAL","MATTE"][value] if i==0 else str(value)
-		button(keys[i],m+(i%2)*158,115+int(i/2)*60,154,54,labels[i]+"   /   "+label)
-	txt(m,386,"WARNA BODI",14,MUTE)
-	txt(m+152,386,"PLAT    /    7 KARAKTER",14,MUTE)
-	button("defaults",m,466,153,49,"RESET MOD")
-	button("rotate",m+159,466,153,49,"PUTAR 45°")
-	button("back",m,522,312,53,"SELESAI",true,true)
+	var keys=g.cfg.catalog.KEYS
+	shade(m+160)
+	txt(m,60,"CUSTOMIZE",42,MILK,true)
+	txt(m,90,MODELS[g.cfg.car]+"    /    AUTO SAVE",16,TEAL)
+	for i in range(keys.size()):
+		button(keys[i],m+(i%2)*124,107+int(i/2)*57,118,51,CATEGORY[i],keys[i]==category)
+	txt(m,430,"PLAT",17,MUTE)
+	button("defaults",m,462,118,49,"RESET MOD")
+	button("rotate",m+124,462,118,49,"PUTAR 45°")
+	button("back",m,519,242,57,"SELESAI",true,true)
+
+func slots():
+	return int(clamp(floor((width-2*m-418)/88),5,10))
+
+func choose(key):
+	var catalog=g.cfg.catalog
+	var kit=g.cfg.kits[g.cfg.car]
+	category=key
+	g.preview_neon=key=="neon"
+	page=max(0,int(catalog.ids(key,kit).find(catalog.selected(key,kit))/slots()))
+
+func gallery():
+	var c=g.cfg.catalog
+	var kit=g.cfg.kits[g.cfg.car]
+	var ids=c.ids(category,kit)
+	var selected=c.selected(category,kit)
+	var row=c.KEYS.find(category)
+	var n=slots()
+	var pages=int(ceil(float(ids.size())/n))
+	page=int(clamp(page,0,pages-1))
+	var w=126+n*88
+	var x=width-m-w
+	var y=455
+	surface(x,y,w,123,FOG)
+	var name=CATEGORY[row]+"     /     "+c.label(category,selected).to_upper()
+	if category=="neon": name+="    ·    PRATINJAU SORE / MALAM"
+	txt(x+18,y+29,name,17,TEAL)
+	txt(x+w-18,y+29,"%02d   /   %02d"%[page+1,pages],16,MUTE,false,2)
+	if pages>1:
+		for i in range(2):
+			var pos=x+6 if i==0 else x+w-58
+			zones[["earlier","later"][i]]=Rect2(pos,y+39,52,73)
+			chevron(Vector2(pos+26,y+76),-1 if i==0 else 1,13,TEAL,4)
+	if parts==null and ResourceLoader.exists("res://art/parts.png"): parts=load("res://art/parts.png")
+	for i in range(page*n,min(ids.size(),(page+1)*n)):
+		var id=ids[i]
+		var px=x+63+(i%n)*88
+		var py=y+42
+		var color=c.swatch(category,id,kit,g.cfg.car)
+		var active=selected==id
+		zones["part"+str(id)]=Rect2(px,py,82,68)
+		surface(px,py,82,68,TEAL if active else TILE,TEAL if active else SOFT)
+		if color!=null:
+			surface(px+4,py+4,74,60,color,INK)
+			if id==0 or id<0:
+				surface(px+6,py+17,70,34,FOG)
+				txt(px+41,py+39,c.label(category,id).to_upper(),14,MILK,false,1)
+		elif parts:
+			draw_texture_rect_region(parts,Rect2(px+4,py+5,74,58),Rect2(i*120,row*84,120,84))
+		else: txt(px+41,py+40,c.label(category,id),14,INK if active else MILK,false,1)
+
+func select_item(key):
+	if g.plate_entry.has_focus(): g.plate_entry.release_focus()
+	if key in g.cfg.catalog.KEYS: choose(key)
+	elif key in ["earlier","later"]:
+		var count=g.cfg.catalog.ids(category,g.cfg.kits[g.cfg.car]).size()
+		page=posmod(page+(1 if key=="later" else -1),int(ceil(float(count)/slots())))
+	elif key.begins_with("part"): g.select_part(category,int(key.substr(4)))
+	else:
+		if key=="defaults": page=0
+		g.command(key)
+	zones.clear()
+	update()
 
 func options():
-	box(-width,-600,width*3,1800,Color(0.01,0.02,0.04,0.6))
+	box(-width,-600,width*3,1800,Color(.01,.02,.04,.52))
 	var x=width/2
-	box(x-337,44,674,514,INK)
-	box(x-337,44,674,4,TEAL)
-	txt(x-304,112,"JEDA" if g.state=="pause" else "PENGATURAN",45,MILK,true)
-	txt(x+302,103,g.driver+"   /   TARGET "+str(Engine.target_fps)+" FPS",16,TEAL,false,2)
-	txt(x-300,150,"GRAFIS    /    %d × %d" % [g.world.size.x,g.world.size.y],15,MUTE)
-	for i in range(5): button("q"+str(i),x-300+i*121,169,116,53,LEVELS[i],g.cfg.quality==i)
-	button("adaptive",x-300,241,293,52,"ADAPTIF     "+("ON" if g.cfg.adaptive else "OFF"))
-	button("mute",x+4,241,295,52,"AUDIO     "+("OFF" if g.cfg.muted else "ON"))
-	if g.state=="pause":
-		button("restart",x-300,311,600,54,"ULANGI BALAPAN")
-		button("garage",x-300,382,600,54,"KEMBALI KE GARASI")
+	var paused=g.state=="pause"
+	var o=g.cfg.options
+	surface(x-379,20,758,560,INK)
+	txt(x-352,79,"JEDA" if paused else "PENGATURAN",43,MILK,true)
+	txt(x+352,69,"%s    /    %d × %d    /    %d FPS"%[g.driver,g.world.size.x,g.world.size.y,Engine.target_fps],17,TEAL,false,2)
+	txt(x-352,114,"GRAFIS",16,MUTE)
+	for i in range(5): button("q"+str(i),x-352+i*142,128,136,54,LEVELS[i],g.cfg.quality==i)
+	button("adaptive",x-352,192,231,52,"ADAPTIF     "+("ON" if g.cfg.adaptive else "OFF"))
+	button("fps",x-114,192,230,52,"TARGET FPS    /    "+["PROFIL","30","60","90","120"][o.fps])
+	button("mute",x+123,192,231,52,"AUDIO     "+("OFF" if g.cfg.muted else "ON"))
+	if paused:
+		txt(x-352,291,g.MAPS[o.map]+"    /    "+MODELS[g.cfg.car],17,MUTE)
+		button("restart",x-352,310,705,58,"ULANGI SESI" if g.free else "ULANGI BALAPAN")
+		button("garage",x-352,377,705,58,"KEMBALI KE GARASI")
 	else:
-		var o=g.cfg.options
+		txt(x-352,281,"KONTROL DAN SUARA",16,MUTE)
 		var actions=["control","manual","camera","volume","sensitivity","deadzone","wheel_side","calibrate"]
-		var labels=[g.CONTROLS[o.control],"MANUAL" if o.manual else "OTOMATIS",g.CAMERAS[o.camera],"VOL  %d%%"%(o.volume*20),"SENS   %d"%(o.sensitivity+1),"ZONA   %d"%o.deadzone,"POS   %d"%(o.wheel_side+1),"KALIBRASI"]
-		for j in range(8): button(actions[j],x-300+(j%4)*151,309+int(j/4)*57,146,51,labels[j])
-		button("assist",x-300,421,295,48,"AUTO GAS    /    "+["OFF","60%","82%","100%"][o.assist],o.assist>0)
-		button("fps",x+4,421,295,48,"TARGET FPS    /    "+["PROFIL","30","60","90","120"][o.fps])
-		txt(x-299,492,"REM ditahan untuk mundur. GAS untuk maju lagi. Target FPS mengikuti batas HP.",14,MUTE)
-	button("back",x-300,499,600,49,"LANJUT" if g.state=="pause" else "KEMBALI",true,true)
+		var labels=[g.CONTROLS[o.control],"MANUAL" if o.manual else "OTOMATIS",g.CAMERAS[o.camera],"VOLUME   %d%%"%(o.volume*20),"SENSITIVITAS   %d"%(o.sensitivity+1),"ZONA MATI   %d"%o.deadzone,"SETIR   /   POS   %d"%(o.wheel_side+1),"KALIBRASI"]
+		for j in range(8): button(actions[j],x-352+(j%4)*178,295+int(j/4)*59,171,52,labels[j])
+		button("assist",x-352,414,705,49,"AUTO GAS    /    "+["OFF","60%","82%","100%"][o.assist],o.assist>0)
+		txt(x-352,488,"Tahan REM untuk mundur. Tekan GAS untuk maju. Batas FPS mengikuti perangkat.",16,MUTE)
+	button("controller",x-352,501,350,57,"CUSTOMIZE CONTROLLER")
+	button("back",x+5,501,348,57,"LANJUT" if paused else "KEMBALI",true,true)
 
 func results():
-	box(-width,-600,width*3,1800,Color(0.01,0.032,0.05,0.59))
-	var x=width/2
-	var won=g.race.leading()
-	var color=TEAL if won else FIRE
-	box(x-301,64,602,467,INK)
-	box(x-301,64,602,4,color)
-	txt(x,116,g.MAPS[g.cfg.options.map]+"    /    "+MODELS[g.cfg.car],17,color,false,1)
-	txt(x,212,"JUARA 1" if won else "POSISI %d"%g.race.rank_of(0),90,MILK,true,1)
-	txt(x,267,g.race.clock(g.race.times[0]),42,color,true,1)
-	txt(x,306,"%d LAP   /   %d GERBANG   /   PENALTI +%d dtk"%[g.race.rounds,g.race.gates[0],g.race.penalty],16,MUTE,false,1)
-	txt(x,358,"REKOR BARU" if g.record else "REKOR PRIBADI",15,MUTE,false,1)
-	txt(x,398,g.race.clock(g.cfg.personal()) if g.cfg.personal()>0 else "--:--.---",32,MILK,true,1)
-	button("garage",x-256,433,247,62,"GARASI",false,true)
-	button("restart",x+5,433,250,62,"BALAP LAGI",true,true)
+	var r=g.race
+	var x=m+24
+	var rank=g.finish_rank if g.finish_rank else r.rank_of(0)
+	var lap=r.lap_times[0].min() if not r.lap_times[0].empty() else 0
+	surface(m,24,412,552,FOG)
+	txt(x,62,g.MAPS[g.cfg.options.map]+"     /     %d LAP"%r.rounds,17,MUTE)
+	txt(x,129,"JUARA 1" if rank==1 else "POSISI %d"%rank,57,MILK,true)
+	txt(x+362,125,r.clock(r.times[0]),37,TEAL,true,2)
+	txt(x,162,"LAP TERBAIK",15,MUTE)
+	txt(x+362,162,r.clock(lap) if lap else "—",19,MILK,false,2)
+	txt(x,189,"REKOR BARU" if g.record else "REKOR PRIBADI",15,TEAL if g.record else MUTE)
+	txt(x+362,189,r.clock(g.cfg.personal()) if g.cfg.personal()>0 else "—",19,MILK,false,2)
+	txt(x,216,"%d GERBANG    /    PENALTI +%d dtk"%[r.gates[0],r.penalty],15,MUTE)
+	box(x,236,362,1,SOFT)
+	for i in range(r.count):
+		var place=rank if i==0 else r.rank_of(i)
+		var y=271+(place-1)*38
+		var color=TEAL if i==0 else MILK
+		if i==0: surface(x-8,y-25,380,35,TILE,TEAL)
+		txt(x+4,y,"%02d"%place,17,color)
+		txt(x+47,y,MODELS[r.grid[i].variant]+("   ·   ANDA" if i==0 else ""),18,color)
+		txt(x+358,y,r.clock(r.times[i]) if r.times[i]>0 else "DI LINTASAN",18,color if r.times[i]>0 else MUTE,false,2)
+	button("garage",x,495,142,57,"GARASI",false,true)
+	button("restart",x+151,495,211,57,"BALAP LAGI",true,true)
+
+func drive_button(key,rect):
+	var p=rect.position
+	var size=rect.size
+	var c=p+size*.5
+	var on=held.values().has(key) or (pad.editing and key==pad.selected)
+	var ink=INK if on else MILK
+	var accent=INK if on else TEAL
+	var d=min(size.x,size.y)
+	zones[key]=rect
+	if key=="wheel":
+		draw_circle(c,d*.49,GLASS)
+		draw_arc(c,d*.44,0,TAU,48,TEAL if on else MILK,6,true)
+		for j in range(3): draw_line(c,c+Vector2.DOWN.rotated(-g.wheel_input*1.6+j*TAU/3)*d*.44,MILK,7,true)
+		draw_circle(c,d*.09,TEAL)
+		return
+	surface(p.x,p.y,size.x,size.y,TEAL if on else GLASS,MILK if on else SOFT)
+	match key:
+		"left","right": chevron(c,1 if key=="right" else -1,d*.18,ink,d*.055)
+		"gas","brake":
+			var gas=key=="gas"
+			var y=c.y-size.y*.08
+			for i in range(2):
+				var point=Vector2(c.x,y-i*d*.14)
+				if gas:
+					for sign_x in [-1,1]: draw_line(point,point+Vector2(sign_x*d*.14,d*.09),accent,4,true)
+				else: draw_line(point-Vector2(d*.13,0),point+Vector2(d*.13,0),INK if on else FIRE,4,true)
+			txt(c.x,c.y+size.y*.25,pad.NAMES[key],int(d*.25),ink,true,1)
+		"assist":
+			var level=g.cfg.options.assist
+			txt(c.x,c.y+5,"AUTO GAS  "+["OFF","60%","82%","100%"][level],int(min(17,size.x*.125)),accent if level else ink,false,1)
+		"pause":
+			for i in [-1,1]: draw_line(c+Vector2(i*5,-10),c+Vector2(i*5,10),ink,5,true)
+		"cam": camera_icon(c,ink)
+		"reset":
+			draw_arc(c,12,-PI*.6,PI,22,ink,2.8,true)
+			for i in [-1,1]: draw_line(c+Vector2(-12,-3),c+Vector2(-12+i*6,3),ink,2.8,true)
+		"up","down": txt(c.x,c.y+10,"+" if key=="up" else "−",33,ink,true,1)
+		_: txt(c.x,c.y+6,pad.NAMES[key],int(min(21,size.x*.24)),ink,true,1)
 
 func play():
-	if g.shop.state in ["opening","ready"]:
-		txt(width*.5,131,"A1   /   LURUSKAN MOBIL   ·   < 20 KM/J",18,TEAL,true,1)
-	if g.shop.state=="outside" and g.shop.inhibit and g.shop.frame.origin.distance_to(g.race.player.pos)<12:
-		txt(width*.5,131,"A1    ·    GAS UNTUK MASUK LAGI    /    REM UNTUK MUNDUR",17,TEAL,true,1)
 	var race=g.race
 	var v=race.player
 	var x=width/2
-	panel(m,24,254,81,FOG)
 	var o=g.cfg.options
-	txt(m+21,57,"FREE" if g.free else "P%d / %d"%[race.rank_of(0),race.count],27,TEAL,true)
-	txt(m+110,55,g.MAPS[o.map] if g.free else "LAP  %d / %d"%[1+int(race.gates[0]/race.SECTORS),race.rounds],15)
-	txt(m+21,92,"%d m"%v.distance if g.free else race.clock(race.elapsed()-race.laps_start[0]),29,MILK,true)
-	minimap(race)
-	button("cam",width-m-261,24,82,56,"CAM")
-	button("reset",width-m-173,24,94,56,"RESET")
-	button("pause",width-m-72,24,72,56,"II",false,true)
-	panel(x-127,29,254,44,FOG)
-	var next=(race.gates[0]+1)%race.SECTORS
-	var dist=max(0,(race.gates[0]+1)*TAU/race.SECTORS-race.current[0])*g.R.radius(g.R.angle(v.pos))
-	txt(x,58,race.weather.NAMES[race.weather.index] if g.free else ("FINIS" if next==0 else "CP  %02d"%next)+"   /   ~%d m"%dist,19,TEAL,false,1)
-	box(x-113,71,226,3,SOFT)
-	box(x-113,71,226*clamp(race.current[0]/(TAU*race.rounds),0,1),3,TEAL)
-	if o.control==1:
-		var hub=Vector2(m+94+o.wheel_side*60,464)
-		zones.wheel=Rect2(hub-Vector2.ONE*94,Vector2.ONE*188)
-		draw_circle(hub,92,FOG)
-		draw_arc(hub,79,0,TAU,42,TEAL,6,true)
-		for j in range(3): draw_line(hub,hub+Vector2.DOWN.rotated(-g.wheel_input*1.6+j*TAU/3)*77,MILK,7,true)
-	elif o.control==2 and g.tilt_ok:
-		button("calibrate",m,470,175,60,"KALIBRASI")
-	else:
-		for i in range(2):
-			var pos=m+i*115
-			var id="left" if i==0 else "right"
-			zones[id]=Rect2(pos,437,105,115)
-			var active=held.values().has(id)
-			panel(pos,437,105,115,TEAL if active else FOG)
-			var d=1 if i==0 else -1
-			for s in [-1,1]: draw_line(Vector2(pos+52-d*10,493),Vector2(pos+52+d*12,493+s*22),INK if active else MILK,6,true)
-	if v.manual:
-		button("down",width-m-224,337,101,57,"−",false,true)
-		button("up",width-m-116,337,116,57,"+",false,true)
-	if g.mode in [1,2] and race.weather.values[1]>.25 and not (race.port and g.R.tunnel(g.R.angle(v.pos))):
-		for i in [-1,1]:
-			var root=Vector2(x+i*126,529)
-			draw_line(root,root+Vector2.UP.rotated(1.2*sin(race.ticks*.097))*240,INK,4,true)
-	if g.qa=="":
-		button("assist",width-m-175,88,175,44,"AUTO GAS  "+["OFF","60%","82%","100%"][o.assist],o.assist>0)
-	button("drift",width-m-334,320 if width<1020 else 391,97,68,"DRIFT",held.values().has("drift"))
-	button("brake",width-m-228,437,103,115,"REM / R")
-	button("gas",width-m-116,403,116,149,"GAS",false,true)
-	if held.values().has("gas"): box(width-m-112,544,85,3,MILK)
-	box(width-m-108,540,85,4,TEAL)
-	box(width-m-221,540,80,4,FIRE)
-	panel(x-124,458,248,96,FOG)
-	txt(x-11,527,"%03d" % int(abs(v.speed)*3.6),72,MILK,true,1)
-	txt(x-94,514,"R" if v.gear()<0 else str(v.gear()),33,TEAL,true,1)
-	txt(x+54,517,"KM/H",14,MUTE)
-	for i in range(25): box(x-109+i*8.2,537,7,5,(FIRE if i>20 else TEAL) if i/25.0<v.rpm()/7400.0 else SOFT)
+	pad.sync(self)
+	surface(m,20,192,65,FOG)
+	txt(m+14,61,"FREE" if g.free else "P%d / %d"%[race.rank_of(0),race.count],27,TEAL,true)
+	txt(m+179,47,g.MAPS[o.map] if g.free else "LAP  %d / %d"%[min(race.rounds,1+int(race.gates[0]/race.SECTORS)),race.rounds],15,MILK,false,2)
+	txt(m+179,72,"%d m"%v.distance if g.free else race.clock(race.elapsed()-race.laps_start[0]),23,MILK,true,2)
+	surface(m,93,145,114,GLASS)
+	route.render(self,Vector2(m+72.5,150),Vector2(119,93),false)
+	if not pad.editing:
+		surface(x-105,20,210,48,FOG)
+		var next=(race.gates[0]+1)%race.SECTORS
+		var dist=max(0,route.distance_at((race.gates[0]+1)*TAU/race.SECTORS)-route.distance_at(race.current[0]))
+		txt(x,50,race.weather.NAMES[race.weather.index] if g.free else ("FINIS" if next==0 else "CP  %02d"%next)+"   /   ~%d m"%dist,18,TEAL,false,1)
+		if not g.free: box(x-94,65,188*clamp(race.current[0]/(TAU*race.rounds),0,1),3,TEAL)
+		if g.mode in [1,2] and race.weather.values[1]>.25 and not (race.port and g.R.tunnel(g.R.angle(v.pos))):
+			for i in [-1,1]:
+				var root=Vector2(x+i*126,529)
+				draw_line(root,root+Vector2.UP.rotated(1.2*sin(race.ticks*.097))*240,INK,4,true)
+	for key in pad.areas:
+		if key=="assist" and g.qa!="": continue
+		if not pad.editing:
+			if o.control==2 and ((key in ["left","right"] and g.tilt_ok) or (key=="calibrate" and not g.tilt_ok)): continue
+			if key in ["down","up"] and not v.manual: continue
+		drive_button(key,pad.areas[key])
+	surface(x-99,498,198,77,FOG)
+	txt(x-7,552,"%03d"%int(abs(v.speed)*3.6),57,MILK,true,1)
+	txt(x-77,542,"R" if v.gear()<0 else str(v.gear()),30,TEAL,true,1)
+	txt(x+41,542,"KM/H",15,MUTE)
+	for i in range(22): box(x-86+i*7.9,560,6,5,(FIRE if i>18 else TEAL) if i/22.0<v.rpm()/7400.0 else SOFT)
+	if pad.editing: return
 	if g.state=="count":
 		txt(x,264,str(int(ceil(g.countdown/60.0))),122,MILK,true,1)
+	elif g.shop.state in ["opening","ready"]:
+		txt(x,131,"A1   /   LURUSKAN MOBIL   ·   < 20 KM/J",18,TEAL,true,1)
+	elif g.shop.state=="outside" and g.shop.inhibit and g.shop.frame.origin.distance_to(v.pos)<12:
+		txt(x,131,"A1    ·    GAS UNTUK MASUK LAGI    /    REM UNTUK MUNDUR",17,TEAL,true,1)
 	elif g.message!="" or race.wrong_way:
-		panel(x-154,113,308,48,FOG)
-		txt(x,146,"SALAH ARAH" if race.wrong_way else g.message,24,FIRE if race.wrong_way else TEAL,true,1)
+		surface(x-154,96,308,48,FOG)
+		txt(x,129,"SALAH ARAH" if race.wrong_way else g.message,24,FIRE if race.wrong_way else TEAL,true,1)
 
 func touch(id,position,pressed,drag=false):
 	held.erase(id)
 	var p=(position-rect_position)/k
-	if g.shop.locked() and g.state=="play": return
+	if pad.editing:
+		pad.touch(self,id,p,pressed,drag)
+		update()
+		return
+	if busy() or (g.shop.locked() and g.state=="play"): return
 	if g.qa=="" and not g.recording and g.orb.touch(g,id,p,pressed,drag): return
 	if not pressed or not g.qa in ["","lab"] or g.recording: return
 	for key in zones:
 		if not zones[key].has_point(p): continue
-		if key=="wheel" and g.state!="custom":
+		if g.state=="custom":
+			if not drag: select_item(key)
+		elif key=="wheel":
 			held[id]=key
-			g.wheel_input=clamp((zones[key].position.x+94-p.x)/72.0,-1,1)
+			var r=zones[key]
+			g.wheel_input=clamp((r.position.x+r.size.x*.5-p.x)/(r.size.x*.38),-1,1)
 		elif key in ["left","right","gas","brake","drift"]:
 			held[id]=key
-		elif not drag:
-			g.command(key)
+		elif not drag: g.command(key)
 		return
 
 func axes():
+	if pad.editing: return Vector3.ZERO
 	var a=held.values()
 	var o=g.cfg.options
 	var steer=0.0
@@ -311,35 +488,3 @@ func axes():
 			g.tilt_value=lerp(g.tilt_value,clamp(raw,-1,1),.22)
 			steer=g.tilt_value
 	return Vector3(float(a.has("gas") or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)),float(a.has("brake") or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)),steer+float(a.has("left") or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))-float(a.has("right") or Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)))
-
-var map_points=PoolVector2Array()
-var map_id=-1
-func minimap(r):
-	var c=Vector2(m+74,186)
-	var scale_map=.12 if r.port else .454
-	if map_id!=int(r.port):
-		map_id=int(r.port)
-		map_points=PoolVector2Array()
-		for j in range(129):
-			var p=r.R.at(j*TAU/128)
-			map_points.append(Vector2(p.x,p.z)*scale_map)
-	draw_circle(c,69,Color(.01,.04,.08,.64))
-	draw_set_transform(c,0,Vector2.ONE)
-	draw_polyline(map_points,MUTE,2,true)
-	if r.port and g.free:
-		var d=r.R.PLAN
-		var axes=Vector2(scale_map,-scale_map)
-		draw_arc(d.ring*axes,19*scale_map,0,TAU,18,TEAL,1.4,true)
-		for j in range(0,d.route.size()-1,4):
-			var pt=d.route[min(j+4,d.route.size()-1)]
-			draw_line(d.route[j]*axes,pt*axes,TEAL,1.6)
-		draw_line(Vector2(429,117)*axes,Vector2(d.AISLE,117)*axes,TEAL,1.5)
-		draw_line(Vector2(d.AISLE,91)*axes,Vector2(d.AISLE,136)*axes,TEAL,1.5)
-		for t in r.R.EXITS:
-			var p=r.R.at(t)
-			var q=r.R.at(t,-48)
-			draw_line(Vector2(p.x,p.z)*scale_map,Vector2(q.x,q.z)*scale_map,TEAL,2)
-	for i in range(r.count-1,-1,-1):
-		var p=r.grid[i].pos
-		draw_circle(Vector2(p.x,p.z)*scale_map,4 if i==0 else 2.6,TEAL if i==0 else FIRE)
-	slide_by(0)

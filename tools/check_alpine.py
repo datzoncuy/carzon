@@ -7,7 +7,7 @@ parser.add_argument("revision")
 arg=parser.parse_args()
 out=root/"build"/"p21"/("r"+arg.revision)
 out.mkdir(exist_ok=True,parents=True)
-ledger="ASSETS_P38.csv"
+ledger="ASSETS_P39.csv"
 with (root/"docs"/ledger).open(encoding="utf-8-sig") as stream:
     rows=list(csv.DictReader(stream))
 for row in rows:
@@ -18,7 +18,7 @@ records=[]
 for edition in ("PLAYER","DEVELOPER"):
  for driver in ("GLES2","GLES3"):
     label=edition+"-"+driver
-    apk=root/"build"/f"CARZON-P38-{label}-arm64-unsigned.apk"
+    apk=root/"build"/f"CARZON-P39-{label}-arm64-unsigned.apk"
     sha=hashlib.sha256(apk.read_bytes()).hexdigest()
     assert sha==Path(str(apk)+'.sha256').read_text().split()[0]
     with zipfile.ZipFile(apk) as z:
@@ -41,8 +41,9 @@ for edition in ("PLAYER","DEVELOPER"):
         for script in ['lab','lab_ui','alpine','coach','valley','lab_store','metrics','visual_pose','lighthouse','harbor','climate','velora','rival','vehicle','race','studio','inspector_collision','inspector_store','report_zip','lightfield','pace','driver','skids']:
             assert 'assets/'+script+'.gdc' in files,script
         assert not any(p.endswith(('.pem','.key','.keystore','.jks','.p12','.env')) or p.startswith('assets/tests/') for p in files)
-        for name in ('elara','vanta','nivra','wind','gravel','bump','motor','aurex','kairo','ravex','bravon','surf','rain','turbo'):
-            assert z.read('assets/art/'+name+'.raw')==(root/'argent21/art'/(name+'.raw')).read_bytes()
+        assert z.read('assets/vale_route.tres')==(root/'argent21/vale_route.tres').read_bytes()
+        for clip in (root/'argent21/art').glob('*.raw'):
+            assert z.read('assets/art/'+clip.name)==clip.read_bytes()
         for name in ('Godot-LICENSE.txt','Godot-COPYRIGHT.txt','Barlow-OFL.txt'):
             assert z.read('assets/licenses/'+name)==(root/'argent21/licenses'/name).read_bytes()
         for name in sorted(p for p in files if p.endswith('.stex')):
@@ -61,16 +62,16 @@ for edition in ("PLAYER","DEVELOPER"):
                     x,y=max(1,x//2),max(1,y//2)
                 assert len(b)==20+size,(asset,len(b),size)
             else:
-                assert asset in ('canopy.png','cloth.png','shade.png','coast.png','plume.png','frond.png')
+                assert asset in ('canopy.png','cloth.png','shade.png','coast.png','plume.png','frond.png','parts.png','routes.png')
             records.append((label,asset,w,h,'ETC' if etc else 'StreamTexture',flags,hex(fmt),len(b)))
         actual={r[1] for r in records if r[0]==label and r[4]=='StreamTexture'}
-        assert actual=={'coast.png','plume.png','frond.png','shade.png','cloth.png','canopy.png'},(label,actual)
+        assert actual=={'coast.png','plume.png','frond.png','shade.png','cloth.png','canopy.png','parts.png','routes.png'},(label,actual)
         assert sum(r[4]=='ETC' and r[0]==label for r in records)==12
         print(label,sha,apk.stat().st_size)
 for edition in ('PLAYER','DEVELOPER'):
     for driver in ('GLES2','GLES3'):
         label=edition+'-'+driver
-        assert len([r for r in records if r[0]==label])==18,label
+        assert len([r for r in records if r[0]==label])==20,label
 with (out/'apk-textures.csv').open('w',newline='') as f:
     w=csv.writer(f)
     w.writerow(("driver","asset","width","height","container","flags","format","bytes"))

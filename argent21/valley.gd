@@ -167,7 +167,7 @@ func set_time(index):
 	hour=index
 	beacon.light(hour)
 	alpine.set_time(hour)
-	lake.set_shader_param("lantern",Vector3(0,-500,0) if city else beacon.origin)
+	lake.set_shader_param("lantern",Vector3(0,-500,0) if map_id!=0 else beacon.origin)
 	tint=[Vector3(1.1,.928,.817),Vector3(1,.997,.994),Vector3(1.055,.714,.535),Vector3(.34,.405,.565)][index]
 	var fog=[Color("f6dcc2"),Color("b2cddb"),Color("e4a07c"),Color("203955")][index]
 	environment.ambient_light_color=[Color("ffe7d2"),Color("deebff"),Color("edb597"),Color("a3c4ff")][index]
@@ -400,13 +400,15 @@ func _sign(mesh,t):
 		mesh.quad(pos-x*0.46,pos-x*0.05,pos+x*0.43+UP*s*0.56,pos+x*0.02+UP*s*0.56,Color("1a222c"))
 
 func configure(driver,tier):
+	if quality!=tier: last_lod=Vector3(999,999,999)
+	quality=tier
 	gl3=driver=="GLES3"
 	var lit=gl3 and tier>=2
 	asphalt.set_shader_param("lit",lit)
 	asphalt.set_shader_param("grade",float(tier))
 	fir.set_shader_param("wind",0.25+0.22*tier)
 	sunlight.directional_shadow_max_distance=[24,32,39,52,62][tier]
-	for item in extra: item.visible=not city and tier>=2
+	for item in extra: item.visible=map_id==0 and tier>=2
 	environment.fog_enabled=tier>0
 	sunlight.shadow_enabled=lit and tier>=3 and hour!=3
 	sunlight.visible=lit
@@ -569,6 +571,9 @@ func _crest(t,j):
 func update_lod(eye,tier):
 	sky.translation=Vector3(eye.x,eye.y-0.5,eye.z)
 	if city: return
+	if map_id==2:
+		vale.update_lod(eye,tier)
+		return
 	if eye.distance_squared_to(last_lod)<2.25 and quality==tier: return
 	beacon.lod(eye,tier)
 	alpine.update_lod(eye,tier)
@@ -590,25 +595,41 @@ var water_node
 var precipitation=CPUParticles.new()
 var last_weather=-1.0
 var last_amount=-1
-func select_map(enabled):
-	if city==enabled: return
-	city=enabled
-	if not port:
-		port=preload("res://harbor.gd").new()
-		port.parking_seed=parking_seed
+var map_id=0
+var vale
+var vale_lighting=LightField.new()
+func select_map(index):
+	if map_id==int(index): return
+	map_id=int(index)
+	city=map_id==1
+	if local_nodes.empty():
 		for child in get_children():
 			if child is Spatial and not child in [sky,water_node,sunlight,precipitation,light_root,banks]: local_nodes.append(child)
+	if city and not port:
+		port=preload("res://harbor.gd").new()
+		port.parking_seed=parking_seed
 		add_child(port)
 		port.build(asphalt,lake)
 		port_lighting.build(port.fixtures,650.0)
-	for child in local_nodes: child.visible=not city
-	port.visible=city
+	if map_id==2 and not vale:
+		vale=preload("res://vale.gd").new()
+		add_child(vale)
+		vale.build(self)
+		panels.append(vale.field)
+		vale.field.set_shader_param("tint",tint)
+		vale_lighting.build(vale.fixtures,870.0)
+		configure("GLES3" if gl3 else "GLES2",quality)
+	for child in local_nodes: child.visible=map_id==0 and (quality>=2 or not child in extra)
+	if port: port.visible=city
+	if vale: vale.visible=map_id==2
+	water_node.visible=map_id!=2
 	last_lod=Vector3(999,999,999)
 	last_weather=-1.0
 	last_snow=-1.0
+	asphalt.set_shader_param("vale",map_id==2)
 	asphalt.set_shader_param("city",city)
 	lake.set_shader_param("city",city)
-	lake.set_shader_param("lantern",Vector3(0,-500,0) if city else beacon.origin)
+	lake.set_shader_param("lantern",Vector3(0,-500,0) if map_id!=0 else beacon.origin)
 	_refresh_light_materials()
 
 func _lake_illumination():
@@ -654,7 +675,7 @@ func _lake_illumination():
 	standards.emit(self,flat)
 	glowing.emit(self,bulbs)
 func _refresh_light_materials():
-	var field=port_lighting if city else lake_lighting
+	var field=vale_lighting if map_id==2 else (port_lighting if city else lake_lighting)
 	if not field.map_texture: return
 	var amount=[0.0,0.0,.24,1.0][hour]
 	var supported=["tarmac.shader","winter.shader","forest.shader","ridge.shader","range.shader","port.shader","port_leaf.shader","water.shader"]
@@ -671,11 +692,11 @@ func _update_dynamic_lights(eye,tier):
 	if hour<2:
 		for spot in dynamic_lights: spot.visible=false
 		return
-	if last_light_eye.distance_squared_to(eye)<16.0 and last_light_hour==hour and previous_light_map==int(city): return
+	if last_light_eye.distance_squared_to(eye)<16.0 and last_light_hour==hour and previous_light_map==map_id: return
 	last_light_eye=eye
 	last_light_hour=hour
-	previous_light_map=int(city)
-	var field=port_lighting if city else lake_lighting
+	previous_light_map=map_id
+	var field=vale_lighting if map_id==2 else (port_lighting if city else lake_lighting)
 	var ranked=[]
 	# A handful of actual SpotLights illuminate lit material path. The authored field
 	# supplies stable far and GLES2 coverage without light-per-lamp draw explosion.
@@ -760,7 +781,7 @@ func move_banks(eye,amount,under,time):
 	if not banks.visible: return
 	# Shore layer at sea level and a broader inversion in the lake valley.
 	# The player can look down on it from a bridge or in Inspector.
-	var level=clamp(eye.y-1.8,6.0,18.0)
+	var level=clamp(eye.y-1.8,6.0,51.0 if map_id==2 else 18.0)
 	if city:
 		var port_road=preload("res://velora.gd")
 		level=lerp(3.6,port_road.height(port_road.angle(eye)),1.0-smoothstep(30,105,abs(port_road.lateral(eye))))

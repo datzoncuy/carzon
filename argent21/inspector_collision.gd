@@ -14,20 +14,22 @@ func index_scene(world,valley,city):
 	root.name="InspectionCollision"
 	world.add_child(root)
 	# Traversal order from authored generator is stored as a batch locator, not a per-prop ID.
-	if city:
+	if map_id==2:
+		walk(valley.vale,"vale",valley)
+	elif map_id==1:
 		walk(valley.port.bay,"port-workshop",valley)
 		for i in range(valley.port.sectors.size()):
 			walk(valley.port.sectors[i][1],"port-sector-%02d"%i,valley)
 	else:
 		for i in range(valley.get_child_count()):
 			var n=valley.get_child(i)
-			if n in [valley.sky,valley.water_node,valley.precipitation,valley.port,valley.beacon]: continue
+			if n in [valley.sky,valley.water_node,valley.precipitation,valley.port,valley.beacon,valley.vale]: continue
 			walk(n,"lake-batch-%03d"%i,valley)
 func walk(n,locator,v):
 	if n is MeshInstance and n.mesh and n.mesh.get_surface_count()>0:
 		var mat=n.mesh.surface_get_material(0)
 		# Transparent cards, foliage billboards, road paint, glow-only and decals are not solid.
-		if mat in [v.shade,v.needles,v.fir,v.bulbs] or (v.city and mat in [v.port.lit,v.port.greenery,v.port.beam_mat,v.port.shade_mat]):
+		if (map_id==2 and mat==v.lake) or mat in [v.shade,v.needles,v.fir,v.bulbs] or (v.city and mat in [v.port.lit,v.port.greenery,v.port.beam_mat,v.port.shade_mat]):
 			skipped+=1
 		else:
 			entries.append({"node":n,"locator":locator,"bounds":n.global_transform.xform(n.get_aabb())})
@@ -75,5 +77,5 @@ func identify(hit):
 		if mat is SpatialMaterial and mat.albedo_texture: item.texture=mat.albedo_texture.resource_path
 		if mat is ShaderMaterial and mat.shader: item.shader=mat.shader.resource_path
 		surfaces.append(item)
-	return {"object_id":e.locator,"name":str(n.name),"node_path":str(n.get_path()),"scene_path":n.filename if n.filename!="" else null,"category":"procedural_mesh_batch","generator_id":"harbor" if map_id==1 else "valley","instance_identifier":null,"identity_limitation":"batched source geometry; hit_position disambiguates the location","world_position":vec(n.global_transform.origin),"rotation":vec(n.rotation_degrees),"scale":vec(n.scale),"hit_position":vec(hit.position),"mesh_type":n.mesh.get_class(),"mesh_surfaces":n.mesh.get_surface_count(),"materials":surfaces,"lod":null,"collision":"inspection-trimesh; visual batch, not individual prop"}
+	return {"object_id":e.locator,"name":str(n.name),"node_path":str(n.get_path()),"scene_path":n.filename if n.filename!="" else null,"category":"procedural_mesh_batch","generator_id":["valley","harbor","vale"][map_id],"instance_identifier":null,"identity_limitation":"batched source geometry; hit_position disambiguates the location","world_position":vec(n.global_transform.origin),"rotation":vec(n.rotation_degrees),"scale":vec(n.scale),"hit_position":vec(hit.position),"mesh_type":n.mesh.get_class(),"mesh_surfaces":n.mesh.get_surface_count(),"materials":surfaces,"lod":null,"collision":"inspection-trimesh; visual batch, not individual prop"}
 static func vec(v): return [v.x,v.y,v.z]

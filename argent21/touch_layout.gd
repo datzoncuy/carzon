@@ -1,0 +1,161 @@
+extends Reference
+# Each mode remembers only the buttons the player moved or resized.
+# Vector3 is normalized centre (x, y) plus scale relative to this control.
+const NAMES={"gas":"GAS","brake":"REM / R","left":"KIRI","right":"KANAN","drift":"DRIFT","wheel":"SETIR","calibrate":"KALIBRASI","up":"GIGI +","down":"GIGI −","cam":"KAMERA","reset":"RESET","pause":"JEDA","assist":"AUTO GAS"}
+const MIN_SCALE=.75
+const MAX_SCALE=1.5
+var editing=false
+var mode=""
+var width=0.0
+var defaults={}
+var areas={}
+var reserved=[]
+var draft={}
+var selected="gas"
+var finger=null
+var offset=Vector2.ZERO
+var warning=""
+
+func mode_key(o):
+	return "%d-%d-%d"%[o.control,o.manual,o.wheel_side if o.control==1 else 0]
+
+func begin(h):
+	editing=true
+	finger=null
+	warning=""
+	selected="gas"
+	mode=mode_key(h.g.cfg.options)
+	draft=h.g.cfg.touch_layouts.get(mode,{}).duplicate()
+	h.held.clear()
+	h.zones.clear()
+	build(h,draft)
+
+func finish(h,save):
+	var g=h.g
+	if save:
+		var previous=g.cfg.touch_layouts.duplicate()
+		g.cfg.touch_layouts[mode]=draft.duplicate()
+		if not g.testing and not g.cfg.store():
+			g.cfg.touch_layouts=previous
+			warning="GAGAL MENYIMPAN"
+			return
+	finger=null
+	editing=false
+	mode=""
+	draft.clear()
+	h.held.clear()
+	h.zones.clear()
+	h.update()
+
+func sync(h):
+	var cfg=h.g.cfg
+	var key=mode_key(cfg.options)
+	if mode==key and width==h.width: return
+	mode=key
+	finger=null
+	build(h,draft if editing else cfg.touch_layouts.get(mode,{}))
+
+func build(h,source):
+	width=h.width
+	var x=h.m
+	var w=width-x
+	var o=h.g.cfg.options
+	defaults={
+		"cam":Rect2(w-196,20,60,60),"reset":Rect2(w-128,20,60,60),"pause":Rect2(w-60,20,60,60),
+		"assist":Rect2(w-154,91,154,58),
+		"gas":Rect2(w-106,421,106,146),"brake":Rect2(w-222,450,100,117),
+		"drift":Rect2(w-221,352,99,82)
+	}
+	if o.control==1:
+		defaults.wheel=Rect2(x+o.wheel_side*62,371,194,194)
+	else:
+		defaults.left=Rect2(x,451,108,116)
+		defaults.right=Rect2(x+122,451,108,116)
+		if o.control==2: defaults.calibrate=Rect2(x,362,165,67)
+	if o.manual:
+		defaults.down=Rect2(w-222,268,103,66)
+		defaults.up=Rect2(w-103,268,103,66)
+	# Reserve race information, editor toolbar, speed and the forward sightline.
+	reserved=[Rect2(0,0,x+199,219),Rect2(width/2-224,0,448,150),
+		Rect2(width/2-112,455,224,145),Rect2(width/2-124,151,248,245)]
+	areas=defaults.duplicate()
+	if not source is Dictionary: return
+	# Validate as a group, so two keys can exchange places. On a narrower
+	# screen fall back to safe defaults for conflicting pairs only, on screen.
+	for key in defaults:
+		var data=source.get(key)
+		if not data is Vector3 or not (data.x>=0 and data.x<=1 and data.y>=0 and data.y<=1 and data.z>=MIN_SCALE and data.z<=MAX_SCALE): continue
+		areas[key]=place(key,Vector2(data.x*width,data.y*600),data.z)
+	for _pass in range(areas.size()):
+		var changed=false
+		for key in areas:
+			if areas[key]!=defaults[key] and not fits(key,areas[key]):
+				areas[key]=defaults[key]
+				changed=true
+		if not changed: break
+
+func place(key,center,scale):
+	var size=defaults[key].size*scale
+	size.x=max(size.x,56)
+	size.y=max(size.y,56)
+	var p=center-size*.5
+	return Rect2(clamp(p.x,8,width-8-size.x),clamp(p.y,8,592-size.y),size.x,size.y)
+
+func fits(key,rect):
+	var target=rect.grow(4)
+	for obstacle in reserved:
+		if target.intersects(obstacle): return false
+	for other in areas:
+		if other!=key and target.intersects(areas[other]): return false
+	return true
+
+func scale_for(key):
+	return areas[key].size.x/defaults[key].size.x
+
+func move_selected(center,amount):
+	var rect=place(selected,center,amount)
+	if not fits(selected,rect):
+		warning="POSISI TERHALANG"
+		return
+	warning=""
+	areas[selected]=rect
+	var c=rect.position+rect.size*.5
+	draft[selected]=Vector3(c.x/width,c.y/600,amount)
+
+func touch(h,id,p,pressed,drag):
+	if finger!=null:
+		if typeof(finger)!=typeof(id) or finger!=id: return
+		if not pressed: finger=null
+		elif drag: move_selected(p+offset,scale_for(selected))
+		return
+	if not pressed or drag: return
+	for key in h.zones:
+		if not h.zones[key].has_point(p): continue
+		if key in areas:
+			finger=id
+			selected=key
+			warning=""
+			offset=areas[key].position+areas[key].size*.5-p
+		elif key in ["smaller","larger"]:
+			var rect=areas[selected]
+			var scale=clamp(scale_for(selected)+(.1 if key=="larger" else -.1),MIN_SCALE,MAX_SCALE)
+			move_selected(rect.position+rect.size*.5,scale)
+		elif key=="restore":
+			draft.clear()
+			build(h,draft)
+			warning=""
+		elif key in ["save","cancel"]:
+			finish(h,key=="save")
+		return
+
+func toolbar(h):
+	var x=width*.5
+	h.surface(x-220,12,440,125,h.INK)
+	h.txt(x-206,42,"KONTROL   /   "+h.g.CONTROLS[h.g.cfg.options.control],17,h.MUTE)
+	h.txt(x+206,42,NAMES[selected]+"     %d%%"%round(scale_for(selected)*100),18,h.TEAL,false,2)
+	h.button("smaller",x-207,55,57,52,"−",false,true)
+	h.button("larger",x-143,55,57,52,"+",false,true)
+	h.button("restore",x-79,55,92,52,"RESET")
+	h.button("cancel",x+20,55,83,52,"BATAL")
+	h.button("save",x+110,55,97,52,"SIMPAN",true)
+	h.txt(x,128,warning if warning!="" else "Seret tombol untuk memindahkan",16,h.FIRE if warning!="" else h.MUTE,false,1)

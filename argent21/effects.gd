@@ -95,7 +95,7 @@ func sample(v,i,weather,tier):
 	var power=sliding*(.68+.32*v.throttle)
 	var spray=(.26*water+.18*snow)*smoothstep(8.0,20.0,v.speed)
 	var dirt=.0
-	if v.Road==v.Lake and abs(v.Road.lateral(v.pos))>3.98: dirt=.23
+	if v.Road!=v.Port and abs(v.Road.lateral(v.pos))>3.98: dirt=.23
 	var demand=max(power,max(spray,dirt))
 	if v.speed<5 or v.impact>0 or demand<.001:
 		heat[i]=max(0,heat[i]-.035)

@@ -57,10 +57,10 @@ static func render(l,h):
 		if l.selection==0:
 			h.button("check",b+15,173,c-30,46,"DIAGNOSIS     /     "+l.CHECKS[l.choice]+"    ›")
 		elif l.selection==5:
-			h.button("vista",b+15,173,c-30,46,"KAMERA   /   "+(["JALAN","TERMINAL","JEMBATAN"][l.vista] if l.settings.map else l.VIEWS[l.vista])+"    ›")
+			h.button("vista",b+15,173,c-30,46,"KAMERA   /   "+l.vista_label(l.settings.map)+"    ›")
 		else: h.txt(b+20,195,"KETUK UNTUK MENGUBAH",14,h.MUTE)
 		var s=l.TIMES[l.selection][l.duration_index]
-		if l.selection==4 and l.settings.map: s=max(s,180)
+		if l.selection==4 and l.settings.map: s=max(s,300 if l.settings.map==2 else 180)
 		if l.selection==6: s=max(s,60)
 		h.button("car",b+15,224,c-30,47,"MOBIL     /     "+h.MODELS[l.car]+"    ›")
 		h.button("tier",b+15,276,c-30,47,"SEMUA PROFIL" if l.selection==1 else "GRAFIS     /     "+h.LEVELS[l.tier]+"    ›")
