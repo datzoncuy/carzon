@@ -250,3 +250,12 @@ The working branch now has original combustion and tire loops (tools/powertrain3
 
 ### W6 candidate after 009b755
 Finalized loaded suspension contact, seat pose, live standings and chase camera arc. Photo temporarily uses single-sample readback on GLES2 and restores AA. Included catalog and cabin explicitly after the Linux pack inventory identified missing dependencies. Added 16-sector Vale QA coverage and Lab Free Drive. Local 3.6.3 boundary fixtures both renderers and audio mixer passed. Build requested on the isolated branch. Signing, public re-download checks, Drive handoff and on-device review remain separate gates.
+
+### P39 W6–W7 • 0.11.0-p39 (18) • Prarilis siap ditinjau
+
+APK source and tag v0.11.0-p39 at 5120517e4a6b9235717eb8a511fb2286025188fe. player/stable, developer/inspection and release-source/v0.11.0-p39 point to the same commit. The phase-3.9-vehicle-identity-ui-verdant-vale branch retains the release documentation. Main unchanged at b36a949. P38 retained. Do not rebuild, re-sign, republish or change the certificate for this handoff.
+
+- [Release and checksums](https://github.com/datzoncuy/carzon/releases/tag/v0.11.0-p39) · [CI](https://github.com/datzoncuy/carzon/actions/runs/52714973588) · [Asset staging](https://github.com/datzoncuy/carzon/actions/runs/52765608258). Single-use staging workflow retired at 4c2f84e. Four original ARM64 IDs, original certificate, signature v1/v2/v3. Public re-fetch of all six assets matched. No signing secret in repository or evidence.
+- [Owner archive](https://drive.google.com/drive/folders/1W76SqWgVFuCFxLr26ukYiGg7OvwMxNZW) contains INDEX.md, exact source, four APKs, hashes, signature proof, three recordings, benchmark data, screenshots, QA, ledger and checkpoint. See docs/P39_REPORT.md, docs/P39_PERFORMANCE.md and docs/P39_OWNER.md. The index records the documentation commit separately from APK source.
+- Cloud scope 29 PASS, 2 PARTIAL (G09 Android photo destination, G29 performance), G30 pending physical review. G17 forced neon rail warning resolved against actual asphalt triangles, see cars/README.md. Legacy geometry and Ultra frame times need on-device review. No Android performance or final acceptance claim.
+- Next input is the owner's phone report after installing the same edition and renderer over P38. Check one short Vale run, settings and mods, audio, photo, controller and live results. Remain on standby. Phase 4.0 is not authorized.
