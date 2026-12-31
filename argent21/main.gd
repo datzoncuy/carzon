@@ -377,8 +377,8 @@ func command(key):
 	if key in cfg.PARTS:
 		var d=cfg.kits[cfg.car]
 		var next=d.get(key,0)+1
-		d[key]=next if next<=cfg.PARTS[key] else (-2 if key=="height" else 0)
-		rebuild()
+		# Legacy cycling must update both axle fields just like a catalog selection.
+		if cfg.catalog.apply(key,next if next<=cfg.PARTS[key] else (-2 if key=="height" else 0),d,cfg.car): rebuild()
 		return
 	if key.begins_with("q") and key.length()==2:
 		set_quality(int(key.substr(1)))

@@ -267,3 +267,7 @@ Baseline a9bfa9e, APK 5120517, main b36a949. Remote refs, previous signed APK ha
 ### P40 W1–W3 • checkpoint integrasi
 
 Simpan perubahan pada phase-4.0-stance-ui-verdant. Skema 3 dua as, fader, UI siku, tapak neon satu permukaan dan lingkungan Vale dalam integrasi. G16 jalur, grid dan uji balap 1/2/3/5 putaran Vale, Free Drive dua arah, 256 uji batas per API serta balapan 1/3/5 dan Free Drive kedua peta lama lulus di Cloud. Uji terpisah lampu malam pada tujuh kendaraan lulus di kedua API. Perbandingan beban lengkap, pengujian migrasi, HUD, kesesuaian seluruh lokasi Vale dan regresi kandidat akhir masih berlangsung. Jangan merilis dari checkpoint ini. Data pembanding, 10 pose dan pengukuran mentah tersimpan di build/p40/proof.
+
+### P40 W4 • validasi dan perbaikan kompatibilitas
+
+Integrasi f13bb04, revisi geometri dan UI cc03a30. Proyek bersih menunggu ekspor paket sebelum tes pada d01e2b3, 53 hasil impor lengkap. Pengujian P32 mendeteksi perintah lama untuk tinggi hanya menulis satu ID sebelum dimuat ulang. Kini melalui katalog yang menyiapkan kedua sumbu sebelum penyimpanan. Tes P32 asli tanpa pengurangan pemeriksaan lulus lokal. Konten visual, aksi carousel dan geometri lintasan tidak berubah oleh koreksi ini. Tunggu job [apk] pada commit ini. Lanjutkan dari artefak terverifikasi, gunakan identitas P39 dan periksa ulang semua gerbang sebelum publikasi. Bukti privat dan handoff di folder 1OpNWCK34-NYNLApPfRPmF_pIBAbk2Ssw.
