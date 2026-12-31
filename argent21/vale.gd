@@ -11,7 +11,8 @@ const IVORY=Color("fff4ce")
 const OAK=Color("865135")
 const SEA=Color("31e1be")
 const BRIDGE=256
-const FARMS=[23,98,288,481,554,938,1145,1349,1573,1744,2011]
+var garden=preload("res://vale_garden.gd").new()
+var village=preload("res://vale_village.gd").new()
 var fixtures=[]
 var chunks=[]
 var gates=[]
@@ -34,14 +35,21 @@ func build(world):
 	field.set_shader_param("textured",true)
 	field.set_shader_param("meadow",true)
 	field.set_shader_param("base_tex",preload("res://art/aerial_grass_rock-Diffuse.jpg"))
+	garden.prepare(self,world)
+	village.prepare(self,world)
 	_terrain(world)
 	for i in range(32): _sector(i*64,world)
 	_bridge(world)
+	garden.build_creek(world)
+	village.build(world)
 	heights.clear()
+	garden.land=null
+	village.land=null
 
 func update_lod(eye,tier):
 	if tier==preset and previous.distance_squared_to(eye)<4: return
 	previous=eye
+	if tier!=preset: garden.meadow.set_shader_param("extent",66.0+tier*17.0)
 	preset=tier
 	for chunk in chunks:
 		var d=eye.distance_squared_to(chunk[0])
@@ -78,8 +86,8 @@ func _terrain(world):
 			var y=R.relief(16*x,16*z)-1.62
 			y+=smoothstep(20,145,d)*(19+14*sin(x*.26+z*.1)+7*sin(.17*z-.31*x)+3*sin(x*.71+z*.63))
 			var delta=Vector3(x*16,0,z*16)-creek
-			var cut=(1-smoothstep(14,43,abs(delta.dot(stream.cross(UP)))))*(1-smoothstep(64,100,abs(delta.dot(stream))))
-			heights[key]=lerp(y,creek.y-5,cut)
+			if abs(delta.x)<322 and abs(delta.z)<330: y=garden.carve(delta,y)
+			heights[key]=village.plinth(Vector3(x*16,y,z*16),d)
 			# Shared corner colours soften the pasture boundaries. Keep the
 			# forest floor dark and desaturate the near shoulder.
 			var crop=sin(.41*x+.07*z)*cos(.58*z)+sin(.31*z-.19*x)
@@ -107,11 +115,24 @@ func _terrain(world):
 					for delta in [0,256,257,0,257,1]:
 						var du=Vector2(delta/256,delta%256)
 						land.vertex(_point(a+int(du.x),b+int(du.y)),uv+du*.86,dyes[key+delta],normal)
-					if not forest or d>180000 or (p-creek).length_squared()<12000: continue
+					if not forest or d>180000 or garden.near_water(p) or village.reserved(p,26): continue
 					var base=p.linear_interpolate(t,rng.randf())-UP*.9
 					_tree(grove,base,rng.randf_range(9,22),1 if a%3 else 0,false)
 			land.emit(self,field)
 			grove.emit(self,world.fir)
+
+# Barycentric height on the two triangles of the actual terrain cell. The
+# procedural scattering pass uses it only until the last mesh is committed.
+func surface(p):
+	var x=int(floor(p.x/16))
+	var z=int(floor(p.z/16))
+	var u=p.x/16-x
+	var v=p.z/16-z
+	var index=x*256+z
+	var a=heights[index]
+	var c=heights[index+257]
+	if u>v: return (1.0-u)*a+(u-v)*heights[index+256]+v*c
+	return (1.0-v)*a+(v-u)*heights[index+1]+u*c
 
 func _point(x,z):
 	return Vector3(x*16,heights[x*256+z],z*16)
@@ -138,6 +159,7 @@ func _sector(start,world):
 	var verge=B.new()
 	var rail=B.new()
 	var blades=B.new()
+	var straw=B.new()
 	var trees=B.new()
 	var under=B.new()
 	var lamps=B.new()
@@ -198,11 +220,9 @@ func _sector(start,world):
 				if i%8==0:
 					rail.quad(top-x*.02,top+x*.2,top+x*.2+UP*.16,top-x*.02+UP*.16,Color("ffbb48"))
 			if abs(i-BRIDGE)<21: continue
-			var near_house=false
-			for k in FARMS:
-				if abs(i-k)<7: near_house=true
-				if k==i and side==(-1 if k%2 else 1): _cottage(i,side,rail,lamps)
-			if i%128==0 or near_house: continue
+			if i%128==0: continue
+			garden.fringe(i,side,blades,trees,under,straw)
+			if village.near_lane(i,side): continue
 			var bend=(R.axes[(i+8)%R.N]-R.axes[i]).dot(Vector3(x.z,0,-x.x))
 			if i%5==0 and bend>.20: _arrow(rail,c,x,side)
 			var chance=rng.randf()
@@ -233,6 +253,8 @@ func _sector(start,world):
 	if grove: world.casters.append(grove)
 	under.emit(edge,world.fir)
 	blades.emit(detail,world.winter_materials[world.flat])
+	var sod=straw.emit(detail,world.fir)
+	if sod: sod.set_surface_material(0,garden.meadow)
 	chunks.append([R.pts[start+32],close,edge,detail])
 
 func _arrow(b,p,x,s):
@@ -292,104 +314,9 @@ func _gate(i,b,lamps,group):
 		node.transform=Transform(Basis(x,UP,z).scaled(Vector3.ONE*1.52),a+UP*.72+z*.08)
 	gates.append(glyph.emit(group,B.flat()))
 
-# Road-facing plaster, shutters, tiled gable ends and glazed porch.
-func _cottage(i,s,b,lamps):
-	var z=-R.normal(i*TAU/R.N)*s
-	var x=UP.cross(z)
-	var p=R.pts[i]-z*18
-	p.y=R.relief(p.x,p.z)-1.2
-	var w=4.9+float(i%3)
-	var h=3.9 if i%3 else 6.7
-	var plaster=[Color("fac68a"),Color("efdabe"),Color("e9a489")][i%3]
-	var tile=Color("a24c35") if i%2 else Color("485464")
-	var shutter=Color("286557") if i%2 else Color("755443")
-	for side in [-1,1]:
-		var q=p+z*3.8*side
-		var e=q+UP*h
-		b.quad(q-x*w-UP*2,q+x*w-UP*2,e+x*w,e-x*w,plaster)
-		var corner=p+x*w*side
-		b.quad(corner-z*3.8-UP*2,corner+z*3.8-UP*2,corner+z*3.8+UP*h,corner-z*3.8+UP*h,plaster.darkened(.25))
-		for k in [-1,1]:
-			var sill=corner+z*k*1.64+x*side*.048+UP*1.77
-			b.quad(sill-z*.87-UP*.89,sill+z*.87-UP*.89,sill+z*.87+UP*.89,sill-z*.87+UP*.89,shutter)
-			sill+=x*side*.027
-			lamps.quad(sill-z*.53-UP*.77,sill+z*.53-UP*.77,sill+z*.53+UP*.77,sill-z*.53+UP*.77,IVORY)
-			sill+=x*side*.035
-			b.quad(sill-z*.06-UP*.83,sill+z*.06-UP*.83,sill+z*.06+UP*.83,sill-z*.06+UP*.83,OAK)
-			b.quad(sill-z*.68-UP*.049,sill+z*.68-UP*.049,sill+z*.68+UP*.049,sill-z*.68+UP*.049,OAK)
-			b.box(corner+z*k*3.74+UP*(h*.5-.44),Vector3(.17,h*.5+.44,.17),IVORY.darkened(.14))
-		var g=corner+UP*h
-		var ridge=p+UP*(h+2.2)
-		b.panel(e-x*w,e+x*w,ridge+z*3.8*side,ridge+z*3.8*side,plaster.darkened(.15))
-		var shutter_pos=e+UP*.78+z*.032*side
-		b.quad(shutter_pos-x*.48-UP*.38,shutter_pos+x*.48-UP*.38,shutter_pos+x*.48+UP*.38,shutter_pos-x*.48+UP*.38,shutter)
-		for k in range(5):
-			var slat=shutter_pos+UP*(k-2)*.14+z*.032*side
-			b.quad(slat-x*.43,slat+x*.43,slat+x*.43+UP*.041,slat-x*.43+UP*.041,INK)
-		var lip=g+x*side*.58-UP*.19
-		for end in [-1,1]:
-			var a=lip+z*(4.42*end)
-			var r=ridge+z*(4.42*end)
-			b.quad(a,r,r-UP*.21,a-UP*.21,IVORY.darkened(.11))
-		b.quad(lip-z*4.42,lip+z*4.42,lip+z*4.42-UP*.22,lip-z*4.42-UP*.22,OAK)
-		b.quad(lip-z*4.42,lip+z*4.42,ridge+z*4.42,ridge-z*4.42,tile.darkened(.13-.13*side))
-		for k in range(10):
-			var row=lip.linear_interpolate(ridge,k*.1)
-			var eave=row.linear_interpolate(ridge,.055/(10-k))
-			b.quad(row-z*4.42+UP*.033,row+z*4.42+UP*.033,eave+z*4.42+UP*.033,eave-z*4.42+UP*.033,tile.darkened(.29))
-		for j in range(1 if h<6 else 2):
-			for k in [-2,-1,1,2]:
-				var m=q+x*k*w*.382+UP*(1.83+2.7*j)+z*.038*side
-				b.quad(m-x*.93-UP*.74,m+x*.93-UP*.74,m+x*.93+UP*.74,m-x*.93+UP*.74,shutter)
-				m+=z*.027*side
-				lamps.quad(m-x*.51-UP*.65,m+x*.51-UP*.65,m+x*.51+UP*.65,m-x*.51+UP*.65,IVORY)
-				m+=z*.025*side
-				b.quad(m-x*.045-UP*.69,m+x*.045-UP*.69,m+x*.045+UP*.69,m-x*.045+UP*.69,OAK)
-				b.quad(m-x*.52-UP*.052,m+x*.52-UP*.052,m+x*.52+UP*.052,m-x*.52+UP*.052,OAK)
-		var door=q+z*.065*side
-		var porch=q+UP*3.23
-		var edge=porch+z*2.03*side-UP*.52
-		b.quad(porch-x*2,porch+x*2,edge+x*2,edge-x*2,tile)
-		b.quad(edge-x*2,edge+x*2,edge+x*2-UP*.21,edge-x*2-UP*.21,IVORY)
-		b.quad(door-x*.94-UP*.46,door+x*.94-UP*.46,door+x*.94+UP*2.62,door-x*.94+UP*2.62,INK.darkened(.31))
-		door+=z*side*.07
-		b.quad(door-x*.64-UP*.41,door+x*.64-UP*.41,door+x*.64+UP*2.39,door-x*.64+UP*2.39,OAK)
-		b.box(door+x*.41+UP*1.37,Vector3(.096,.056,.096),IVORY)
-		for k in [-1,1]:
-			b.box(edge+x*k*1.66-UP*2.23,Vector3(.088,2.25,.088),OAK)
-		fixtures.append([edge,edge-UP*2.59,8.6,Color("ffad62"),.81])
-	b.box(p+x*2+UP*(h+1.27),Vector3(.43,1.75,.47),Color("94513c"))
-	b.box(p+x*2+UP*(h+3.0),Vector3(.51,.14,.56),INK)
-	for k in range(10):
-		var q=p+z*6.4+x*w*(k-4.5)*.19
-		b.box(q,Vector3(.065,1.39,.065),IVORY.darkened(.22))
-		if k in [0,5]: continue
-		var end=q-x*w*.19
-		for height in [.58,1.13]:
-			b.quad(q+UP*height,end+UP*height,end+UP*(height+.1),q+UP*(height+.1),IVORY)
-
 func _bridge(world):
 	var masonry=B.new()
-	var water=B.new()
-	var trees=B.new()
 	var across=stream.cross(UP)
-	# Creek winds across the low meadow beneath the stone viaduct.
-	for j in range(-23,23):
-		var a=creek+stream*(j*4)+across*sin(j*.34)*3-UP*3.49
-		var b=creek+stream*((j+1)*4)+across*sin((j+1)*.34)*3-UP*3.49
-		water.quad(a-across*9,a+across*9,b+across*9,b-across*9,Color.white)
-		for s in [-1,1]:
-			var bank=across*s
-			var lip=a+bank*7-UP*.68
-			var next=b+bank*7-UP*.68
-			var high=lip+UP*1.93+bank*3
-			var far=next+UP*1.93+bank*3
-			masonry.quad(lip,next,far,high,Color("6e7658"))
-			masonry.quad(high,far,far+bank*11-UP*3.5,high+bank*11-UP*3.5,Color("8c9c55"))
-			if abs(j)>3 and j%3==0: _tree(trees,high-UP*.71,rng.randf_range(4.5,11.5),1,false)
-			for k in range(4):
-				var p=lip.linear_interpolate(high,k*.25)+stream*rng.randf_range(-1.5,1.5)
-				masonry.box(p,Vector3(.43,.39,.61),Color("aca68a").darkened(rng.randf()*.37))
 	for s in [-1,1]:
 		var offset=stream*s*6.14
 		for i in range(-9,9):
@@ -407,5 +334,3 @@ func _bridge(world):
 			masonry.quad(a+UP*.15,b+UP*.15,b-UP*5.7,a-UP*5.7,Color("89775d"))
 			masonry.quad(a,a-offset,a-offset-UP*5.7,a-UP*5.7,Color("655a4f"))
 	masonry.emit(self,world.winter_materials[world.flat])
-	water.emit(self,world.lake)
-	trees.emit(self,world.fir)

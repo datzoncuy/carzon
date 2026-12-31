@@ -6,7 +6,7 @@ const Port=preload("res://velora.gd")
 const Climate=preload("res://climate.gd")
 const SPEEDS=[2.0,5.0,10.0,25.0,50.0]
 const SPEED_NAMES=["PRECISION","SLOW","NORMAL","FAST","SURVEY"]
-const VERSION="0.11.0-p39"
+const VERSION="0.12.0-p40"
 var g
 var store=Store.new()
 var collisions=Collision.new()
@@ -60,6 +60,9 @@ var bridge=null
 func _ready():
 	if Engine.has_singleton("CarzonLab"): bridge=Engine.get_singleton("CarzonLab")
 	description.wrap_enabled=true
+	description.add_stylebox_override("normal",g.hud.style(g.hud.TILE,g.hud.SOFT))
+	description.add_stylebox_override("focus",g.hud.style(g.hud.TILE,g.hud.TEAL))
+	description.add_color_override("font_color",g.hud.MILK)
 	description.visible=false
 	description.add_font_override("font",g.hud.face(12,false))
 	g.hud.add_child(description)
@@ -156,6 +159,7 @@ func world_update():
 		g.valley.port.update(eye,quality,0,true,g.valley.tint,hour,true)
 		for gate in g.valley.port.gates: gate.visible=false
 func release_controls():
+	g.hud.faders.flush(g)
 	fingers.clear()
 	touch_positions.clear()
 	move=Vector2.ZERO
@@ -223,7 +227,7 @@ func timestamp_utc():
 	var t=OS.get_datetime(true)
 	return "%04d-%02d-%02dT%02d:%02d:%02dZ"%[t.year,t.month,t.day,t.hour,t.minute,t.second]
 func metadata():
-	return {"schema_version":1,"timestamp":timestamp_utc(),"game_version":VERSION,"build_identifier":VERSION+" (18)","source_commit":metadata_version().source_commit,"map_id":map_id,"map_name":g.MAPS[map_id],"camera_world_position":v3(g.camera.global_transform.origin),"camera_rotation":v3(g.camera.rotation_degrees),"rotation_units":"degrees","camera_fov":fov,"camera_speed":SPEEDS[speed_id],"time_preset":g.HOURS[hour],"weather_preset":weather.NAMES[weather_id],"graphics_profile":g.hud.LEVELS[quality],"active_renderer":g.driver,"viewport_resolution":[int(g.world.size.x),int(g.world.size.y)],"selected_object_id":selection.get("object_id",null),"selected_object_name":selection.get("name",null),"selected_object_node_path":selection.get("node_path",null),"selected_object_world_position":selection.get("world_position",null),"object_material_information":selection.get("materials",null),"object_lod_information":selection.get("lod",null),"object_details":selection.duplicate(true),"issue_category":Store.CATEGORIES[category],"issue_priority":Store.PRIORITIES[priority],"owner_description":description.text.strip_edges()}
+	return {"schema_version":1,"timestamp":timestamp_utc(),"game_version":VERSION,"build_identifier":VERSION+" (19)","source_commit":metadata_version().source_commit,"map_id":map_id,"map_name":g.MAPS[map_id],"camera_world_position":v3(g.camera.global_transform.origin),"camera_rotation":v3(g.camera.rotation_degrees),"rotation_units":"degrees","camera_fov":fov,"camera_speed":SPEEDS[speed_id],"time_preset":g.HOURS[hour],"weather_preset":weather.NAMES[weather_id],"graphics_profile":g.hud.LEVELS[quality],"active_renderer":g.driver,"viewport_resolution":[int(g.world.size.x),int(g.world.size.y)],"selected_object_id":selection.get("object_id",null),"selected_object_name":selection.get("name",null),"selected_object_node_path":selection.get("node_path",null),"selected_object_world_position":selection.get("world_position",null),"object_material_information":selection.get("materials",null),"object_lod_information":selection.get("lod",null),"object_details":selection.duplicate(true),"issue_category":Store.CATEGORIES[category],"issue_priority":Store.PRIORITIES[priority],"owner_description":description.text.strip_edges()}
 func capture(is_report):
 	if capturing or g.state!="inspect": return
 	capturing=true
@@ -317,7 +321,7 @@ func metadata_version():
 		f.close()
 		if parsed.error==OK and parsed.result is Dictionary:
 			sha=parsed.result.get("source_commit",null)
-	return {"version":VERSION,"build_identifier":VERSION+" (18)","source_commit":sha}
+	return {"version":VERSION,"build_identifier":VERSION+" (19)","source_commit":sha}
 func return_to_location():
 	var d=detail_data
 	if not d.has("camera_world_position") or not d.has("camera_rotation"): return
@@ -476,6 +480,7 @@ func joystick(p,center):
 	var mag=min(1.0,v.length())
 	return Vector2.ZERO if mag<.14 else v.normalized()*((mag-.14)/.86)
 func touch(id,p,pressed,drag=false):
+	if settings and g.hud.faders.touch(g.hud,id,p,pressed,drag): return
 	if not pressed:
 		var old=fingers.get(id,"")
 		fingers.erase(id)
@@ -500,6 +505,7 @@ func touch(id,p,pressed,drag=false):
 			return
 	for z in g.hud.zones:
 		if not g.hud.zones[z].has_point(p): continue
+		g.hud.pulse(z)
 		if z in ["ascend","descend"]: fingers[id]=z
 		else: command(z)
 		return
@@ -512,7 +518,9 @@ func draw(h):
 	var cyan=h.TEAL
 	var dim=h.FOG
 	if gallery:
-		h.box(0,0,w,600,Color(.015,.034,.06,.97))
+		h.box(-w,-600,w*3,1800,Color(.015,.034,.06,.92))
+		h.box(m,72,w-2*m,1,h.SOFT)
+		h.box(m,71,186,3,cyan)
 		h.txt(m,54,"INSPECTION GALLERY",32,h.MILK,true)
 		h.button("ds_galleryback",w-m-140,16,140,47,"KEMBALI")
 		if preview:
@@ -545,25 +553,34 @@ func draw(h):
 			h.button("ds_location",m,530,340,51,"GO TO LOCATION")
 		else:
 			h.txt(m,105,"%d LAPORAN TERSIMPAN"%reports.size(),19,cyan)
-			h.button("ds_exportall",w*.55,120,w*.40,60,"MEMBUAT ZIP…" if export_worker else "EXPORT ALL REPORTS (.ZIP)",true)
+			h.button("ds_exportall",w*.55,120,w*.40,60,"MEMBUAT ZIP…" if export_worker else "EXPORT ALL REPORTS (.ZIP)",true,false,not export_worker and not reports.empty())
 			if zip_path!="":
 				h.txt(w*.55,218,zip_info,17,cyan)
 				h.button("ds_savezip",w*.55,240,w*.40,58,"SIMPAN ZIP")
 			if reports.empty():
-				h.txt(m,175,"Belum ada laporan. Temukan bagian dunia lalu Report Issue.",18,h.MUTE)
+				h.txt(m,175,"Belum ada laporan. Gunakan Report Issue.",17,h.MUTE)
 			else:
 				var d=reports[report_index]
 				h.txt(m,166,"%d / %d  ·  %s"%[report_index+1,reports.size(),d.get("map_name","?")],22,cyan,true)
 				h.txt(m,208,d.get("issue_category","?")+"  /  "+d.get("issue_priority","?"),19,h.MILK)
 				h.txt(m,247,"ID "+d.report_id,15,h.MUTE)
-				h.txt(m,319,str(d.get("owner_description","")).substr(0,90),18)
-				h.button("ds_prev",m,375,118,56,"‹ SEBELUM")
-				h.button("ds_next",m+124,375,118,56,"BERIKUT ›")
+				var words=str(d.get("owner_description","")).replace("\n"," ")
+				var text_width=w*.51-m
+				for j in range(3):
+					if words.empty(): break
+					var n=min(56,words.length())
+					while n>1 and h.face(17,false).get_string_size(words.left(n)).x*.5>text_width-24: n-=1
+					h.txt(m,285+j*24,words.left(n)+("…" if j==2 and n<words.length() else ""),17)
+					words=words.substr(n)
+				h.button("ds_prev",m,375,118,56,"‹ SEBELUM",false,false,report_index>0)
+				h.button("ds_next",m+124,375,118,56,"BERIKUT ›",false,false,report_index+1<reports.size())
 				h.button("ds_detail",m,447,242,65,"BUKA LAPORAN",true,true)
 	elif g.state=="studio":
-		h.box(0,0,w,600,Color(.015,.034,.06,.97))
+		h.box(-w,-600,w*3,1800,Color(.015,.034,.06,.92))
+		h.box(m,72,w-2*m,1,h.SOFT)
+		h.box(m,71,186,3,cyan)
 		h.txt(m,54,"CARZON / DEVELOPER STUDIO 2.0",35,h.MILK,true)
-		h.txt(m,92,"WORLD INSPECTOR  /  FREE-FLY  /  OFFLINE",16,cyan)
+		h.txt(m,104,"WORLD INSPECTOR  /  FREE-FLY  /  OFFLINE",16,cyan)
 		var wide=min(380,w*.43)
 		h.txt(m,151,"MAP SELECTION",18,h.MUTE)
 		h.button("ds_map",m,170,wide,60,g.MAPS[map_id]+"  ›",true,true)
@@ -579,7 +596,7 @@ func draw(h):
 		h.button("ds_enter",rx,438,w-rx-m,72,"MASUK INSPECTOR",true,true)
 		h.button("ds_exit",m,455,wide,55,"KEMBALI")
 	elif report_dialog:
-		h.box(0,0,w,600,dim)
+		h.box(-w,-600,w*3,1800,dim)
 		h.txt(m,54,"REPORT ISSUE",36,h.MILK,true)
 		h.txt(m,96,g.MAPS[map_id]+" / "+selection.get("object_id","AREA TANPA OBJEK"),15,cyan)
 		h.button("ds_category",m,130,w*.42,60,"KATEGORI  /  "+Store.CATEGORIES[category],true)
@@ -591,21 +608,20 @@ func draw(h):
 		h.button("ds_cancel",m,455,170,65,"BATAL")
 		h.button("ds_submit",w-m-275,455,275,65,"SIMPAN LAPORAN",true,true)
 	elif settings:
-		h.box(0,0,w,600,dim)
+		h.box(-w,-600,w*3,1800,dim)
 		h.txt(m,58,"ENVIRONMENT / CAMERA",34,h.MILK,true)
-		var cw=(w-2*m-12)/2
+		var cw=(w-2*m-100)/2
 		h.button("ds_time",m,95,cw,60,"WAKTU  /  "+g.HOURS[hour])
 		h.button("ds_weather",m+cw+12,95,cw,60,"CUACA  /  "+weather.NAMES[weather_id])
 		h.button("ds_quality",m,167,cw,60,"GRAFIS  /  "+h.LEVELS[quality])
 		h.button("ds_speed",m+cw+12,167,cw,60,SPEED_NAMES[speed_id]+"  /  "+str(SPEEDS[speed_id])+" m/s")
-		h.button("ds_fov-",m,239,cw,60,"FOV -   "+str(int(fov))+"°")
-		h.button("ds_fov+",m+cw+12,239,cw,60,"FOV +   "+str(int(fov))+"°")
-		h.button("ds_sens",m,311,cw,60,"SENSITIVITAS  /  "+str(sensitivity))
-		h.button("ds_overlay",m+cw+12,311,cw,60,"PERFORMA  /  "+("ON" if overlay else "OFF"))
-		h.button("ds_reset",m,383,cw,58,"RESET CAMERA")
-		h.button("ds_settings",m+cw+12,383,cw,58,"LANJUT INSPEKSI",true)
+		h.faders.lens(h,"zoom_fov")
+		h.button("ds_sens",m,239,cw,60,"SENSITIVITAS  /  "+str(sensitivity))
+		h.button("ds_overlay",m+cw+12,239,cw,60,"PERFORMA  /  "+("ON" if overlay else "OFF"))
+		h.button("ds_reset",m,311,cw,60,"RESET CAMERA")
+		h.button("ds_invert",m+cw+12,311,cw,60,"INVERT Y  /  "+("ON" if invert_y else "OFF"))
 		h.button("ds_exit",m,477,210,54,"KELUAR")
-		h.button("ds_invert",m+cw+12,477,cw,54,"INVERT Y  /  "+("ON" if invert_y else "OFF"))
+		h.button("ds_settings",m+cw+12,477,cw,54,"LANJUT INSPEKSI",true)
 	elif hud_hidden:
 		h.button("ds_hide",w-110,12,100,48,"HUD")
 	else:
@@ -641,5 +657,7 @@ func draw(h):
 			h.txt(w/2,211,"Material: "+str(selection.materials[0].get("type","Unknown"))+" | LOD: N/A",14,h.MUTE,false,1)
 		if overlay: h.txt(18,112,"%d FPS / %.1f avg / %s / %dx%d"%[Engine.get_frames_per_second(),avg_fps,g.driver,g.world.size.x,g.world.size.y],14,cyan)
 	if status_seconds>0:
-		h.box(w*.22,550,w*.56,37,dim)
-		h.txt(w/2,574,status,14,cyan,false,1)
+		var center_x=w*.72 if gallery and preview else w*.5
+		var y=360 if g.state=="inspect" and not (settings or gallery or report_dialog or hud_hidden) else 550
+		h.surface(center_x-212,y,424,37,dim)
+		h.txt(center_x,y+24,status.left(54),14,cyan,false,1)

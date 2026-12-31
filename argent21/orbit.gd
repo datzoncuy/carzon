@@ -59,8 +59,8 @@ func touch(g,id,p,pressed,drag):
 				last=p
 		return true
 	if not pressed or drag or not (g.state=="garage" or shop): return false
-	for zone in g.hud.zones.values():
-		if zone.has_point(p): return false
+	for key in g.hud.zones:
+		if g.hud.hit(key,p): return false
 	if full or shop or (p.x>g.hud.m+327 and p.y>97 and p.y<431 and not queued):
 		if typeof(finger)==TYPE_INT and finger==-99 and (not shop or p.x>g.hud.m+334):
 			finger=id
@@ -70,9 +70,7 @@ func touch(g,id,p,pressed,drag):
 
 func controls(h):
 	if full: h.button("return_view",h.width-h.m-146,24,146,54,"KEMBALI")
-	var y=514 if full else 24
-	h.button("farther",h.width-h.m-135,y,62,59,"−",false,true)
-	h.button("nearer",h.width-h.m-67,y,62,59,"+",true,true)
+	h.faders.lens(h)
 
 func preview(g,v,eye,target,fov):
 	var t=smoothstep(0,1,mix_in)

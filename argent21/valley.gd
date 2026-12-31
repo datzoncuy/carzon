@@ -797,7 +797,7 @@ func atmosphere(weather,eye,forward,tier,under,time=-1.0):
 	if abs(snow-last_snow)>.002:
 		last_snow=snow
 		for m in panels:
-			if m.shader in [preload("res://winter.shader"),preload("res://forest.shader"),preload("res://ridge.shader"),preload("res://range.shader")]:
+			if m.shader in [preload("res://winter.shader"),preload("res://forest.shader"),preload("res://ridge.shader"),preload("res://range.shader"),preload("res://vale_meadow.shader"),preload("res://vale_wall.shader")]:
 				m.set_shader_param("snowfall",snow)
 		if port:
 			port.stone.set_shader_param("snowfall",snow)
@@ -813,7 +813,7 @@ func atmosphere(weather,eye,forward,tier,under,time=-1.0):
 		port.greenery.set_shader_param("wind",breeze)
 		port.coast.vapour.set_shader_param("breeze",min(1.7,breeze))
 	for material in panels:
-		if material.shader==preload("res://forest.shader"): material.set_shader_param("wind",breeze)
+		if material.shader in [preload("res://forest.shader"),preload("res://vale_meadow.shader")]: material.set_shader_param("wind",breeze)
 	var flakes=snow>.16
 	precipitation.mesh.size=Vector2(.088,.088) if flakes else Vector2(.022,.49)
 	precipitation.mesh.material.albedo_texture=flake_texture if flakes else null
@@ -847,7 +847,7 @@ func atmosphere(weather,eye,forward,tier,under,time=-1.0):
 	marine.set_shader_param("strength",smoothstep(.14,1.0,q[2]))
 	for m in panels:
 		if m.shader==preload("res://basin_sky.shader"): m.set_shader_param("cloud_cover",q[0])
-		if m.shader and m.shader.resource_path.get_file() in ["tarmac.shader","winter.shader","forest.shader","ridge.shader","range.shader","water.shader","port_leaf.shader"]:
+		if m.shader and m.shader.resource_path.get_file() in ["tarmac.shader","winter.shader","forest.shader","ridge.shader","range.shader","water.shader","port_leaf.shader","vale_stream.shader","vale_meadow.shader","vale_wall.shader"]:
 			m.set_shader_param("world_fog",q[2])
 			m.set_shader_param("world_mist",Vector3(mist.r,mist.g,mist.b))
 	for m in [asphalt,lake]:

@@ -187,6 +187,8 @@ func update_dust(dt):
 	effects.render(dt,race,cars,camera,cfg.daytime==3)
 
 func change(next):
+	hud.faders.clear(self)
+	if next in ["pause","options"]: hud.settings_tab=3 if next=="pause" else 0
 	var launch=(state=="count" and next=="play") or (state in ["play","coast"] and next in ["coast","results"])
 	if state=="custom" and next!="custom" and cfg.plate(plate_entry.text)!=cfg.kits[cfg.car].get("plate","CARZON"):
 		close_plate()
@@ -334,6 +336,7 @@ func command(key):
 		hud.pad.begin(hud)
 		return
 	if key=="return_view":
+		hud.faders.flush(self)
 		orb.full=false
 		orb.finger=-99
 		return
@@ -436,6 +439,7 @@ func _notification(what):
 		photo.finger=-99
 		sounds.suspend()
 		hud.pad.finger=null
+		hud.faders.flush(self)
 		orb.finger=-99
 		if recording: finish_film(true)
 		hud.held.clear()
@@ -654,6 +658,11 @@ func refresh(dt):
 		# Keep the car within the garage frame on tablets and 16:9 screens.
 		if screen.aspect()<2.0:
 			fov=rad2deg(2.0*atan(tan(deg2rad(17.5))*2.0/screen.aspect()))
+		if state=="custom":
+			var sliders=hud.faders
+			sliders.tick(dt,hud.category=="height")
+			if not shop.locked():
+				eye-=toward*sliders.custom_zoom
 	else:
 		var speed=abs(v.speed)
 		var path=f+up*v.pitch
@@ -693,6 +702,11 @@ func refresh(dt):
 		target=view[1]
 		fov=view[2]
 		snap=true
+	if state=="custom":
+		var framing=hud.faders.fit_view(self,eye,v)
+		var weight=smoothstep(.0,1.0,shop.panel) if shop.editing() else 1.0
+		target=target.linear_interpolate(framing[0],weight)
+		fov=lerp(float(fov),float(framing[1]),weight)
 	if state=="photo":
 		var pose=photo.camera(self,v)
 		eye=pose[0]

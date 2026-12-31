@@ -16,6 +16,37 @@ const NAMES={
 	"tint":["Bening","Asap","Gelap","Pekat","Biru","Perunggu"]
 }
 const DROP=[-.045,-.032,0.0,.032,.048]
+# Schema 3 uses millimetres at the wheel centres. Keep old part IDs for
+# loading P39, including named presets other tools can still select.
+const MAX_HEIGHT=48
+const KIT_OFFSET=[0,0,10,-17,6,23,-13,13,-15,11,-24,18,-21,-7,-19]
+const EXTENTS=[2.221,2.343,2.066,2.305,2.192,2.386,2.451]
+
+static func height_min(car,kit):
+	# Reserve 22–26 mm at the lip on a level surface, with more allowance
+	# for longer overhangs. The strut's compression stop is 98 mm.
+	var margin=22+int(round((EXTENTS[car]-2.066)*10))
+	var sill=120+min(0,KIT_OFFSET[kit.get("body",0)])
+	return int(max(-96,margin-sill))
+
+static func height_mm(kit,front):
+	var n=kit.get("front_mm" if front else "rear_mm")
+	if typeof(n)==TYPE_INT: return n
+	var id=kit.get("height",0)
+	if typeof(id)!=TYPE_INT or id< -2 or id>2: return 0
+	return int(round(DROP[id+2]*1000))
+
+static func bound_axles(kit,car):
+	var low=height_min(car,kit)
+	kit.front_mm=int(clamp(height_mm(kit,true),low,MAX_HEIGHT))
+	kit.rear_mm=int(clamp(height_mm(kit,false),low,MAX_HEIGHT))
+
+static func set_height_mm(kit,car,front,value):
+	if not kit.has("front_mm") or not kit.has("rear_mm"): bound_axles(kit,car)
+	kit["front_mm" if front else "rear_mm"]=int(clamp(round(value),height_min(car,kit),MAX_HEIGHT))
+	kit.erase("height")
+	if kit.has("unavailable"): kit.unavailable.erase("height")
+
 const SHIFT=[["12bf69","a117ea"],["0bebec","1941c2"],["ffcb46","ec202c"],["b92efd","126bff"],["ed2055","00bcad"]]
 
 func ids(key,kit):
@@ -52,17 +83,24 @@ func apply(key,id,kit,car):
 		else: kit.paint=swatch(key,id,kit,car)
 	else:
 		kit[key]=id
+		if key=="height":
+			kit.erase("front_mm")
+			kit.erase("rear_mm")
+			bound_axles(kit,car)
+		elif key=="body" and kit.has("front_mm"):
+			bound_axles(kit,car)
 		if kit.has("unavailable"): kit.unavailable.erase(key)
 	return true
 
 # Never apply an unknown part, nor silently replace it with the last known
 # style. Retain the raw ID so a future build can restore a missing choice.
-func read_kit(d,old):
+func read_kit(d,old,car=0):
 	var kit={}
 	if d.get("legacy") is Color: kit.legacy=d.legacy
 	if d.get("paint") is Color:
 		kit.paint=d.paint
-		if old or selected("paint",kit)<0: kit.legacy=d.paint
+		# Never replace an explicit archived swatch with the currently active paint.
+		if not kit.has("legacy") and (old or selected("paint",kit)<0): kit.legacy=d.paint
 	var extra={}
 	if d.get("unavailable") is Dictionary: extra=d.unavailable.duplicate()
 	for key in PARTS:
@@ -73,5 +111,9 @@ func read_kit(d,old):
 			kit[key]=id
 			extra.erase(key)
 		else: extra[key]=id
+	if kit.has("height") or d.has("front_mm") or d.has("rear_mm"):
+		for field in ["front_mm","rear_mm"]:
+			if typeof(d.get(field))==TYPE_INT: kit[field]=d[field]
+		bound_axles(kit,car)
 	if not extra.empty(): kit.unavailable=extra
 	return kit

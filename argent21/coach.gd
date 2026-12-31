@@ -33,18 +33,28 @@ var full=true
 var last_quality=-1
 var extent=2.22
 
-const EXTENTS=[2.221,2.343,2.066,2.305,2.192,2.386,2.451]
 const C=preload("res://catalog.gd")
 const PALETTE=C.PALETTE
+const EXTENTS=C.EXTENTS
+# Elliptical liners retain the wheelbase and the width of the opening.
+# 98 mm of bump travel plus the swept tyre must fit under the crown.
 const ARCH=.438
+const ARCH_TOP=.482
+const BUMP=.098
 const AXLE=.35
 const POLISH=[1.0,1.26,.24,.49,2.16,1.17,.71,.31,1.46,1.26,1.10,1.10,1.10,1.10,1.10]
 var brakes=[]
 var contact=[0.0,0.0,0.0,0.0]
 var floor_limit=.122
 var glow
-var rail
 var base_height=0.0
+var rake=0.0
+var clearance_lift=0.0
+var stop_lift=0.0
+var bump_lift=0.0
+var far_tires
+var lowest_axle=0.0
+var compression=.054
 var night_level=0.0
 var pigment
 var tint_id
@@ -54,12 +64,39 @@ var cabin
 var scars
 var reverse
 var road=R
+# Replace spring targets without rebuilding the seven sets of body meshes.
+# The front of a coach is local -Z. A positive pitch raises that axle.
+func set_stance(style):
+	var low=C.height_min(type,style)
+	var front=int(clamp(C.height_mm(style,true),low,C.MAX_HEIGHT))
+	var rear=int(clamp(C.height_mm(style,false),low,C.MAX_HEIGHT))
+	kit.front_mm=front
+	kit.rear_mm=rear
+	# At an extreme diagonal the lip extends beyond the low axle. Solve
+	# its travel stop before tilting, leaving the opposite spring alone.
+	var overhang=(extent+.20-1.34)/2.68
+	var low_target=min(front,rear)
+	var travel_stop=(low+overhang*max(front,rear))/(1.0+overhang)
+	stop_lift=max(0.0,travel_stop-low_target)*.001
+	lowest_axle=low_target*.001+stop_lift
+	# Preserve the P39 compression limit on its original range.
+	compression=clamp(.009-lowest_axle,.054,BUMP)
+	if front<rear: front+=stop_lift*1000
+	else: rear+=stop_lift*1000
+	base_height=(front+rear)*.0005
+	rake=atan2(float(front-rear),2680.0)
+	bump_lift=0.0
+	clearance_lift=stop_lift
+
+func applied_mm(front):
+	return int(round((base_height+bump_lift+(1.34 if front else -1.34)*sin(rake))*1000))
+
 func build(which,style={}):
 	kit=style.duplicate(true)
 	type=which
 	color=kit.get("paint",Color(PALETTE[type]))
 	extent=EXTENTS[type]
-	base_height=C.DROP[kit.get("height",0)+2]
+	set_stance(kit)
 	pigment=kit.get("finish",0)
 	tint_id=kit.get("tint",0)
 	add_child(body)
@@ -144,7 +181,7 @@ func sections(z,side):
 	var end=pow(a/extent,6)
 	var fender=exp(-pow((a-1.34)/.49,2))
 	var opening=ARCH*ARCH-pow(a-1.34,2)
-	var lower=AXLE+sqrt(opening) if opening>0 else .148+.042*end
+	var lower=AXLE+sqrt(opening)*(ARCH_TOP/ARCH) if opening>0 else .148+.042*end
 	var width=[.926,.946,.908,.97,.964,.941,.986][type]+.074*fender-.105*end
 	var crown=[.751,.806,.876,.712,.786,.855,.881][type]+.038*z+.105*fender-.092*end
 	if opening>0: crown=max(crown,lower+.069)
@@ -469,7 +506,7 @@ func body_kit():
 	var depth=[0,.101,.064,.153,.092,.083,.148,.118,.089,.107,.143,.116,.155,.129,.161][id]
 	var forks=[0,1,0,3,0,2,1,2,0,1,3,2,3,0,4][id]
 	var fins=[0,3,2,5,3,4,3,2,4,2,5,3,6,4,6][id]
-	var offset=[0,.0,.01,-.017,.006,.023,-.013,.013,-.015,.011,-.024,.018,-.021,-.007,-.019][id]
+	var offset=C.KIT_OFFSET[id]*.001
 	floor_limit=min(.120,.120+offset)
 	var sill=sections(0,1)[2].x
 	var bright=id in [1,4,7,9,11,12]
@@ -523,8 +560,8 @@ func coachwork():
 				var b=Z.rotated(-X,PI*(i+1)/36)
 				var p=sections(z+a.z*ARCH,s)[1]
 				var q=sections(z+b.z*ARCH,s)[1]
-				p=Vector3(p.x+s*.034,center.y+max(0,a.y*ARCH),z+a.z*ARCH)
-				q=Vector3(q.x+s*.034,center.y+max(0,b.y*ARCH),z+b.z*ARCH)
+				p=Vector3(p.x+s*.034,center.y+max(0,a.y*ARCH_TOP),z+a.z*ARCH)
+				q=Vector3(q.x+s*.034,center.y+max(0,b.y*ARCH_TOP),z+b.z*ARCH)
 				var rim=.038 if type==2 else .017
 				dark.quad(p,q,q+b*rim,p+a*rim,CARBON)
 				dark.quad(p,q,q-X*s*.069,p-X*s*.069,BLACK)
@@ -572,6 +609,8 @@ func _cabin():
 			for i in range(18):
 				var arc=Z.rotated(-X,i*PI/18)*(ARCH+.012)
 				var next=Z.rotated(-X,(i+1)*PI/18)*(ARCH+.012)
+				arc.y*=(ARCH_TOP+.012)/(ARCH+.012)
+				next.y*=(ARCH_TOP+.012)/(ARCH+.012)
 				dark.quad(base,base+arc,base+next,base,BLACK)
 				dark.quad(base+arc,base+next,base+next+X*s*.433,base+arc+X*s*.433,BLACK)
 	dark.box(Vector3(0,0.602,0),Vector3(0.72,0.055,.872),CARBON)
@@ -581,16 +620,21 @@ func _cabin():
 			dark.box(p+X*.15*r,Vector3(.04,.166,.063),CARBON)
 		dark.box(p-Z*.031,Vector3(.158,.145,.033),Color("262932"))
 	if not full:
+		# One far wheel batch on the road plane. Its pose stays independent
+		# of the live body, even after changing stance without a rebuild.
+		var tires=B.new()
 		for s in [-1,1]:
 			for z in [-1.34,1.34]:
-				var base=Vector3(.883*s,AXLE-base_height,z)
+				var base=Vector3(.883*s,AXLE,z)
 				var edge=X*s*.13
 				for j in range(14):
 					var a=UP.rotated(X,j*TAU/14)*.347
 					var b=UP.rotated(X,(j+1)*TAU/14)*.347
-					dark.quad(base+a-edge,base+b-edge,base+b+edge,base+a+edge,BLACK)
-					dark.quad(base+edge+a,base+edge+b,base+edge+b*.68,base+edge+a*.68,BLACK)
-					dark.quad(base+edge,base+edge+b*.68,base+edge+a*.68,base+edge,STEEL.darkened(.47))
+					tires.quad(base+a-edge,base+b-edge,base+b+edge,base+a+edge,BLACK)
+					tires.quad(base+edge+a,base+edge+b,base+edge+b*.68,base+edge+a*.68,BLACK)
+					tires.quad(base+edge,base+edge+b*.68,base+edge+a*.68,base+edge,STEEL.darkened(.47))
+		far_tires=tires.emit(self,solid)
+		far_tires.visible=false
 		return
 	var shift=[.0,.168,.07,-.068,.045,.097,.121][type]
 	for s in [-1,1]:
@@ -708,14 +752,17 @@ func sync(v,eye,tier,advanced,rival=false,driver=null):
 		paint.set_shader_param("advanced",advanced and tier>=2)
 	translation=v.pos
 	rotation.y=v.yaw
-	body.rotation=Vector3(v.pitch,0,v.roll)
-	shade.rotation=body.rotation
-	shade.translation.y=0.077
+	body.rotation=Vector3(v.pitch+rake,0,v.roll)
+	far_tires.visible=not full
+	if not full:
+		far_tires.rotation=Vector3(v.pitch,0,v.roll)
+		shade.rotation=far_tires.rotation
+		shade.translation.y=.077
 	# Keep wheel travel along the inclined strut. Lifting the shell along
 	# that same axis leaves all four world-space contact patches fixed.
 	body.translation=UP*base_height
 	if full:
-		var rise=0.0
+		var peak=-1.0
 		var strut=body.transform.basis.y
 		for i in range(4):
 			var w=wheels[0][i]
@@ -726,13 +773,16 @@ func sync(v,eye,tier,advanced,rival=false,driver=null):
 				p=body.to_global(w.translation-UP*AXLE)
 				w.translation.y+=(road.floor_at(p)-p.y)*strut.y
 			contact[i]=w.translation.y-AXLE
-			rise=max(rise,w.translation.y-.404)
+			peak=max(peak,contact[i])
+		var rise=max(0.0,peak-compression)
 		# Long nose and diffuser overhangs can touch before the bump stops.
-		if base_height<0 or floor_limit<.12:
+		if lowest_axle<0 or floor_limit<.12 or peak>.04:
 			for end in [-1,1]:
 				for side in [-1,1]:
-					var p=body.to_global(Vector3(side*.91,floor_limit,end*(extent+.20)))
+					var p=body.to_global(Vector3(side*1.01,floor_limit,end*(extent+.20)))
 					rise=max(rise,(road.floor_at(p)+.019-p.y)*strut.y)
+		bump_lift=rise
+		clearance_lift=stop_lift+rise
 		body.translation+=strut*rise
 		for i in range(4):
 			var w=wheels[0][i]
@@ -747,44 +797,47 @@ func sync(v,eye,tier,advanced,rival=false,driver=null):
 		# of longitudinal dive, body roll and user ride height.
 		var front=contact[0]+contact[1]
 		var rear=contact[2]+contact[3]
-		shade.rotation.x=v.pitch+atan((front-rear)/5.36)
+		shade.rotation.x=v.pitch+rake+atan((front-rear)/5.36)
 		shade.rotation.z=v.roll+atan((contact[1]+contact[3]-contact[0]-contact[2])/3.532)
-		shade.translation.y=.025+base_height+(front+rear)*.25
-	if glow:
-		glow.rotation=shade.rotation
-		glow.translation.y=shade.translation.y+.009
+		shade.translation.y=.028+base_height+(front+rear)*.25
 	lens.albedo_color=Color(1.75,1.72,1.84) if v.brake else (Color(1.18,1.05,.89) if dark_hour else Color("d85b4c"))
 
 func rgb(hex):
 	var c=Color(hex)
 	return Vector3(c.r,c.g,c.b)
 
+# The lit footprint replaces the existing contact-shadow surface.
+# One cached mesh at a time, including during a daylight preview.
+class GroundPool:
+	var visible=false
+	var level=-1.0
+	var normal
+	var lit
+	var material=ShaderMaterial.new()
+
 func underglow():
-	var mat=ShaderMaterial.new()
-	mat.shader=preload("res://glow.shader")
-	mat.set_shader_param("hue",rgb(C.NEON[kit.neon]))
-	mat.set_shader_param("length_z",extent-.09)
+	glow=GroundPool.new()
+	glow.normal=shade.mesh
+	glow.material.shader=preload("res://glow.shader")
+	glow.material.set_shader_param("footprint",preload("res://art/footprint.png"))
+	glow.material.set_shader_param("hue",rgb(C.NEON[kit.neon]))
 	var b=B.new()
-	var a=X*2.04
-	var z=Z*(extent+1.08)
-	b.quad(-a-z,a-z,a+z,-a+z,Color.white,Vector2.ZERO,Vector2.ZERO)
-	glow=b.emit(self,mat)
-	var strips=B.new()
-	for side in [-1,1]:
-		var u=X*.922*side+UP*.114
-		var v=u+X*.025*side+UP*.008
-		strips.quad(u-Z*.851,u+Z*.851,v+Z*.851,v-Z*.851,Color.white,Vector2.ONE,Vector2.ONE)
-		var m=Z*(extent-.062)*side+UP*.122
-		strips.quad(m-X*.589,m+X*.589,m+X*.589+UP*.013,m-X*.589+UP*.013,Color.white,Vector2.ONE,Vector2.ONE)
-	rail=strips.emit(body,mat)
+	var a=X*(1.62 if kit.get("body",0)==0 else 1.65)
+	var z=Z*(extent+.80)
+	b.quad(-a-z,a-z,a+z,-a+z,Color.white)
+	b.st.set_material(glow.material)
+	b.st.index()
+	glow.lit=b.st.commit()
 	preview(false)
 
 func preview(active):
 	if not glow: return
 	var level=1.0 if active else night_level
+	if glow.level==level: return
+	glow.level=level
 	glow.visible=level>0
-	rail.visible=glow.visible
-	glow.mesh.surface_get_material(0).set_shader_param("level",level)
+	if glow.visible: glow.material.set_shader_param("level",level)
+	shade.mesh=glow.lit if glow.visible else glow.normal
 
 func _brake(parent,side):
 	var b=B.new()

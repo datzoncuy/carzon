@@ -52,6 +52,7 @@ func camera(g,v):
 	return [eye,aim,37.0]
 
 func touch(h,id,p,pressed,drag):
+	if not picture and not pending and h.faders.touch(h,id,p,pressed,drag): return
 	if not pressed:
 		if finger==id: finger=-99
 		return
@@ -68,6 +69,7 @@ func touch(h,id,p,pressed,drag):
 		return
 	for key in h.zones:
 		if h.zones[key].has_point(p):
+			h.pulse(key)
 			action(h.g,key)
 			return
 	if not picture and not pending and finger==-99:
@@ -89,6 +91,7 @@ func action(g,key):
 		"retry": clear()
 		"expose":
 			if picture: return
+			g.hud.faders.flush(g)
 			pending=true
 			var session=generation
 			finger=-99
@@ -137,9 +140,8 @@ func draw_ui(h):
 		h.button("save_photo",w-m-174,505,174,62,"SIMPAN",true,true)
 	else:
 		h.button("pan",m,505,141,62,"GESER" if panning else "ORBIT",panning)
-		h.button("wide",m+151,505,60,62,"−",false,true)
-		h.button("tele",m+221,505,60,62,"+",false,true)
+		h.faders.lens(h,"zoom_photo")
 		h.button("expose",w-m-180,505,180,62,"POTRET",true,true)
 	if status:
 		h.panel(m,432,452,46,h.FOG)
-		h.txt(m+16,462,status,17)
+		h.txt(m+16,462,status.left(53),16)

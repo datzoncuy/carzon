@@ -263,3 +263,7 @@ APK source and tag v0.11.0-p39 at 5120517e4a6b9235717eb8a511fb2286025188fe. play
 ### P40 W0 • 0.12.0-p40 (19) • phase-4.0-stance-ui-verdant
 
 Baseline a9bfa9e, APK 5120517, main b36a949. Remote refs, previous signed APK hashes and permanent certificate ab3e59dabff8ba3134adbf2c427290f2fb57c375b26647e97d6cb6e58df2d7a7 verified. Owner production ZIP d1680cdaed09baa0ff3948a038117e5b1daa367622469ded896fc94d8f6cddf0 and 76 entries verified. Read 15 owner images, ten report triples with source ZIP, eight photo references, PRD, workflow, skill and 32 acceptance gates. Private evidence in build/p40/proof. Frozen P39 game in build/p40/private/baseline. Ten original inspector poses recorded before Vale edits. Preserve carousel and road. Rebuild the release ledger only after review of all staged project files. Private owner evidence and keys stay outside Git. No release authorization until critical tests pass.
+
+### P40 W1–W3 • checkpoint integrasi
+
+Simpan perubahan pada phase-4.0-stance-ui-verdant. Skema 3 dua as, fader, UI siku, tapak neon satu permukaan dan lingkungan Vale dalam integrasi. G16 jalur, grid dan uji balap 1/2/3/5 putaran Vale, Free Drive dua arah, 256 uji batas per API serta balapan 1/3/5 dan Free Drive kedua peta lama lulus di Cloud. Uji terpisah lampu malam pada tujuh kendaraan lulus di kedua API. Perbandingan beban lengkap, pengujian migrasi, HUD, kesesuaian seluruh lokasi Vale dan regresi kandidat akhir masih berlangsung. Jangan merilis dari checkpoint ini. Data pembanding, 10 pose dan pengukuran mentah tersimpan di build/p40/proof.

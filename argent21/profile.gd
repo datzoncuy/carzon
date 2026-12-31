@@ -10,7 +10,11 @@ var best=[0.0,0.0,0.0,0.0,0.0,0.0,0.0]
 
 func load_settings():
 	var cfg=ConfigFile.new()
-	if cfg.load(path)!=OK and cfg.load(path+".bak")!=OK: return
+	if cfg.load(path)!=OK:
+		# A failed parse may have left sections in the parser. Do not mix
+		# them into a valid fallback profile from the prior atomic save.
+		cfg=ConfigFile.new()
+		if cfg.load(path+".bak")!=OK: return
 	read_values(cfg)
 
 func read_values(cfg):
@@ -28,7 +32,7 @@ func read_values(cfg):
 		var d=cfg.get_value("kits",str(i),{})
 		kits[i]={}
 		if not d is Dictionary: continue
-		kits[i]=catalog.read_kit(d,int(cfg.get_value("kits","schema",1))<2)
+		kits[i]=catalog.read_kit(d,int(cfg.get_value("kits","schema",1))<2,i)
 		if d.has("plate"): kits[i].plate=plate(d.plate)
 	car=int(clamp(int(cfg.get_value("v1","car",0)),0,best.size()-1))
 	quality=int(clamp(int(cfg.get_value("v1","quality",2)),0,4))
@@ -44,7 +48,7 @@ func store():
 	for key in options: cfg.set_value("harbor",key,options[key])
 	cfg.set_value("harbor","records",records)
 	cfg.set_value("input","layouts",touch_layouts)
-	cfg.set_value("kits","schema",2)
+	cfg.set_value("kits","schema",3)
 	for i in range(7): cfg.set_value("kits",str(i),kits[i])
 	cfg.set_value("v1","daytime",daytime)
 	cfg.set_value("v1","car",car)
