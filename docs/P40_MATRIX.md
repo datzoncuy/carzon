@@ -1,0 +1,40 @@
+# P40 • Matriks penerimaan
+
+Sumber 256f896578b7fb317e775546bce7c64080e09c08 · P39 5120517e4a6b9235717eb8a511fb2286025188fe · [Build](https://github.com/datzoncuy/carzon/actions/runs/52951812638) · [Verifikasi ulang](https://github.com/datzoncuy/carzon/actions/runs/52953081234).
+
+GLES2 dan GLES3, Godot 3.6.3 a3378686f Linux X11 Xvfb llvmpipe LLVM 19.1.7. Lokasi proof/ merujuk pada isi arsip setelah diekstrak bersama. Keterangan tiap skenario dan persyaratan asli terdapat di P40_MATRIX.json. Pengujian fisik menjadi bagian terpisah dari validasi cloud.
+
+|Gerbang|Status|Bukti dan hasil|
+|---|---|---|
+|G01|PASS|76 berkas cocok. Baseline 5120517, checkpoint a9bfa9e dan main b36a949. Empat APK P39 memiliki satu identitas sertifikat.<br>`proof/qa/baseline.json`, `proof/prior-signer.txt`, `CARZON_RECOVERY.md`|
+|G02|PASS|Dua jari simulasi pada dua sumbu. Nivra S diuji −96/+48 mm dan sebaliknya di lobby serta A1. 364 pemeriksaan fader per renderer.<br>`proof/stance/axles-*.log`, `proof/ui/after/*rake.png`|
+|G03|PASS|70 gambar. Tujuh mobil, lima posisi termasuk kembali ke standar, dua renderer.<br>`proof/stance/*-matrix.jpg`, `proof/stance/screens-*.csv`|
+|G04|PASS|14.385 pose dan 5.040 pose bahu jalan per API. Celah minimum 20,016 mm dan 26,783 mm. Galat kontak ban terhadap model jalan ≤0,323 mm.<br>`proof/stance/README.md`, `proof/stance/fit-*.log`, `proof/stance/curbs-*.csv`|
+|G05|PASS|3.805 pemeriksaan per API. Nilai tinggi P39 menjadi dua nilai mm, termasuk kombinasi lintas renderer. Cat, kit, rekor dan tata letak ikut diperiksa.<br>`proof/stance/save-*.log`, `proof/stance/seed.gd`, `proof/qa/final-p32.log`|
+|G06|PASS|Satu fader tiap tampilan. Radius Foto 3,85–11,5, FOV Studio 35°–100°, orbit, Customize dan A1. Seret keluar batas tidak memutar kamera.<br>`proof/ui/after/*check.log`, `proof/ui/after/*zoom*.png`|
+|G07|PASS|Lima sambungan diagonal diuji pada pusat piksel di sekitar batas. Tepat satu target menerima sentuhan. Customize dan Putar sama besar.<br>`proof/ui/after/*garage.png`, `proof/ui/fixtures`, `proof/ui/checks.txt`|
+|G08|PASS|Panel gelap tembus pandang, tab Grafis, Kontrol, Suara dan Sesi ketika jeda. Mute, kembali, lanjut dan hilang fokus diuji.<br>`proof/ui/after/*options*.png`, `proof/ui/after/*pause*.png`|
+|G09|PASS|Tiga peta, preview, HUD, foto, hasil, restart, Lab dan controller 11/10/12 tombol. Ekspor lokal TXT/JSON/CSV/PNG.<br>`proof/ui/README.md`, `proof/ui/after`, `proof/qa/ci-summary.log`|
+|G10|PASS|Akses Studio sesuai edisi. Dua laporan per arsip, delapan entri valid, galeri, detail, lingkungan dan kembali ke lokasi dengan galat <1 cm.<br>`proof/ui/after/*reports.zip`, `proof/ui/after/*studio.log`, `proof/qa/cold-*.log`|
+|G11|PASS|Enam ukuran layar. 71.300 pemeriksaan UI total termasuk pengulangan, inset sintetis dan sambungan. Enam kegagalan fixture di P39 800×450 tidak berulang di P40.<br>`proof/ui/checks.txt`, `proof/ui/after/*viewport.log`|
+|G12|PASS|Tiga pasangan sudut kamera hasil render. Tapak lebih ringkas dan tepi menyatu. Tujuh mobil dibandingkan OFF dan malam ON pada dua API.<br>`proof/neon/*angle-*.png`, `proof/neon/*car-*.png`|
+|G13|PASS|Empat waktu, tujuh konfigurasi warna/kit dan posisi diagonal. Mesh dipakai ulang saat toggle. OFF serta pagi/siang tanpa sinar.<br>`proof/neon/test-*.log`, `proof/neon/*slope*.png`, `argent21/tests/p40.gd`|
+|G14|PASS|28 pasangan termasuk iterasi. Tambahan draw dari +2 ke 0. Median delta P95 ON−OFF rilis −1,25 / −0,63 / −1,55 ms. Tidak tampak lonjakan berat yang konsisten akibat ON. Semua frame pemandangan penuh >50 ms pada CPU. G21 tetap terbuka.<br>`docs/P40_PERFORMANCE.md`, `proof/neon/summary.json`, `proof/neon/trials.csv`, `proof/neon/*GLES3*.json`|
+|VV-01|PASS|1798675493-901284400 • Aliran berkelok lewat bawah jembatan, jeram berbusa di kanan dan tepian dengan batu dan pohon. Lihat pula climate/01_Cascade sampai 04_Bridge. vale.gd, vale_garden.gd, vale_stream.shader<br>`proof/vale/{before,after,before-GLES2,after-GLES2}/VV-01.png`, `proof/vale/checks.csv`|
+|VV-02|PASS|1798675284-692120849 • Kelompok pohon bertingkat, semak dan rumpun rumput mengisi kedua sisi, jalan dan tikungan tetap terbaca. vale_garden.gd, vale_meadow.shader<br>`proof/vale/{before,after,before-GLES2,after-GLES2}/VV-02.png`, `proof/vale/checks.csv`|
+|VV-03|PASS|1798675261-669898304 • Bangunan atap merah di seberang bergeser ke kiri dari rumah beratap gelap. Tapak 12 dan 13 berada di stasiun 554 dan 546. vale_village.gd<br>`proof/vale/{before,after,before-GLES2,after-GLES2}/VV-03.png`, `proof/vale/checks.csv`|
+|VV-04|PASS|1798675233-641256146 • Lumbung merah berdampingan dengan rumah beranda. Bidang panen kuning masih terlihat, tikungan terbuka. Tapak 9–11, vale_village.gd<br>`proof/vale/{before,after,before-GLES2,after-GLES2}/VV-04.png`, `proof/vale/checks.csv`|
+|VV-05|PASS|1798675204-613043814 • Fasad dua bahan, bingkai kontras, rangka di bawah atap, pagar tanaman, jalan setapak dan bangunan belakang. Tapak 7–8, vale_village.gd, vale_wall.shader<br>`proof/vale/{before,after,before-GLES2,after-GLES2}/VV-05.png`, `proof/vale/checks.csv`|
+|VV-06|PASS|1798675149-557908497 • Pohon dan rumput lereng kiri bertambah, kedua penanda 01 tetap terlihat. vale_garden.gd<br>`proof/vale/{before,after,before-GLES2,after-GLES2}/VV-06.png`, `proof/vale/checks.csv`|
+|VV-07|PASS|1798675107-515941982 • Lumbung memanjang berhadapan serong dengan rumah berjendela atap ganda di seberang. Stasiun 98 dan 108. vale_village.gd, vale_wall.shader<br>`proof/vale/{before,after,before-GLES2,after-GLES2}/VV-07.png`, `proof/vale/checks.csv`|
+|VV-08|PASS|1798675013-421306781 • Tepi bukit berlapis rumput dan semak, batu tersebar di sela rumpun. vale_garden.gd, vale_meadow.shader<br>`proof/vale/{before,after,before-GLES2,after-GLES2}/VV-08.png`, `proof/vale/checks.csv`|
+|VV-09|PASS|1798674965-373152625 • Lereng kanan memiliki batu besar, batu kecil dan rumput dengan pangkal tetap. Gerak pucuk dikendalikan waktu dan angin di vale_meadow.shader. Lihat juga dua frame climate/12_Meadow dan 13_Meadow. vale_garden.gd<br>`proof/vale/{before,after,before-GLES2,after-GLES2}/VV-09.png`, `proof/vale/checks.csv`|
+|VV-10|PASS|1798674888-296343543 • Pondok dua jendela atap, chalet dua lantai di kiri belakang dan rumah panjang di kanan. Cabang jalan setapak menghubungkan halaman. Tapak 0–3, vale_village.gd<br>`proof/vale/{before,after,before-GLES2,after-GLES2}/VV-10.png`, `proof/vale/checks.csv`|
+|G15|PASS|10.240 sampel aspal, 206 penampang sungai, 20 fondasi. 13 tampilan cuaca dan waktu per API. 512 posisi per profil.<br>`proof/vale/terrain.log`, `proof/vale/climate*.log`, `proof/vale/README.md`|
+|G16|PASS|5.407,490 m, 16 CP, nol persilangan. Uji 1/2/3/5 putaran, 1.056 lintasan CP per API, 256 uji pagar dan Free Drive dua arah.<br>`proof/route/*.log`, `proof/route/unchanged.sha256`|
+|G17|PASS|Semua peta 1/3/5 putaran dan Free Drive. Tes audio, simpan hasil, tujuh mobil, kontrol, Lab dan A1. Hash carousel, rute, fisika dan audio cocok P39.<br>`proof/qa/ci-summary.log`, `proof/qa/recheck.log`, `proof/route/*legacy.log`, `proof/ui/README.md`, `proof/film`|
+|G18|PASS|Empat APK, dua edisi dan dua renderer. v1/v2/v3 serta SHA-256 dan sidik jari P39 diverifikasi setelah unduh. Delapan proses uji konten desktop.<br>`SIGNING_VERIFICATION.txt`, `SHA256SUMS.txt`, `proof/downloads.json`, `proof/qa/publicsign.log`, `proof/qa/cold-*.log`|
+|G19|PASS|Kode, empat paket, matriks, dua puluh pasang Vale, benchmark, rekaman dan dokumentasi. Rincian baca ulang per berkas di INDEX.md.<br>`INDEX.md`, `CARZON_RECOVERY.md`, `CARZON-P40-source.zip`, `CARZON-P40-Vale.mp4`, `P40-Validation.zip`|
+|G20|PENDING|Perbarui P39 tanpa uninstall. Cek modifikasi, pengaturan, kontrol, riwayat dan laporan setelah beberapa kali membuka aplikasi.<br>`docs/P40_OWNER.md`|
+|G21|PENDING|Uji OFF dan ON di HP, suhu, stall, 1% low, P95 dan kenyamanan. Target 60 FPS belum terukur.<br>`docs/P40_OWNER.md`, `docs/P40_PERFORMANCE.md`|
+|G22|PENDING|Perlu evaluasi visual, sentuhan, audio speaker, penyimpanan foto dan ZIP serta berbagi asli Android.<br>`docs/P40_OWNER.md`|

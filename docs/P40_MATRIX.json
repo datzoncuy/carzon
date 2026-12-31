@@ -1,0 +1,467 @@
+[
+  {
+    "id": "G01",
+    "requirement": "Baseline source, recovery, tags, signing fingerprint, main verified; clean safe branch",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/qa/baseline.json",
+      "proof/prior-signer.txt",
+      "CARZON_RECOVERY.md"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "Git, Drive SHA-256, manifest, sertifikat P39",
+    "result": "76 berkas cocok. Baseline 5120517, checkpoint a9bfa9e dan main b36a949. Empat APK P39 memiliki satu identitas sertifikat."
+  },
+  {
+    "id": "G02",
+    "requirement": "2 independent vertical height faders replacing height gallery, live mm display, correctly themed",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/stance/axles-*.log",
+      "proof/ui/after/*rake.png"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "GLES2 & GLES3. Port Velora cerah siang, High 1000×450 untuk fader. Uji geometri dan data deterministik pada kedua API.",
+    "result": "Dua jari simulasi pada dua sumbu. Nivra S diuji −96/+48 mm dan sebaliknya di lobby serta A1. 364 pemeriksaan fader per renderer."
+  },
+  {
+    "id": "G03",
+    "requirement": "Seven cars show front low/rear high AND opposite, both low/high, stock reset; screenshot/config matrix",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/stance/*-matrix.jpg",
+      "proof/stance/screens-*.csv"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "GLES2 & GLES3. Port Velora cerah siang, High 1000×450 untuk fader. Uji geometri dan data deterministik pada kedua API.",
+    "result": "70 gambar. Tujuh mobil, lima posisi termasuk kembali ke standar, dua renderer."
+  },
+  {
+    "id": "G04",
+    "requirement": "Extreme lowest stance almost ground, no clipping/wheel penetration, valid driving contacts/clearance slopes and kits",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/stance/README.md",
+      "proof/stance/fit-*.log",
+      "proof/stance/curbs-*.csv"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "GLES2 & GLES3. Port Velora cerah siang, High 1000×450 untuk fader. Uji geometri dan data deterministik pada kedua API.",
+    "result": "14.385 pose dan 5.040 pose bahu jalan per API. Celah minimum 20,016 mm dan 26,783 mm. Galat kontak ban terhadap model jalan ≤0,323 mm."
+  },
+  {
+    "id": "G05",
+    "requirement": "P39 single height migrates to two values preserving prior height, save/reload all mods/controllers/records",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/stance/save-*.log",
+      "proof/stance/seed.gd",
+      "proof/qa/final-p32.log"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "GLES2 & GLES3. Port Velora cerah siang, High 1000×450 untuk fader. Uji geometri dan data deterministik pada kedua API.",
+    "result": "3.805 pemeriksaan per API. Nilai tinggi P39 menjadi dua nilai mm, termasuk kombinasi lintas renderer. Cat, kit, rekor dan tata letak ikut diperiksa."
+  },
+  {
+    "id": "G06",
+    "requirement": "Single vertical camera zoom in Customize and Photo Mode (audit all existing +/-), smooth clamp, no gesture conflict",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/ui/after/*check.log",
+      "proof/ui/after/*zoom*.png"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "GLES2 640×360 dan 1500×675, GLES3 800×450, 1000×450, 1050×450 dan 2000×900 sesuai proof/ui/README.md. Input internal.",
+    "result": "Satu fader tiap tampilan. Radius Foto 3,85–11,5, FOV Studio 35°–100°, orbit, Customize dan A1. Seret keluar batas tidak memutar kamera."
+  },
+  {
+    "id": "G07",
+    "requirement": "Shared sharp corners/thin outline/selected/disabled styling; angular lower pair and mirrored top, identical Customize/Putar size",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/ui/after/*garage.png",
+      "proof/ui/fixtures",
+      "proof/ui/checks.txt"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "GLES2 640×360 dan 1500×675, GLES3 800×450, 1000×450, 1050×450 dan 2000×900 sesuai proof/ui/README.md. Input internal.",
+    "result": "Lima sambungan diagonal diuji pada pusat piksel di sekitar batas. Tepat satu target menerima sentuhan. Customize dan Putar sama besar."
+  },
+  {
+    "id": "G08",
+    "requirement": "Fullscreen translucent Settings, categories/highlight, all existing settings and pause/back functions",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/ui/after/*options*.png",
+      "proof/ui/after/*pause*.png"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "GLES2 640×360 dan 1500×675, GLES3 800×450, 1000×450, 1050×450 dan 2000×900 sesuai proof/ui/README.md. Input internal.",
+    "result": "Panel gelap tembus pandang, tab Grafis, Kontrol, Suara dan Sesi ketika jeda. Mute, kembali, lanjut dan hilang fokus diuji."
+  },
+  {
+    "id": "G09",
+    "requirement": "Player lobby/customize/race setup/preview/HUD/pause/results/photo/controller/Performance Lab visual & function audit",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/ui/README.md",
+      "proof/ui/after",
+      "proof/qa/ci-summary.log"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "GLES2 640×360 dan 1500×675, GLES3 800×450, 1000×450, 1050×450 dan 2000×900 sesuai proof/ui/README.md. Input internal.",
+    "result": "Tiga peta, preview, HUD, foto, hasil, restart, Lab dan controller 11/10/12 tombol. Ekspor lokal TXT/JSON/CSV/PNG."
+  },
+  {
+    "id": "G10",
+    "requirement": "Developer Studio, Inspector, live environment, object details, report form, Gallery/open/prev-next/export/save functional; no player exposure",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/ui/after/*reports.zip",
+      "proof/ui/after/*studio.log",
+      "proof/qa/cold-*.log"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "GLES2 640×360 dan 1500×675, GLES3 800×450, 1000×450, 1050×450 dan 2000×900 sesuai proof/ui/README.md. Input internal.",
+    "result": "Akses Studio sesuai edisi. Dua laporan per arsip, delapan entri valid, galeri, detail, lingkungan dan kembali ke lokasi dengan galat <1 cm."
+  },
+  {
+    "id": "G11",
+    "requirement": "Touch safe area and layout all relevant aspect ratios; no overlaps, clipping; original distinct CARZON",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/ui/checks.txt",
+      "proof/ui/after/*viewport.log"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "GLES2 640×360 dan 1500×675, GLES3 800×450, 1000×450, 1050×450 dan 2000×900 sesuai proof/ui/README.md. Input internal.",
+    "result": "Enam ukuran layar. 71.300 pemeriksaan UI total termasuk pengulangan, inset sintetis dan sambungan. Enam kegagalan fixture di P39 800×450 tidak berulang di P40."
+  },
+  {
+    "id": "G12",
+    "requirement": "Neon visually smaller, softer, connected falloff + reduced brightness, 3 matching orbit angles & all cars",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/neon/*angle-*.png",
+      "proof/neon/*car-*.png"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "GLES3 2000×900 serta dua renderer 960×432",
+    "result": "Tiga pasangan sudut kamera hasil render. Tapak lebih ringkas dan tepi menyatu. Tujuh mobil dibandingkan OFF dan malam ON pada dua API."
+  },
+  {
+    "id": "G13",
+    "requirement": "Underbody glow follows kits, stance, slopes, colors; OFF and day off, dusk/night on; GLES2/3",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/neon/test-*.log",
+      "proof/neon/*slope*.png",
+      "argent21/tests/p40.gd"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "GLES2 dan GLES3, 960×432",
+    "result": "Empat waktu, tujuh konfigurasi warna/kit dan posisi diagonal. Mesh dipakai ulang saat toggle. OFF serta pagi/siang tanpa sinar."
+  },
+  {
+    "id": "G14",
+    "requirement": "Same-scene baseline & new OFF/ON data; reduced overhead; no severe stutter in available env; report median and p95 deltas, stalls",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "docs/P40_PERFORMANCE.md",
+      "proof/neon/summary.json",
+      "proof/neon/trials.csv",
+      "proof/neon/*GLES3*.json"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "GLES3 800×360 Ultra tetap, malam, Bravon V8, target 60, 10 s pemanasan, 20 s per kondisi. 3+3+1 pasang per tahap.",
+    "result": "28 pasangan termasuk iterasi. Tambahan draw dari +2 ke 0. Median delta P95 ON−OFF rilis −1,25 / −0,63 / −1,55 ms. Tidak tampak lonjakan berat yang konsisten akibat ON. Semua frame pemandangan penuh >50 ms pada CPU. G21 tetap terbuka."
+  },
+  {
+    "id": "VV-01",
+    "requirement": "River extended, natural banks/boulders and connected cascade/waterfall, before/after exact pose",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/vale/{before,after,before-GLES2,after-GLES2}/VV-01.png",
+      "proof/vale/checks.csv"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "Inspector Ultra 2000×900, siang cerah, FOV 70°, adaptif mati. Dua renderer, pose asli di proof/vale/pose.json.",
+    "result": "1798675493-901284400 • Aliran berkelok lewat bawah jembatan, jeram berbusa di kanan dan tepian dengan batu dan pohon. Lihat pula climate/01_Cascade sampai 04_Bridge. vale.gd, vale_garden.gd, vale_stream.shader"
+  },
+  {
+    "id": "VV-02",
+    "requirement": "Lush valley edges, organic grass/shrubs/tree clusters",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/vale/{before,after,before-GLES2,after-GLES2}/VV-02.png",
+      "proof/vale/checks.csv"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "Inspector Ultra 2000×900, siang cerah, FOV 70°, adaptif mati. Dua renderer, pose asli di proof/vale/pose.json.",
+    "result": "1798675284-692120849 • Kelompok pohon bertingkat, semak dan rumpun rumput mengisi kedua sisi, jalan dan tikungan tetap terbaca. vale_garden.gd, vale_meadow.shader"
+  },
+  {
+    "id": "VV-03",
+    "requirement": "Opposite house staggered and road clear",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/vale/{before,after,before-GLES2,after-GLES2}/VV-03.png",
+      "proof/vale/checks.csv"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "Inspector Ultra 2000×900, siang cerah, FOV 70°, adaptif mati. Dua renderer, pose asli di proof/vale/pose.json.",
+    "result": "1798675261-669898304 • Bangunan atap merah di seberang bergeser ke kiri dari rumah beratap gelap. Tapak 12 dan 13 berada di stasiun 554 dan 546. vale_village.gd"
+  },
+  {
+    "id": "VV-04",
+    "requirement": "Rural farm group next to lonely house; fields retained",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/vale/{before,after,before-GLES2,after-GLES2}/VV-04.png",
+      "proof/vale/checks.csv"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "Inspector Ultra 2000×900, siang cerah, FOV 70°, adaptif mati. Dua renderer, pose asli di proof/vale/pose.json.",
+    "result": "1798675233-641256146 • Lumbung merah berdampingan dengan rumah beranda. Bidang panen kuning masih terlihat, tikungan terbuka. Tapak 9–11, vale_village.gd"
+  },
+  {
+    "id": "VV-05",
+    "requirement": "Architecture detail increases geometry and texture readability",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/vale/{before,after,before-GLES2,after-GLES2}/VV-05.png",
+      "proof/vale/checks.csv"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "Inspector Ultra 2000×900, siang cerah, FOV 70°, adaptif mati. Dua renderer, pose asli di proof/vale/pose.json.",
+    "result": "1798675204-613043814 • Fasad dua bahan, bingkai kontras, rangka di bawah atap, pagar tanaman, jalan setapak dan bangunan belakang. Tapak 7–8, vale_village.gd, vale_wall.shader"
+  },
+  {
+    "id": "VV-06",
+    "requirement": "Hillside greenery near CP01; checkpoint visibility preserved",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/vale/{before,after,before-GLES2,after-GLES2}/VV-06.png",
+      "proof/vale/checks.csv"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "Inspector Ultra 2000×900, siang cerah, FOV 70°, adaptif mati. Dua renderer, pose asli di proof/vale/pose.json.",
+    "result": "1798675149-557908497 • Pohon dan rumput lereng kiri bertambah, kedua penanda 01 tetap terlihat. vale_garden.gd"
+  },
+  {
+    "id": "VV-07",
+    "requirement": "Offset opposite house; visibly distinct rural building models backed by photo references",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/vale/{before,after,before-GLES2,after-GLES2}/VV-07.png",
+      "proof/vale/checks.csv"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "Inspector Ultra 2000×900, siang cerah, FOV 70°, adaptif mati. Dua renderer, pose asli di proof/vale/pose.json.",
+    "result": "1798675107-515941982 • Lumbung memanjang berhadapan serong dengan rumah berjendela atap ganda di seberang. Stasiun 98 dan 108. vale_village.gd, vale_wall.shader"
+  },
+  {
+    "id": "VV-08",
+    "requirement": "Abundant grass with sparse natural stones",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/vale/{before,after,before-GLES2,after-GLES2}/VV-08.png",
+      "proof/vale/checks.csv"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "Inspector Ultra 2000×900, siang cerah, FOV 70°, adaptif mati. Dua renderer, pose asli di proof/vale/pose.json.",
+    "result": "1798675013-421306781 • Tepi bukit berlapis rumput dan semak, batu tersebar di sela rumpun. vale_garden.gd, vale_meadow.shader"
+  },
+  {
+    "id": "VV-09",
+    "requirement": "Abundant swaying grass, small/large varied stones and occasional boulders",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/vale/{before,after,before-GLES2,after-GLES2}/VV-09.png",
+      "proof/vale/checks.csv"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "Inspector Ultra 2000×900, siang cerah, FOV 70°, adaptif mati. Dua renderer, pose asli di proof/vale/pose.json.",
+    "result": "1798674965-373152625 • Lereng kanan memiliki batu besar, batu kecil dan rumput dengan pangkal tetap. Gerak pucuk dikendalikan waktu dan angin di vale_meadow.shader. Lihat juga dua frame climate/12_Meadow dan 13_Meadow. vale_garden.gd"
+  },
+  {
+    "id": "VV-10",
+    "requirement": "Detailed cottage + rear-left houses + connecting footpaths",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/vale/{before,after,before-GLES2,after-GLES2}/VV-10.png",
+      "proof/vale/checks.csv"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "Inspector Ultra 2000×900, siang cerah, FOV 70°, adaptif mati. Dua renderer, pose asli di proof/vale/pose.json.",
+    "result": "1798674888-296343543 • Pondok dua jendela atap, chalet dua lantai di kiri belakang dan rumah panjang di kanan. Cabang jalan setapak menghubungkan halaman. Tapak 0–3, vale_village.gd"
+  },
+  {
+    "id": "G15",
+    "requirement": "Full map rural continuity; material/shadows/vegetation LOD, no bad placement/terrain seam; weather/TOD and GLES2/3",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/vale/terrain.log",
+      "proof/vale/climate*.log",
+      "proof/vale/README.md"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "GLES2 dan GLES3, 1000×450, seed 718",
+    "result": "10.240 sampel aspal, 206 penampang sungai, 20 fondasi. 13 tampilan cuaca dan waktu per API. 512 posisi per profil."
+  },
+  {
+    "id": "G16",
+    "requirement": "Verdant Vale preserves route 5.41km & 16 CP; race AI checkpoint/lap integrity, guardrails/collision",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/route/*.log",
+      "proof/route/unchanged.sha256"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "GLES2 dan GLES3, Godot 3.6.3 a3378686f Linux X11 Xvfb llvmpipe LLVM 19.1.7, simulasi 60 Hz, enam mobil",
+    "result": "5.407,490 m, 16 CP, nol persilangan. Uji 1/2/3/5 putaran, 1.056 lintasan CP per API, 256 uji pagar dan Free Drive dua arah."
+  },
+  {
+    "id": "G17",
+    "requirement": "All maps and modes regression including finish persistence, audio, 7 cars, customization, controller; carousel untouched",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "proof/qa/ci-summary.log",
+      "proof/qa/recheck.log",
+      "proof/route/*legacy.log",
+      "proof/ui/README.md",
+      "proof/film"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "GLES2 dan GLES3, Godot 3.6.3 a3378686f Linux X11 Xvfb llvmpipe LLVM 19.1.7, CI sesuai cloud/build.sh",
+    "result": "Semua peta 1/3/5 putaran dan Free Drive. Tes audio, simpan hasil, tujuh mobil, kontrol, Lab dan A1. Hash carousel, rute, fisika dan audio cocok P39."
+  },
+  {
+    "id": "G18",
+    "requirement": "Four valid signed APKs, ARM64 correct renderer/edition, version, same identity; verified release downloads & hashes",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "SIGNING_VERIFICATION.txt",
+      "SHA256SUMS.txt",
+      "proof/downloads.json",
+      "proof/qa/publicsign.log",
+      "proof/qa/cold-*.log"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "Verifikasi ulang Actions 52953081234. Android ARM64, min SDK 21, target 36, versionCode 19",
+    "result": "Empat APK, dua edisi dan dua renderer. v1/v2/v3 serta SHA-256 dan sidik jari P39 diverifikasi setelah unduh. Delapan proses uji konten desktop."
+  },
+  {
+    "id": "G19",
+    "requirement": "Source/recovery/index/benchmarks/video + ten evidence comparisons and Drive readback",
+    "critical": "yes",
+    "status": "PASS",
+    "evidence": [
+      "INDEX.md",
+      "CARZON_RECOVERY.md",
+      "CARZON-P40-source.zip",
+      "CARZON-P40-Vale.mp4",
+      "P40-Validation.zip"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "Google Drive tertutup, pemeriksaan SHA-256 dan ukuran",
+    "result": "Kode, empat paket, matriks, dua puluh pasang Vale, benchmark, rekaman dan dokumentasi. Rincian baca ulang per berkas di INDEX.md."
+  },
+  {
+    "id": "G20",
+    "requirement": "Real Android upgrade P39→P40 and long-term saves/controls/reports; signed update without uninstall",
+    "critical": "device",
+    "status": "PENDING",
+    "evidence": [
+      "docs/P40_OWNER.md"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "Infinix HOT 60 Pro, Android ARM64, varian P39 yang sama. Protokol docs/P40_OWNER.md.",
+    "result": "Perbarui P39 tanpa uninstall. Cek modifikasi, pengaturan, kontrol, riwayat dan laporan setelah beberapa kali membuka aplikasi."
+  },
+  {
+    "id": "G21",
+    "requirement": "Real Android target 60 FPS/perf thermal, paired neon on/off, fps/1% lows/p95/stall, no severe lag; owner confirms",
+    "critical": "device",
+    "status": "PENDING",
+    "evidence": [
+      "docs/P40_OWNER.md",
+      "docs/P40_PERFORMANCE.md"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "Infinix HOT 60 Pro, Android ARM64, varian P39 yang sama. Protokol docs/P40_OWNER.md.",
+    "result": "Uji OFF dan ON di HP, suhu, stall, 1% low, P95 dan kenyamanan. Target 60 FPS belum terukur."
+  },
+  {
+    "id": "G22",
+    "requirement": "Real Android photo PNG/report ZIP save, UI touch/readability and owner visual review + speaker audio",
+    "critical": "device",
+    "status": "PENDING",
+    "evidence": [
+      "docs/P40_OWNER.md"
+    ],
+    "commit": "256f896578b7fb317e775546bce7c64080e09c08",
+    "baseline": "5120517e4a6b9235717eb8a511fb2286025188fe",
+    "config": "Infinix HOT 60 Pro, Android ARM64, varian P39 yang sama. Protokol docs/P40_OWNER.md.",
+    "result": "Perlu evaluasi visual, sentuhan, audio speaker, penyimpanan foto dan ZIP serta berbagi asli Android."
+  }
+]
