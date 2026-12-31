@@ -18,7 +18,7 @@ records=[]
 for edition in ("PLAYER","DEVELOPER"):
  for driver in ("GLES2","GLES3"):
     label=edition+"-"+driver
-    apk=root/"build"/f"CARZON-P39-{label}-arm64-unsigned.apk"
+    apk=root/"build"/f"CARZON-P40-{label}-arm64-unsigned.apk"
     sha=hashlib.sha256(apk.read_bytes()).hexdigest()
     assert sha==Path(str(apk)+'.sha256').read_text().split()[0]
     with zipfile.ZipFile(apk) as z:

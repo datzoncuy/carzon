@@ -70,13 +70,13 @@ for api in GLES2 GLES3; do
     preset=DeveloperCompat; package=org.carzon.dev.compat
     if [[ $api == GLES3 ]]; then preset=Developer; package=org.carzon.dev; fi
   fi
-  target="$PWD/build/CARZON-P39-$edition-$api-arm64-unsigned.apk"
+  target="$PWD/build/CARZON-P40-$edition-$api-arm64-unsigned.apk"
   test ! -e "$target"
   run --export "$preset" "$CARZON_HOME/$edition-$api.apk"
   "$tools/zipalign" -P 16 4 "$CARZON_HOME/$edition-$api.apk" "$target"
   "$tools/zipalign" -c -P 16 4 "$target"
   "$tools/aapt2" dump badging "$target" > "build/$edition-$api.manifest"
-  grep -F "package: name='$package' versionCode='18' versionName='0.11.0-p39'" "build/$edition-$api.manifest"
+  grep -F "package: name='$package' versionCode='19' versionName='0.12.0-p40'" "build/$edition-$api.manifest"
   grep -Ex "(minSdkVersion|sdkVersion):'21'" "build/$edition-$api.manifest"
   grep -Fx "targetSdkVersion:'36'" "build/$edition-$api.manifest"
   grep -E "^native-code: 'arm64-v8a' *$" "build/$edition-$api.manifest"
