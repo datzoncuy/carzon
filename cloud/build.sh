@@ -28,7 +28,7 @@ fi
 version="$(run --version || true)"
 grep -F 3.6.3.stable.official.a3378686f <<< "$version"
 # Godot 3 may end the clean scan before every texture has been imported.
-# Resume only incomplete scans. Require the desktop and both Android outputs.
+# Export-pack blocks until the scan completes. Check desktop and both Android outputs.
 imports_ready() {
   python3 - <<'PYIMPORT'
 from pathlib import Path
@@ -41,11 +41,9 @@ print("Godot import outputs",len(paths),"missing",len(missing),flush=True)
 sys.exit(0 if paths and not missing else 1)
 PYIMPORT
 }
-for attempt in 1 2 3 4; do
-  run --editor --quit
-  if imports_ready; then break; fi
-  if [[ "$attempt" == 4 ]]; then exit 1; fi
-done
+run --export-pack Android "$PWD/build/import-probe.zip"
+test -s build/import-probe.zip
+imports_ready
 run --script res://main.gd --check-only
 check() {
   local marker="$1"
