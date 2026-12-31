@@ -1,0 +1,58 @@
+name: Verify P40 ARM64 packages against P40 ledger
+on:
+  push:
+    branches: [phase-4.0-stance-ui-verdant]
+    paths: ['.github/workflows/verify-p40.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && contains(github.event.head_commit.message, '[verify-19]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      SOURCE: 256f896578b7fb317e775546bce7c64080e09c08
+      RUN_ID: '52951812638'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Check tool revision and original source independently
+        run: |
+          set -euo pipefail
+          python3 cloud/verify.py
+          test "$(git rev-parse HEAD^)" = "$SOURCE"
+          git diff --exit-code "$SOURCE" -- argent21
+          cp tools/check_alpine.py "$RUNNER_TEMP/check_p40.py"
+          git switch --detach "$SOURCE"
+          python3 cloud/verify.py
+          cp "$RUNNER_TEMP/check_p40.py" tools/check_p40.py
+      - name: Read exact build artifacts and verify checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" > "$RUNNER_TEMP/manifest.json"
+          for ed in PLAYER DEVELOPER; do
+            case "$ed" in
+              PLAYER) id=18325145614; sha=c1c99aa96ed4242fce42005597b2f7403b9bbbb1624b7e1b198c318a8fcdc6d9 ;;
+              DEVELOPER) id=18323638573; sha=320a738256159e981a192d9af3a34c816631998ddd845a62ef4661a033990830 ;;
+            esac
+            jq -e --argjson id "$id" --arg sha "$sha" '.artifacts[]|select(.id==$id and .workflow_run.head_sha==env.SOURCE and .digest==("sha256:"+$sha))|.name' "$RUNNER_TEMP/manifest.json"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$ed.zip"
+            echo "$sha  $RUNNER_TEMP/$ed.zip" | sha256sum -c
+            for driver in GLES2 GLES3; do
+              f="CARZON-P40-$ed-$driver-arm64-unsigned.apk"
+              unzip -p "$RUNNER_TEMP/$ed.zip" "$f" > "build/$f"
+              unzip -p "$RUNNER_TEMP/$ed.zip" "$f.sha256" > "build/$f.sha256"
+              (cd build && sha256sum -c "$f.sha256")
+              "$ANDROID_SDK_ROOT/build-tools/36.1.0/zipalign" -c -P 16 4 "build/$f"
+            done
+          done
+      - name: Run corrected texture and ledger gate on original bytes
+        run: |
+          python3 tools/check_p40.py 04
+          git diff --exit-code -- argent21
