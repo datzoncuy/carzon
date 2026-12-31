@@ -27,7 +27,25 @@ python3 cloud/configure.py
 fi
 version="$(run --version || true)"
 grep -F 3.6.3.stable.official.a3378686f <<< "$version"
-run --editor --quit
+# Godot 3 may end the clean scan before every texture has been imported.
+# Resume only incomplete scans. Require the desktop and both Android outputs.
+imports_ready() {
+  python3 - <<'PYIMPORT'
+from pathlib import Path
+import re, sys
+root=Path("argent21")
+paths={root/name for cfg in root.rglob("*.import") if cfg.is_file()
+       for name in re.findall(r'^path[^=]*="res://([^"]+)"',cfg.read_text(),re.M)}
+missing=[p for p in paths if not p.is_file() or not p.stat().st_size]
+print("Godot import outputs",len(paths),"missing",len(missing),flush=True)
+sys.exit(0 if paths and not missing else 1)
+PYIMPORT
+}
+for attempt in 1 2 3 4; do
+  run --editor --quit
+  if imports_ready; then break; fi
+  if [[ "$attempt" == 4 ]]; then exit 1; fi
+done
 run --script res://main.gd --check-only
 check() {
   local marker="$1"
