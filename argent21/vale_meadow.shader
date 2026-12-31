@@ -15,7 +15,10 @@ void vertex(){
 	float spread=sin(TIME*1.86+VERTEX.z*.43+VERTEX.x*.14);
 	float gust=.15*spread+.063*sin(TIME*3.88+VERTEX.x*.99);
 	float h=1.-UV.y;
-	VERTEX.xz+=vec2(1.,.34)*gust*h*wind;
+	// Spread the tops of the clumps in a steep downward view so the
+	// vertical blades keep an area and do not collapse into an X.
+	float overhead=smoothstep(.36,.92,(CAMERA_MATRIX[3].y-VERTEX.y)/max(1.,d));
+	VERTEX.xz+=(vec2(1.,.34)*gust*wind+.93*overhead*NORMAL.xz)*h;
 	VERTEX.y-=smoothstep(.55*extent,extent,d)*h*2.85;
 	vec3 straw=mix(COLOR.rgb,vec3(.86,.91,.93),snowfall*.84);
 	tone=straw*(.53+h*(.72+.11*spread))*tint;

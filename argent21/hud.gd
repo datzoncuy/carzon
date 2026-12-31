@@ -123,6 +123,9 @@ func button(action,x,y,w,h,label,active=false,big=false,enabled=true):
 # Adjacent buttons share the same sloping boundary. Store midpoint
 # rectangles for accessibility/layout and resolve real taps along the seam.
 func band(keys,labels,widths,x,y,height,slant,open_edge,primary="",big=false):
+	# All widths are integral. Quantize once so float32 Rect2.end is
+	# bit-identical to the next origin, even for fractional safe areas.
+	x=round(x)
 	var line=max(1.0,1.0/k)
 	for i in range(keys.size()):
 		var key=keys[i]

@@ -725,6 +725,24 @@ func set_time(hour,tone,sun):
 	solid.albedo_color=Color(tone.x,tone.y,tone.z)
 	projector.albedo_color=Color(1.6,1.55,1.3) if dark_hour else Color.white
 
+# Raised Lake Argent paint follows the 320 strips in Valley. The wheel
+# footprint straddles each lip, so blend across its width on approach.
+# This is a suspension target only, never a physics or collision change.
+func _verge_y(p):
+	var t=R.angle(p)
+	var x=R.lateral(p)
+	var lane=abs(x)
+	if lane<4.68: return R.floor_at(p)
+	var sector=fposmod(t,TAU)*320.0/TAU
+	var bend=fposmod(sector,80.0)
+	var band=0.0
+	if (x>0)==(sector<160):
+		band=smoothstep(22.8,23.0,bend)*(1.0-smoothstep(49.0,49.2,bend))
+	var dash=fposmod(sector+.2,6.0)
+	var stripe=smoothstep(0.0,.2,dash)*(1.0-smoothstep(1.2,1.4,dash))
+	var top=R.height(t,x)+max(.025*band,.022*stripe)
+	return lerp(R.floor_at(p),top,smoothstep(4.68,4.875,lane))
+
 func sync(v,eye,tier,advanced,rival=false,driver=null):
 	full=eye.distance_to(v.pos)<(min(DISTANCE[tier],12+tier*2) if rival else DISTANCE[tier])+(2.0 if full else -1.0)
 	if rival and full:
@@ -764,23 +782,24 @@ func sync(v,eye,tier,advanced,rival=false,driver=null):
 	if full:
 		var peak=-1.0
 		var strut=body.transform.basis.y
+		var verge=smoothstep(2.0,3.6,abs(R.lateral(v.pos))) if road==R else 0.0
 		for i in range(4):
 			var w=wheels[0][i]
 			var p=body.to_global(w.translation-UP*AXLE)
-			var correction=(road.floor_at(p)-p.y)*strut.y
+			var correction=((_verge_y(p) if verge>0 else road.floor_at(p))-p.y)*strut.y
 			w.translation.y+=correction
 			if abs(correction)>.012:
 				p=body.to_global(w.translation-UP*AXLE)
-				w.translation.y+=(road.floor_at(p)-p.y)*strut.y
+				w.translation.y+=((_verge_y(p) if verge>0 else road.floor_at(p))-p.y)*strut.y
 			contact[i]=w.translation.y-AXLE
 			peak=max(peak,contact[i])
 		var rise=max(0.0,peak-compression)
 		# Long nose and diffuser overhangs can touch before the bump stops.
-		if lowest_axle<0 or floor_limit<.12 or peak>.04:
+		if lowest_axle<0 or floor_limit<.12 or peak>.04 or verge>0:
 			for end in [-1,1]:
 				for side in [-1,1]:
 					var p=body.to_global(Vector3(side*1.01,floor_limit,end*(extent+.20)))
-					rise=max(rise,(road.floor_at(p)+.019-p.y)*strut.y)
+					rise=max(rise,(road.floor_at(p)+.019+.038*verge-p.y)*strut.y)
 		bump_lift=rise
 		clearance_lift=stop_lift+rise
 		body.translation+=strut*rise

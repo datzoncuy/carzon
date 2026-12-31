@@ -38,7 +38,6 @@ var land
 var vtx
 var trim
 var glass
-var flowers
 var footprint=[]
 var min_road=1000.0
 func prepare(v,world):
@@ -73,7 +72,22 @@ func plinth(p,road_offset):
 		if abs(center.x-p.x)>31 or abs(center.z-p.z)>31: continue
 		var d=Vector2(p.x-center.x,p.z-center.z).length()
 		h=lerp(h,center.y-.18,(1.0-smoothstep(11.0,30.0,d))*smoothstep(4.0,14.0,road_offset))
-	return h
+	# Delay raising the surrounding hillside until the terrain lattice
+	# is clear of the road, even at the tight bend leading to the barn.
+	return min(h,p.y+smoothstep(13.0,27.0,road_offset)*8.0)
+
+func align_footings():
+	for site in sites:
+		var p=site[0]
+		var z=site[1]
+		var x=UP.cross(z)
+		var spec=SHAPES[site[2]]
+		var top=-100.0
+		for i in [-1,0,1]:
+			for j in [-1,0,1]:
+				top=max(top,land.surface(p+x*spec[0]*i+z*spec[1]*j))
+		p.y=top+.09
+		site[0]=p
 
 # Horizontal and vertical dimensions in metres, independent of texture repeat.
 func _plane(q,x,y,c,kind):
@@ -120,7 +134,10 @@ func _porch(q,x,z,accent,kind):
 	for k in range(3):
 		var p=q+z*(.32+.36*k)-UP*(.12*k)
 		_bar(p,x*1.11,z*.228,Color("aaa594"))
-		_bar(p+z*.223-UP*.24,x*1.11,UP*.24,Color("6f665a"))
+		var riser=.16 if k<2 else max(.19,(p.y-land.surface(p+z*.22)+.38)*.5)
+		_bar(p+z*.223-UP*riser,x*1.11,UP*riser,Color("6f665a"))
+		for sign_dir in [-1,1]:
+			_bar(p+x*1.11*sign_dir-UP*riser,z*.228,UP*riser,Color("786e62"))
 	if kind==4: return
 	var peak=q+UP*3.07
 	var edge=peak+z*1.91-UP*.5
@@ -134,7 +151,12 @@ func _porch(q,x,z,accent,kind):
 
 const IVORY=Color("ffefcb")
 func _loft(q,x,z,w,h,wall,shutter):
-	trim.panel(q-x*w,q+x*w,q+UP*h,q+UP*h,wall.darkened(.23))
+	vtx.panel(q-x*w,q+x*w,q+UP*h,q+UP*h,wall.darkened(.23))
+	if w>2.0:
+		_bar(q+z*.035,x*w,UP*.083,OAK)
+		for s in [-1,1]:
+			_beam(q+x*.85*s+z*.036,q+x*(w*.44)*s+UP*(h*.51)+z*.036,.066,OAK)
+			_beam(q+x*1.26*s+z*.036,q+x*1.26*s+UP*(h*(1.0-1.26/w))+z*.036,.054,OAK)
 	_bar(q+UP*.89+z*.06,x*.54,UP*.48,shutter)
 	for k in range(4):
 		_bar(q+UP*(.61+k*.18)+z*.09,x*.42,UP*.042,INK)
@@ -200,6 +222,7 @@ func _house(site):
 			_plane(q+UP*h*.5,reach,UP*(.5*h),wall.darkened(.0 if not face else .14),finish)
 			_plane(q+n*.021-UP*1.14,reach,UP*1.64,base,ROCK)
 			_bar(q+n*.043+UP*.48,reach,UP*.062,SLATE)
+			_bar(q+n*.041+UP*(h-.16),reach,UP*.16,OAK.darkened(.24))
 			if kind in [2,4]:
 				_plane(q+n*.029+UP*((h+3.16)*.5),reach,UP*((h-3.16)*.5),OAK,WOOD)
 				_bar(q+n*.08+UP*3.17,reach,UP*.13,INK)
@@ -259,41 +282,75 @@ func _house(site):
 
 func _walk(path,a,b,c,width):
 	var total=max(4,int(ceil((a.distance_to(b)+b.distance_to(c))*1.45)))
-	var left
-	var right
+	var last=[]
 	for j in range(total+1):
 		var u=float(j)/total
 		var p=a.linear_interpolate(b,u)
 		var q=b.linear_interpolate(c,u)
 		var mid=p.linear_interpolate(q,u)
-		var x=UP.cross(q-p).normalized()*width*(1.0+.081*sin(u*PI*6))
-		var l=mid-x
-		var r=mid+x
-		l.y=land.surface(l)+.052
-		r.y=land.surface(r)+.052
+		var x=UP.cross(q-p).normalized()*width*(1.0+.085*sin(u*PI*6))
+		var row=[]
+		for f in [-1.32,-.71,.71,1.32]:
+			var pt=mid+x*f
+			pt.y=land.surface(pt)+(.052 if abs(f)<1.0 else .017)
+			row.append(pt)
 		if j:
-			path.quad(left,right,r,l,Color("c9aa7b"),Vector2(.0,(j-1)*.21),Vector2(.67,j*.21))
-		left=l
-		right=r
+			for k in range(3):
+				_trail_edge(path,last,k)
+				_trail_edge(path,last,k+1)
+				_trail_edge(path,row,k+1)
+				_trail_edge(path,last,k)
+				_trail_edge(path,row,k+1)
+				_trail_edge(path,row,k)
+		last=row
+
+func _trail_edge(batch,row,k):
+	var pt=row[k]
+	var uv=Vector2(pt.x,pt.z)*.36
+	var edge=land.dyes[int(round(pt.x/16))*256+int(round(pt.z/16))]
+	var grit=Color("dec493").darkened(.086+.062*sin(pt.x*2.5-pt.z*.32))
+	batch.vertex(pt,uv,edge if k==0 or k==3 else grit)
+
+# A planted verge beside the porch breaks the empty space of each
+# front garden. Leave the gate open and preserve a legible stone path.
+func _garden(site,shrubs):
+	var z=site[1]
+	var x=UP.cross(z)
+	var spec=SHAPES[site[2]]
+	var front=site[0]+z*spec[1]
+	for side in [-1,1]:
+		var start=front+x*side*(spec[0]-.67)+z*1.59
+		for j in range(4):
+			var pt=start-x*side*(spec[0]-2.82)*j/3
+			pt.y=land.surface(pt)-.09
+			land._tree(shrubs,pt,1.42+.49*sin(pt.x*2+pt.z),1 if j==2 else 2,false)
+			for n in range(4):
+				var flower=pt+z*.38+x*(n*.23-.33)+UP*(.83+.16*cos(n*13.8+j))
+				var shade=Color("ead574") if j%2 else Color("f9e7c6")
+				_bar(flower,x*.083,UP*.069,shade)
+		var tree=site[0]+x*side*(spec[0]+2.26)-z*2.73
+		tree.y=land.surface(tree)-.34
+		land._tree(shrubs,tree,5.12+sin(tree.z)*1.53,0,true)
 
 func build(world):
-	var lane=B.new()
+	var groups={}
 	for i in range(sites.size()):
 		var s=sites[i]
-		vtx=B.new()
-		trim=B.new()
-		glass=B.new()
+		var idx=ADDRESSES[i][0]/64
+		if not groups.has(idx): groups[idx]=[B.new(),B.new(),B.new(),B.new(),B.new()]
+		var lane=groups[idx][3]
+		vtx=groups[idx][0]
+		trim=groups[idx][1]
+		glass=groups[idx][2]
 		_house(s)
-		var group=land.chunks[ADDRESSES[i][0]/64][1]
-		world.casters.append(vtx.emit(group,paint))
-		trim.emit(group,world.winter_materials[world.flat])
-		glass.emit(group,world.bulbs)
+		if not s[2] in [3,6]: _garden(s,groups[idx][4])
 		# Entry path to front gate. No path crosses the guardrail.
 		var front=footprint[i]-s[1]*2.72
 		_walk(lane,front,front+s[1]*1.91,footprint[i]+s[1]*1.03,1.04)
 	for pair in TRAILS:
 		var a=pair[0]
 		var b=pair[1]
+		var lane=groups[ADDRESSES[a][0]/64][3]
 		var start=footprint[a]+sites[a][1]*.8
 		var end=footprint[b]+sites[b][1]*.8
 		var toward=UP.cross(sites[a][1])
@@ -302,4 +359,11 @@ func build(world):
 		var mid=elbow-sites[a][1]*4.0
 		_walk(lane,start,elbow+sites[a][1]*1.5,mid,.91)
 		_walk(lane,mid,elbow.linear_interpolate(end,.51)-sites[a][1]*3.0,end,.86)
-	lane.emit(land,world.winter_materials[world.dirt] if world.winter_materials.has(world.dirt) else land.field)
+	for idx in groups:
+		var chunk=land.chunks[idx]
+		var group=groups[idx]
+		world.casters.append(group[0].emit(chunk[1],paint))
+		group[1].emit(chunk[2],world.winter_materials[world.flat])
+		group[2].emit(chunk[1],world.bulbs)
+		group[3].emit(chunk[3],land.field)
+		group[4].emit(chunk[2],world.fir)

@@ -8,9 +8,11 @@ var meadow=ShaderMaterial.new()
 var water=ShaderMaterial.new()
 var cross_axis
 var count=[0,0,0]
+var patch_rng=RandomNumberGenerator.new()
 func prepare(v,world):
 	land=v
 	rng.seed=4056
+	patch_rng.seed=57061
 	cross_axis=v.stream.cross(UP)
 	water.shader=preload("res://vale_stream.shader")
 	water.set_shader_param("ripples",preload("res://art/wave.png"))
@@ -80,7 +82,8 @@ func _tuft(b,p,scale,tall):
 		a.y=land.surface(a)-.13
 		e.y=land.surface(e)-.13
 		b.quad(a+tip,e+tip,e,a,c)
-		spin+=PI*.52
+		p+=axis.cross(UP)*.62
+		spin+=PI*(.075+.096*sin(p.x*2.1+p.z))
 
 func _cluster(b,p,big):
 	count[2]+=1
@@ -125,6 +128,34 @@ func fringe(i,side,b,trees,brush,straw):
 			_stone(b,q,r,r*rng.randf_range(.48,1.13))
 			r*=.59
 
+# Open boulder pasture opposite the hamlet. The sheltered south slope
+# of CP01 gets scattered windbreaks instead of another line of road trees.
+func pasture(i,side,rocks,trees,grass):
+	if not ((side>0 and i>=17 and i<=50) or (side<0 and i>=122 and i<=152)): return
+	var old=rng
+	rng=patch_rng
+	var checkpoint=i>120
+	var root=land.R.pts[i]
+	var out=land.R.axes[i]*side
+	var along=Vector3(-out.z,0,out.x)
+	for j in range(4 if checkpoint else 8):
+		var p=root+out*rng.randf_range(11,46)+along*rng.randf_range(-1.5,1.5)
+		_tuft(grass,p,rng.randf_range(.7,1.8),true)
+	var deposits={24:23,28:34,36:16,46:24,130:25,144:42}
+	if deposits.has(i):
+		var p=root+out*deposits[i]
+		var radius=3.4 if i==28 else rng.randf_range(.64,1.8)
+		for n in range(5):
+			p.y=land.surface(p)-radius*.07
+			_stone(rocks,p,radius,radius*rng.randf_range(.49,.95))
+			p+=along*radius*.92+out*rng.randf_range(-1,1)
+			radius*=.61
+	if i in [126,132,133,138,144,148,151]:
+		var tree_seed=land.rng.state
+		_cluster(trees,root+out*rng.randf_range(31,68),true)
+		land.rng.state=tree_seed
+	rng=old
+
 func _bend(t):
 	var sweep=smoothstep(12.0,90.0,abs(t))
 	return 2.16*sin(t*.081)+sweep*(14*sin(t*.041)+7*sin(t*.094))
@@ -165,11 +196,11 @@ func _section(t,side,shape):
 	var low=lip+out*(.87+.33*sin(t*.68+side))+UP*(.40+.18*cos(t*.64))
 	var high=lip+out*(4.53+1.4*sin(t*.29+side))+UP*(1.29+rise*(1.55+1.36*cos(t*.23+side)))
 	var foot=lip+out*13.1
-	foot.y=max(land.surface(foot)+1.1,high.y-.9+rise*3.0)
+	foot.y=max(land.surface(foot)+.65,high.y-.8+rise*2.0)
 	var base=lip+out*25.8
-	base.y=max(land.surface(base)+1,foot.y-.5)
+	base.y=max(land.surface(base)+.33,foot.y-1.2)
 	var rim=lip+out*40.0
-	rim.y=land.surface(rim)-1.43
+	rim.y=land.surface(rim)-.72
 	var shoal=c+out*w*.66
 	# Shared vertices for surfaces and shoreline, slight overlap under the water.
 	var fall=smoothstep(.23,.66,abs(_stage(t+1.0)-_stage(t-1.0)))
@@ -188,8 +219,25 @@ func _section(t,side,shape):
 	a[2]=lip-out*.41-UP*.37
 	return a
 
+# Use the same projected grain as the adjoining meadow. Shoreline hues
+# blend across shared normals and fade into the original terrain dye.
+func _bank(b,row,k,t):
+	var p=row[k]
+	var uv=Vector2(p.x,p.z)*.05375
+	var moss=.5+.5*cos(t*.31+p.x*.094)
+	var c=Color("706352")
+	var n=UP
+	if k==4: c=Color("9e9669").linear_interpolate(Color("706a51"),moss)
+	elif k>=5:
+		var amount=min(1.0,(k-5)*.52)
+		c=Color("768e47").linear_interpolate(land.sample_grid(p,land.dyes),amount)
+		n=UP.linear_interpolate(land.sample_grid(p,land.normals),amount).normalized()
+		c=c.darkened(.15*moss if k<7 else .0)
+	b.vertex(p,uv,c,n)
+
 func build_creek(world):
 	var rock=B.new()
+	var shoulder=B.new()
 	var grass=B.new()
 	var alder=B.new()
 	var bank=B.new()
@@ -197,20 +245,36 @@ func build_creek(world):
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.add_normal(UP)
-	var tiers=[Color("736955"),Color("8c9362"),Color("85944c"),Color("869c51"),Color("78934b")]
 	for side in [-1,1]:
 		var last
 		var stride=0 if side==-1 else 206*4
 		for j in range(206):
 			var t=j*2.0-228.0
 			var a=_section(t,side,st)
+			if j==0 or j==205:
+				var end_dir=land.stream*sign(t)
+				for k in [2,4,5,6,7]:
+					var left=a[k]
+					var right=a[4 if k==2 else k+1]
+					var start=left+end_dir*12
+					var stop=right+end_dir*12
+					start.y=land.surface(start)-.26
+					stop.y=land.surface(stop)-.26
+					var collar=[left,right,stop,start]
+					for n in [0,1,2,0,2,3]:
+						var p=collar[n]
+						bank.vertex(p,Vector2(p.x,p.z)*.05375,land.sample_grid(p,land.dyes))
 			if j>0:
 				for k in range(3):
 					for n in [0,1,5,0,5,4]: st.add_index(stride+(j-1)*4+k+n)
 				for k in range(5):
 					var start=2 if k==0 else 3+k
-					var u=Vector2(k*1.4,j*.27)
-					bank.quad(last[start],last[k+4],a[k+4],a[start],tiers[k],u,u+Vector2(1.4,.27))
+					_bank(bank,last,start,t-2)
+					_bank(bank,last,k+4,t-2)
+					_bank(bank,a,k+4,t)
+					_bank(bank,last,start,t-2)
+					_bank(bank,a,k+4,t)
+					_bank(bank,a,start,t)
 			last=a
 			if abs(t)<10: continue
 			var fall=t>=61 and t<111
@@ -218,10 +282,14 @@ func build_creek(world):
 				if rng.randf()<.33: continue
 				var p=a[2].linear_interpolate(a[5],rng.randf())+land.stream*rng.randf_range(-1,1)
 				var radius=rng.randf_range(.27,2.85 if fall else 1.33)
-				_stone(rock,p,radius,radius*rng.randf_range(.71,1.39))
-			if rng.randf()<.31:
+				_stone(rock if fall or radius>1.0 else shoulder,p,radius,radius*rng.randf_range(.56,1.21))
+			if fall and rng.randf()<.55:
 				var p=a[5].linear_interpolate(a[6],rng.randf())
-				land._tree(alder,p-UP*1.4,rng.randf_range(4.8,12.5),rng.randi()%3,false)
+				var r=rng.randf_range(1.7,4.1)
+				_stone(rock,p-UP*.76,r,r*.95)
+			if rng.randf()<(.53 if fall else .37):
+				var p=a[5].linear_interpolate(a[6],rng.randf())
+				land._tree(alder,p-UP*1.4,rng.randf_range(4.8,12.5),rng.randi()%3,true)
 			for k in range(2):
 				var p=a[4].linear_interpolate(a[5],rng.randf())
 				var axis=land.stream*rng.randf_range(.5,1.9)
@@ -233,14 +301,20 @@ func build_creek(world):
 		var end=land.creek+land.stream*t+cross_axis*_bend(t)
 		end.y=_stage(t)
 		for i in range(-8,9):
-			_stone(rock,end+cross_axis*i,1.84,1.8)
-			if i%3==0: land._tree(alder,end+cross_axis*i-UP*.8,11,1,false)
+			var p=end+cross_axis*i+land.stream*(1.07*sin(i*1.41))
+			_stone(rock,p,1.34+.49*cos(i),1.41+.63*sin(i*1.36))
+			if i%3==0: land._tree(alder,p-UP*.86,11+3*cos(i*.84),1,true)
 	st.set_material(world.lake)
 	water_mesh.mesh=st.commit()
 	water_mesh.cast_shadow=GeometryInstance.SHADOW_CASTING_SETTING_OFF
 	land.add_child(water_mesh)
+	# Preserve the Studio inspector's non-solid base-material tag.
 	water_mesh.set_surface_material(0,water)
 	bank.emit(land,land.field)
-	rock.emit(land,world.winter_materials[world.stone] if world.winter_materials.has(world.stone) else world.winter_materials[world.flat])
+	var boulder=world.winter_materials.get(world.stone,world.winter_materials[world.flat])
+	rock.emit(land,boulder)
+	land.shore.append([shoulder.emit(land,boulder),134,24])
 	alder.emit(land,world.fir)
-	grass.emit(land,world.fir).set_surface_material(0,meadow)
+	var reeds=grass.emit(land,world.fir)
+	reeds.set_surface_material(0,meadow)
+	land.shore.append([reeds,106,17])

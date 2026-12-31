@@ -21,7 +21,10 @@ var lights
 var previous=Vector3(999,999,999)
 var preset=-1
 var focus=-2
+var shore=[]
 var heights={}
+var dyes={}
+var normals={}
 var creek
 var stream
 var field=ShaderMaterial.new()
@@ -38,11 +41,14 @@ func build(world):
 	garden.prepare(self,world)
 	village.prepare(self,world)
 	_terrain(world)
+	village.align_footings()
 	for i in range(32): _sector(i*64,world)
 	_bridge(world)
 	garden.build_creek(world)
 	village.build(world)
 	heights.clear()
+	dyes.clear()
+	normals.clear()
 	garden.land=null
 	village.land=null
 
@@ -51,6 +57,11 @@ func update_lod(eye,tier):
 	previous=eye
 	if tier!=preset: garden.meadow.set_shader_param("extent",66.0+tier*17.0)
 	preset=tier
+	var t=clamp((eye-creek).dot(stream),-228.0,182.0)
+	var reach=eye.distance_squared_to(creek+stream*t)
+	for prop in shore:
+		var r=prop[1]+tier*prop[2]+(14 if prop[0].visible else 0)
+		prop[0].visible=reach<r*r
 	for chunk in chunks:
 		var d=eye.distance_squared_to(chunk[0])
 		for i in range(1,4):
@@ -69,7 +80,6 @@ func select(next):
 # ribbon near racing lines and lifts distant wooded ridges above the horizon.
 func _terrain(world):
 	var distances={}
-	var dyes={}
 	for i in range(0,R.N,5):
 		var p=R.pts[i]
 		var a=int(round(p.x/16))
@@ -96,6 +106,11 @@ func _terrain(world):
 			var dye=Color("96ae50").linear_interpolate(Color("dac478"),wheat)
 			dye=dye.linear_interpolate(Color("405b36"),canopy)
 			dyes[key]=dye.darkened(.08-.07*sin(x*.49+z*.42))
+	# Use one continuous normal per lattice point so connected pastures
+	# and the spring catchment shade alike on both sides of a sector cut.
+	for k in heights:
+		var h=heights[k]
+		normals[k]=Vector3(heights.get(k-256,h)-heights.get(k+256,h),32,heights.get(k-1,h)-heights.get(k+1,h)).normalized()
 	for sx in range(-84,84,12):
 		for sz in range(-66,66,12):
 			var land=B.new()
@@ -103,18 +118,15 @@ func _terrain(world):
 			for a in range(sx,sx+12):
 				for b in range(sz,sz+12):
 					var p=_point(a,b)
-					var q=_point(a+1,b)
-					var s=_point(a,b+1)
 					var t=_point(a+1,b+1)
 					var key=a*256+b
 					var d=distances.get(key,1e6)
 					var crop=sin(.41*a+.07*b)*cos(.58*b)+sin(.31*b-.19*a)
 					var forest=crop<.28 and d>1600
 					var uv=Vector2(a,b)*.86
-					var normal=(s-p).cross(q-p).normalized()
 					for delta in [0,256,257,0,257,1]:
 						var du=Vector2(delta/256,delta%256)
-						land.vertex(_point(a+int(du.x),b+int(du.y)),uv+du*.86,dyes[key+delta],normal)
+						land.vertex(_point(a+int(du.x),b+int(du.y)),uv+du*.86,dyes[key+delta],normals[key+delta])
 					if not forest or d>180000 or garden.near_water(p) or village.reserved(p,26): continue
 					var base=p.linear_interpolate(t,rng.randf())-UP*.9
 					_tree(grove,base,rng.randf_range(9,22),1 if a%3 else 0,false)
@@ -124,15 +136,18 @@ func _terrain(world):
 # Barycentric height on the two triangles of the actual terrain cell. The
 # procedural scattering pass uses it only until the last mesh is committed.
 func surface(p):
+	return sample_grid(p,heights)
+
+func sample_grid(p,lattice):
 	var x=int(floor(p.x/16))
 	var z=int(floor(p.z/16))
 	var u=p.x/16-x
 	var v=p.z/16-z
 	var index=x*256+z
-	var a=heights[index]
-	var c=heights[index+257]
-	if u>v: return (1.0-u)*a+(u-v)*heights[index+256]+v*c
-	return (1.0-v)*a+(v-u)*heights[index+1]+u*c
+	var a=lattice[index]
+	var c=lattice[index+257]
+	if u>v: return a*(1.0-u)+lattice[index+256]*(u-v)+c*v
+	return a*(1.0-v)+lattice[index+1]*(v-u)+c*u
 
 func _point(x,z):
 	return Vector3(x*16,heights[x*256+z],z*16)
@@ -145,6 +160,14 @@ func _tree(b,p,h,kind,near):
 		var a=spin+j*(1.047 if near else 1.57)
 		var x=Vector3(cos(a),0,sin(a))*w
 		b.quad(p-x+UP*h,p+x+UP*h,p+x,p-x,color,Vector2(.25*kind+.003,0),Vector2(.25*kind+.247,1))
+	if near or h<4.6:
+		# Fold a second section through the crown, so the silhouette stays
+		# full when seen from the high bridge or an aerial Studio camera.
+		var u=Vector3(cos(spin),0,sin(spin))*w*(.44 if h>5 else .59)
+		var v=u.cross(UP)
+		var top=p+UP*h*.61
+		var down=UP*h*.12
+		b.quad(top-u-v-down,top+u-v,top+u+v-down,top-u+v,color,Vector2(.25*kind+.023,.17),Vector2(.25*kind+.227,.65))
 	if not near or h<8: return
 	# Lower lateral crowns occupy different planes to the principal stem.
 	for j in range(3):
@@ -222,6 +245,7 @@ func _sector(start,world):
 			if abs(i-BRIDGE)<21: continue
 			if i%128==0: continue
 			garden.fringe(i,side,blades,trees,under,straw)
+			garden.pasture(i,side,blades,trees,straw)
 			if village.near_lane(i,side): continue
 			var bend=(R.axes[(i+8)%R.N]-R.axes[i]).dot(Vector3(x.z,0,-x.x))
 			if i%5==0 and bend>.20: _arrow(rail,c,x,side)
@@ -229,7 +253,9 @@ func _sector(start,world):
 			if chance<.06+.52*shade and (i<60 or i>100):
 				var depth=rng.randf_range(9.6,14.7)
 				var base=c+x*depth
-				base.y=R.relief(base.x,base.z)-2.1
+				# Leave the rocky meadow across from the first hamlet open.
+				if side>0 and i>=17 and i<=45: base+=x*35
+				base.y=surface(base)-.34
 				_tree(trees,base,rng.randf_range(10,20),[1,1,2,0][i%4],true)
 				var trunk=UP*6
 				for k in range(3):
