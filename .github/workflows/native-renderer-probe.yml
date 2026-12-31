@@ -1,0 +1,66 @@
+name: Native isolated renderer probe
+on:
+  push:
+    branches: [qa/native-renderer-probe]
+    paths:
+      - '.github/workflows/native-renderer-probe.yml'
+      - 'qa/native-renderer-probe/**'
+permissions:
+  contents: read
+jobs:
+  renderer-probe:
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && github.ref == 'refs/heads/qa/native-renderer-probe'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      LP_NUM_THREADS: '4'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up official pinned Godot and isolated probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v Xvfb
+          command -v xvfb-run
+          command -v xauth
+          mkdir -p "$RUNNER_TEMP/native-renderer" evidence/renderer-probe
+          zip="$RUNNER_TEMP/native-renderer/Godot_v3.6.3-stable_x11.64.zip"
+          curl -fsSL --max-time 120 https://github.com/godotengine/godot-builds/releases/download/3.6.3-stable/Godot_v3.6.3-stable_x11.64.zip -o "$zip"
+          echo "9080483f1f9b1d05d6fb92d87a6cdae8d5aad5f52ae76ab1208759aa271b2895  $zip" | sha256sum -c -
+          unzip -tq "$zip"
+          unzip -q "$zip" -d "$RUNNER_TEMP/native-renderer"
+          g="$RUNNER_TEMP/native-renderer/Godot_v3.6.3-stable_x11.64"
+          chmod u+x "$g"
+          "$g" --version | tee evidence/renderer-probe/version.txt
+          grep -Fx '3.6.3.stable.official.a3378686f' evidence/renderer-probe/version.txt
+          p="$GITHUB_WORKSPACE/qa/native-renderer-probe"
+          echo '9f196fb59d7b83fe9ccc93a258d4bbb51ace43c94c766a5fa4c5a441391c0ac0  original_bevel.glb' | (cd "$p" && sha256sum -c -)
+          echo '10eae9df18df4b8d97612281adb7ad4a310b9e06dc977ebf6c46f062a581c8f4  checker.png' | (cd "$p" && sha256sum -c -)
+          timeout 90 xvfb-run -a -s '-screen 0 960x540x24' "$g" --path "$p" --video-driver GLES2 --audio-driver Dummy --export-pack 'Probe Linux' "$RUNNER_TEMP/native-probe.pck" 2>&1 | tee evidence/renderer-probe/import.log
+          test -s "$RUNNER_TEMP/native-probe.pck"
+      - name: Render original scene in GLES2 and GLES3
+        shell: bash
+        run: |
+          set -euo pipefail
+          g="$RUNNER_TEMP/native-renderer/Godot_v3.6.3-stable_x11.64"
+          p="$GITHUB_WORKSPACE/qa/native-renderer-probe"
+          for api in GLES2 GLES3; do
+            export CARZON_PROBE_OUT="$GITHUB_WORKSPACE/evidence/renderer-probe/$api"
+            mkdir -p "$CARZON_PROBE_OUT"
+            timeout 60 xvfb-run -a -s '-screen 0 960x540x24' "$g" --path "$p" --video-driver "$api" --audio-driver Dummy --resolution 960x540 --no-window 2>&1 | tee "$CARZON_PROBE_OUT/runtime.log"
+            grep -F 'PROBE_CHECKS 10 FAILURES 0' "$CARZON_PROBE_OUT/runtime.log"
+            if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "$CARZON_PROBE_OUT/runtime.log"; then exit 1; fi
+          done
+          python3 "$p/verify_png.py" evidence/renderer-probe
+          (cd evidence/renderer-probe && find . -type f -not -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+      - name: Upload small render evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: CARZON-native-renderer-probe
+          path: evidence/renderer-probe/
+          if-no-files-found: error
+          retention-days: 1

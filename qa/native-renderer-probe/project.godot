@@ -1,0 +1,12 @@
+config_version=4
+[application]
+config/name="CARZON Native Disposable Probe"
+run/main_scene="res://main.tscn"
+[display]
+window/size/width=960
+window/size/height=540
+window/vsync/use_vsync=false
+[rendering]
+quality/driver/driver_name="GLES2"
+quality/driver/driver_name.mobile="GLES2"
+quality/shadows/filter_mode=1
