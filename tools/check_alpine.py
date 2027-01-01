@@ -9,7 +9,7 @@ parser.add_argument("--source-commit", default=None, help="Exact existing APK so
 arg=parser.parse_args()
 out=root/"build"/"p21"/("r"+arg.revision)
 out.mkdir(exist_ok=True,parents=True)
-ledger="ASSETS_P41.csv"
+ledger="ASSETS_P42.csv"
 def source_bytes(relative):
     if arg.source_commit:
         return subprocess.check_output(['git','show',arg.source_commit+':'+relative],cwd=root)
@@ -26,7 +26,7 @@ non_etc={'coast.png','plume.png','frond.png','shade.png','cloth.png','canopy.png
 for edition in ("PLAYER","DEVELOPER"):
  for driver in ("GLES2","GLES3"):
     label=edition+"-"+driver
-    apk=arg.apk_dir/f"CARZON-P41-{label}-arm64-unsigned.apk"
+    apk=arg.apk_dir/f"CARZON-P42-{label}-arm64-unsigned.apk"
     sha=hashlib.sha256(apk.read_bytes()).hexdigest()
     assert sha==Path(str(apk)+'.sha256').read_text().split()[0]
     with zipfile.ZipFile(apk) as z:
@@ -57,6 +57,9 @@ for edition in ("PLAYER","DEVELOPER"):
             paths=re.findall(r'^path[^=]*="res://([^"]+)"', cfg, re.M)
             assert paths and all('assets/'+x in files and z.getinfo('assets/'+x).file_size>0 for x in paths),(label,item,paths)
         assert any(x.startswith('assets/.import/cow.glb-') and x.endswith('.scn') for x in files)
+        for media in (root/'argent21/art/p42/loading').glob('*.raw'):
+            assert z.read('assets/art/p42/loading/'+media.name)==media.read_bytes(),(label,media.name)
+        assert len([n for n in files if n.startswith('assets/art/p42/loading/') and n.endswith('.raw')])==24
         for clip in (root/'argent21/art').glob('*.raw'):
             assert z.read('assets/art/'+clip.name)==clip.read_bytes()
         for name in ('Godot-LICENSE.txt','Godot-COPYRIGHT.txt','Barlow-OFL.txt'):

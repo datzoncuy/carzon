@@ -101,7 +101,7 @@ func band(mesh,t,n,u,v,y,h,col):
 var coast=preload("res://coast.gd").new()
 var district=preload("res://district.gd").new()
 var bay=preload("res://workshop_art.gd").new()
-func build(tar,water):
+func build(tar,water,staged=false,observer=null,lo=.22,hi=.48):
 	coast.start()
 	add_child(bay)
 	bay.build()
@@ -114,6 +114,9 @@ func build(tar,water):
 	stone.set_shader_param("surface_tex",preload("res://art/asphalt_02-Diffuse.jpg"))
 	var barrier=B.new()
 	for chunk in range(32):
+		if staged:
+			if observer: observer.stage("PELABUHAN %02d/32"%(chunk+1),lerp(lo,hi,float(chunk)/32.0))
+			yield(get_tree(),"idle_frame")
 		cones=B.new()
 		shade_batch=B.new()
 		a=B.new()
@@ -366,6 +369,7 @@ func build(tar,water):
 		fine.name="Street"
 		if caster: caster.name="Architecture"
 		sectors.append([R.at((chunk+.5)*TAU/32),base,fine,caster,foliage,shafts])
+	if staged: yield(get_tree(),"idle_frame")
 	coast.contour(self,water)
 	coast.finish(self)
 	blockers=barrier.emit(self,stone)

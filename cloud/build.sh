@@ -69,6 +69,7 @@ for api in GLES2 GLES3; do
   check "P41 LOGIC CHECKS 20 FAILURES 0" --video-driver "$api" --script res://tests/p41_logic.gd
   check "P41 RUNTIME CHECKS 33 FAILURES 0" --video-driver "$api" --script res://tests/p41_runtime.gd
   check "P41 CAR CHECKS 56 FAILURES 0" --video-driver "$api" --script res://tests/p41_car_motion.gd
+  check "P42 LOGIC CHECKS" --video-driver "$api" --script res://tests/p42_logic.gd
   check "P40 FAILURES 0" --resolution 960x432 --video-driver "$api" --script res://tests/p40.gd
   check "P38 FX FAILURES 0" --resolution 800x400 --video-driver "$api" --script res://tests/p38fx.gd
   check "ROUTE failures 0" --resolution 1280x640 --video-driver "$api" --script res://tests/p38district.gd
@@ -90,13 +91,13 @@ for api in GLES2 GLES3; do
     preset=DeveloperCompat; package=org.carzon.dev.compat
     if [[ $api == GLES3 ]]; then preset=Developer; package=org.carzon.dev; fi
   fi
-  target="$PWD/build/CARZON-P41-$edition-$api-arm64-unsigned.apk"
+  target="$PWD/build/CARZON-P42-$edition-$api-arm64-unsigned.apk"
   test ! -e "$target"
   run --export "$preset" "$CARZON_HOME/$edition-$api.apk"
   "$tools/zipalign" -P 16 4 "$CARZON_HOME/$edition-$api.apk" "$target"
   "$tools/zipalign" -c -P 16 4 "$target"
   "$tools/aapt2" dump badging "$target" > "build/$edition-$api.manifest"
-  grep -F "package: name='$package' versionCode='20' versionName='0.13.0-p41'" "build/$edition-$api.manifest"
+  grep -F "package: name='$package' versionCode='21' versionName='0.14.0-p42'" "build/$edition-$api.manifest"
   grep -Ex "(minSdkVersion|sdkVersion):'21'" "build/$edition-$api.manifest"
   grep -Fx "targetSdkVersion:'36'" "build/$edition-$api.manifest"
   grep -E "^native-code: 'arm64-v8a' *$" "build/$edition-$api.manifest"

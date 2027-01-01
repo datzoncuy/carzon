@@ -37,6 +37,10 @@ var k=1.0
 var m=38.0
 var motion=1.0
 var last_surface=""
+var region_key=""
+var region_motion=1.0
+var region_changes=0
+var root_changes=0
 var slide_offset=0.0
 var press_blend={}
 var info_age=.42
@@ -47,15 +51,23 @@ var info_to_record=0.0
 var info_map=-1
 func animate_menu():
 	motion=0.0
+	root_changes+=1
 	actions.clear()
 
 func animate_tick(dt):
 	pad.tick(self,dt)
-	var signature="%s:%s:%s:%s:%s:%s:%s:%s:%s:%s"%[g.state,settings_tab,category,page,g.studio.gallery,g.studio.settings,g.studio.report_dialog,g.lab.advanced,pad.editing,g.photo.preview!=null]
-	if signature!=last_surface:
-		last_surface=signature
-		if not g.state in ["play","count","coast","inspect"] or g.studio.gallery or g.studio.settings: motion=0.0
+	var surface=g.state
+	var region="%s:%s:%s:%s:%s:%s:%s:%s:%s"%[surface,settings_tab,category,page,g.studio.gallery,g.studio.settings,g.studio.report_dialog,g.lab.advanced,pad.editing]
+	if surface!=last_surface:
+		last_surface=surface
+		region_key=region
+		region_motion=1.0
+	elif region!=region_key:
+		region_key=region
+		region_motion=0.0
+		region_changes+=1
 	motion=min(1.0,motion+min(dt,.1)*6.0)
+	region_motion=min(1.0,region_motion+min(dt,.1)*7.0)
 	for key in zones:
 		if actions.armed(key) and not press_blend.has(key): press_blend[key]=.35
 	for key in press_blend.keys():
@@ -116,6 +128,10 @@ func face(size,bold):
 
 var dx=0.0
 var draw_alpha=1.0
+func begin_region():
+	draw_alpha=lerp(.72,1.0,round(smoothstep(0,1,region_motion)*8.0)/8.0)
+func end_region():
+	draw_alpha=1.0
 func faded(c):
 	c.a*=draw_alpha
 	return c
@@ -223,6 +239,7 @@ func _draw():
 	if not g: return
 	zones.clear()
 	seams.clear()
+	draw_alpha=1.0
 	slide_offset=0.0 if g.state in ["play","count","coast","inspect","photo"] or pad.editing else 9.0*(1.0-smoothstep(0,1,motion))
 	slide_by(0)
 	if g.studio.active():
@@ -271,10 +288,13 @@ func _draw():
 			slide_by(0)
 			if slide>0: zones.clear()
 			else:
+				begin_region()
 				if category=="height": faders.axles(self)
 				else: gallery()
+				end_region()
 				faders.lens(self)
 		"coast": return
+		"intro": pass
 		"results": results()
 		"pause","options":
 			if pad.editing:
@@ -298,7 +318,7 @@ func shade(w):
 	draw_polygon(PoolVector2Array([Vector2(w,448),Vector2(width+200,448),Vector2(width+200,652),Vector2(w,652)]),PoolColorArray([clear,clear,deep,deep]))
 
 func busy():
-	return g.carousel.active
+	return g.carousel.active or g.state in ["loading","intro"]
 
 func garage():
 	shade(m+156)
@@ -435,10 +455,11 @@ func gallery():
 		txt(px+41,py+63,"TERPASANG" if active else "%02d"%(i+1),13,INK if active else MUTE,true,1)
 
 func select_item(key):
+	if key in g.cfg.catalog.KEYS and key==category: return
 	faders.flush(g)
 	if g.plate_entry.has_focus(): g.plate_entry.release_focus()
 	if key in g.cfg.catalog.KEYS:
-		animate_menu()
+		if key==category: return
 		choose(key)
 	elif key in ["earlier","later"]:
 		var count=g.cfg.catalog.ids(category,g.cfg.kits[g.cfg.car]).size()
@@ -481,6 +502,7 @@ func options():
 		txt(m+52,y+39,labels[i],24,INK if on else MILK,true)
 		if on: chevron(Vector2(m+w-24,y+31),1,9,INK,3)
 	box(m+w+17,119,1,345,SOFT)
+	begin_region()
 	match settings_tab:
 		0:
 			txt(x,141,"PROFIL GRAFIS",18,MUTE)
@@ -512,6 +534,7 @@ func options():
 			txt(x,140,g.MAPS[o.map]+"    /    "+MODELS[g.cfg.car],18,MUTE)
 			button("restart",x,164,wide,64,"ULANGI SESI" if g.free else "ULANGI BALAPAN",true,true)
 			button("garage",x,241,wide,64,"KEMBALI KE GARASI",false,true)
+	end_region()
 	box(m,494,width-2*m,1,SOFT)
 	button("controller",m,515,max(260,w),58,"CUSTOMIZE CONTROLLER")
 	button("back",width-m-220,515,220,58,"LANJUT" if paused else "KEMBALI",true,true)
@@ -537,7 +560,10 @@ func results():
 		var color=TEAL if i==0 else MILK
 		if i==0: surface(x-8,y-25,380,35,TILE,TEAL)
 		txt(x+4,y,"%02d"%place,17,color)
-		txt(x+47,y,MODELS[r.grid[i].variant]+("   ·   ANDA" if i==0 else ""),18,color)
+		var who=r.identities[i] if i<r.identities.size() else {"name":"Kamu" if i==0 else "Rival","country":"ID","variant":r.grid[i].variant}
+		preload("res://p42_identity.gd").flag(self,who.country,Rect2(x+35,y-21,25,16))
+		txt(x+68,y-3,who.name.left(23),16,color)
+		txt(x+68,y+12,MODELS[r.grid[i].variant],13,MUTE)
 		txt(x+358,y,r.clock(r.times[i]) if r.times[i]>0 else "DI LINTASAN",18,color if r.times[i]>0 else MUTE,false,2)
 	button("garage",x,495,142,57,"GARASI",false,true)
 	button("restart",x+151,495,211,57,"BALAP LAGI",true,true)
@@ -672,8 +698,9 @@ func dispatch_action(result):
 		return
 	pulse(key)
 	if key.begins_with("tab") and g.state in ["pause","options"]:
-		animate_menu()
-		settings_tab=int(key.substr(3))
+		var target=int(key.substr(3))
+		if target==settings_tab: return
+		settings_tab=target
 		actions.clear()
 		zones.clear()
 	elif g.state=="custom": select_item(key)

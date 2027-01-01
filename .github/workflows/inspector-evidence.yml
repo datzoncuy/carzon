@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   evidence:
-    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && (contains(github.event.head_commit.message, '[visual]') || contains(github.event.head_commit.message, '[perf]') || contains(github.event.head_commit.message, '[gate]') || contains(github.event.head_commit.message, '[gallery]'))
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && (contains(github.event.head_commit.message, '[visual]') || contains(github.event.head_commit.message, '[perf]') || contains(github.event.head_commit.message, '[gate]') || contains(github.event.head_commit.message, '[gallery]') || contains(github.event.head_commit.message, '[p42gate]') || contains(github.event.head_commit.message, '[p42perf]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -104,6 +104,42 @@ jobs:
               grep -E 'P41 FINAL CHECKS [0-9]+ FAILURES 0' "$output/$edition-$api.txt"
               if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "$output/$edition-$api.txt"; then exit 1; fi
             done
+          done
+      - name: Phase 4.2 actual lifecycle and UI renderer QA
+        if: contains(github.event.head_commit.message, '[p42gate]')
+        run: |
+          set -euo pipefail
+          export CARZON_HOME="$RUNNER_TEMP/carzon"
+          run() { timeout 500s xvfb-run -a -s '-screen 0 1440x900x24' "$CARZON_HOME/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy --path "$PWD/argent21" "$@"; }
+          mkdir -p build/p42-evidence
+          run --export-pack Android "$RUNNER_TEMP/p42-import.zip"
+          for api in GLES3 GLES2; do
+            export XDG_DATA_HOME="$RUNNER_TEMP/p42-$api"
+            mkdir -p "$XDG_DATA_HOME"
+            P42_GATE_OUT="$PWD/build/p42-evidence/$api" run --resolution 1280x576 --video-driver "$api" --script res://tests/p42_gate.gd 2>&1 | tee "build/p42-evidence/gate-$api.txt"
+            grep -E 'P42 GATE CHECKS [0-9]+ FAILURES 0' "build/p42-evidence/gate-$api.txt"
+            if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "build/p42-evidence/gate-$api.txt"; then exit 1; fi
+          done
+      - name: Matched P41 / P42 map switch and renderer performance
+        if: contains(github.event.head_commit.message, '[p42perf]')
+        run: |
+          set -euo pipefail
+          export CARZON_HOME="$RUNNER_TEMP/carzon"
+          run_at() { local p="$1"; shift; timeout 360s xvfb-run -a -s '-screen 0 1440x900x24' "$CARZON_HOME/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy --path "$p" "$@"; }
+          mkdir -p build/p42-evidence
+          work="$PWD/argent21"
+          output="$PWD/build/p42-evidence"
+          git fetch --no-tags --depth=1 https://github.com/datzoncuy/carzon.git 0f06882f96fa596f6e17e448c8a6f33a584fe60d
+          git worktree add --detach "$RUNNER_TEMP/p41-baseline" FETCH_HEAD
+          old="$RUNNER_TEMP/p41-baseline/argent21"
+          cp "$work/tests/p42_map_compare.gd" "$old/tests/p42_map_compare.gd"
+          run_at "$old" --export-pack Android "$RUNNER_TEMP/p41-import.zip"
+          run_at "$work" --export-pack Android "$RUNNER_TEMP/p42-import.zip"
+          for api in GLES3 GLES2; do
+            XDG_DATA_HOME="$RUNNER_TEMP/old-$api" P42_BASELINE=1 P42_MAP_OUT="$output/P41-map-$api.json" run_at "$old" --resolution 1280x576 --video-driver "$api" --script res://tests/p42_map_compare.gd | tee "$output/P41-map-$api.log"
+            XDG_DATA_HOME="$RUNNER_TEMP/new-$api" P42_BASELINE=0 P42_MAP_OUT="$output/P42-map-$api.json" run_at "$work" --resolution 1280x576 --video-driver "$api" --script res://tests/p42_map_compare.gd | tee "$output/P42-map-$api.log"
+            P41_PERF_OUT="$output/P41-perf-$api.json" run_at "$old" --resolution 960x432 --video-driver "$api" --script res://tests/p41_perf.gd | tee "$output/P41-perf-$api.log"
+            P41_PERF_OUT="$output/P42-perf-$api.json" run_at "$work" --resolution 960x432 --video-driver "$api" --script res://tests/p41_perf.gd | tee "$output/P42-perf-$api.log"
           done
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

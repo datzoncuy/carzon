@@ -37,6 +37,7 @@ var number=32
 var level=1
 var contacts={}
 var laps_start=[]
+var identities=[]
 
 func begin(model,city=false,total=2,laps=1,difficulty=1,seed_value=32,free=false,first_role=-1):
 	port=int(city)==1
@@ -95,6 +96,7 @@ func begin(model,city=false,total=2,laps=1,difficulty=1,seed_value=32,free=false
 			ai.setup(kind,difficulty,v.lane,rng)
 			if level>=2 and not free: ai.envelope=pace_map.plan(v,port or vale)
 			minds.append(ai)
+	identities=preload("res://p42_identity.gd").make(grid,count,number)
 	penalty=0
 	invalid=false
 	touches=0

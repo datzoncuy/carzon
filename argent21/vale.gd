@@ -30,7 +30,7 @@ var creek
 var stream
 var field=ShaderMaterial.new()
 
-func build(world):
+func build(world,staged=false,observer=null,lo=.22,hi=.48):
 	rng.seed=718
 	lights=world.bulbs
 	creek=R.pts[BRIDGE]
@@ -41,9 +41,14 @@ func build(world):
 	field.set_shader_param("base_tex",preload("res://art/aerial_grass_rock-Diffuse.jpg"))
 	garden.prepare(self,world)
 	village.prepare(self,world)
-	_terrain(world)
+	var work=_terrain(world,staged,observer,lo,lerp(lo,hi,.65))
+	if work is GDScriptFunctionState: yield(work,"completed")
 	village.align_footings()
-	for i in range(32): _sector(i*64,world)
+	for i in range(32):
+		if staged:
+			if observer: observer.stage("SIRKUIT VERDANT VALE %02d/32"%(i+1),lerp(lo,hi,.65+.33*float(i)/32.0))
+			yield(get_tree(),"idle_frame")
+		_sector(i*64,world)
 	_bridge(world)
 	garden.build_creek(world)
 	village.build(world)
@@ -81,9 +86,10 @@ func select(next):
 
 # A low-resolution distance field keeps the rolling relief safely below the
 # ribbon near racing lines and lifts distant wooded ridges above the horizon.
-func _terrain(world):
+func _terrain(world,staged=false,observer=null,lo=.22,hi=.38):
 	var distances={}
 	for i in range(0,R.N,5):
+		if staged and i%40==0: yield(get_tree(),"idle_frame")
 		var p=R.pts[i]
 		var a=int(round(p.x/16))
 		var b=int(round(p.z/16))
@@ -93,6 +99,9 @@ func _terrain(world):
 				var d=Vector2(x*16-p.x,z*16-p.z).length_squared()
 				distances[key]=min(d,distances.get(key,1e6))
 	for x in range(-84,85):
+		if staged and x%6==0:
+			if observer: observer.stage("MENYIAPKAN KONTUR LEMBAH",lerp(lo,hi,.25+.33*float(x+84)/168))
+			yield(get_tree(),"idle_frame")
 		for z in range(-66,67):
 			var key=x*256+z
 			var d=sqrt(distances.get(key,1e6))
@@ -115,6 +124,9 @@ func _terrain(world):
 		var h=heights[k]
 		normals[k]=Vector3(heights.get(k-256,h)-heights.get(k+256,h),32,heights.get(k-1,h)-heights.get(k+1,h)).normalized()
 	for sx in range(-84,84,12):
+		if staged:
+			if observer: observer.stage("MENYIAPKAN MEDAN DAN VEGETASI",lerp(lo,hi,.58+.4*float(sx+84)/168))
+			yield(get_tree(),"idle_frame")
 		for sz in range(-66,66,12):
 			var land=B.new()
 			var grove=B.new()

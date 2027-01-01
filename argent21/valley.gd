@@ -54,7 +54,10 @@ const NEAR=[32,44,64,80,110]
 const FAR=[104,128,148,177,218]
 
 
+var defer_base=false
 func _ready():
+	if not defer_base: build_base(false)
+func build_base(staged=false,observer=null):
 	rng.seed=12891
 	shade.flags_transparent=true
 	needles.flags_transparent=true
@@ -103,6 +106,9 @@ func _ready():
 	alpine.peaks()
 	alpine.lift()
 	for sector in range(20):
+		if staged:
+			if observer: observer.stage("LAKE ARGENT %02d/20"%(sector+1),.48+.17*float(sector)/20)
+			yield(get_tree(),"idle_frame")
 		_sector(sector)
 	casters.append(alpine.gallery())
 	_landmarks()
@@ -598,10 +604,25 @@ var last_amount=-1
 var map_id=0
 var vale
 var vale_lighting=LightField.new()
-func select_map(index):
+func select_map(index,staged=false,observer=null,lo=.22,hi=.48):
 	if map_id==int(index): return
 	map_id=int(index)
 	city=map_id==1
+	# Base lake is shared. Keep at most the requested extra world, with a
+	# single recent extra retained only while inspecting Lake.
+	if staged and city and is_instance_valid(vale):
+		panels.erase(vale.field)
+		remove_child(vale)
+		vale.queue_free()
+		vale=null
+		vale_lighting=LightField.new()
+		yield(get_tree(),"idle_frame")
+	if staged and map_id==2 and is_instance_valid(port):
+		remove_child(port)
+		port.queue_free()
+		port=null
+		port_lighting=LightField.new()
+		yield(get_tree(),"idle_frame")
 	if local_nodes.empty():
 		for child in get_children():
 			if child is Spatial and not child in [sky,water_node,sunlight,precipitation,light_root,banks]: local_nodes.append(child)
@@ -609,12 +630,16 @@ func select_map(index):
 		port=preload("res://harbor.gd").new()
 		port.parking_seed=parking_seed
 		add_child(port)
-		port.build(asphalt,lake)
+		port.visible=false
+		var work=port.build(asphalt,lake,staged,observer,lo,hi)
+		if work is GDScriptFunctionState: yield(work,"completed")
 		port_lighting.build(port.fixtures,650.0)
 	if map_id==2 and not vale:
 		vale=preload("res://vale.gd").new()
 		add_child(vale)
-		vale.build(self)
+		vale.visible=false
+		var work=vale.build(self,staged,observer,lo,hi)
+		if work is GDScriptFunctionState: yield(work,"completed")
 		panels.append(vale.field)
 		vale.field.set_shader_param("tint",tint)
 		vale_lighting.build(vale.fixtures,870.0)

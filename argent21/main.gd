@@ -54,6 +54,12 @@ var effects=preload("res://effects.gd").new()
 var testing=false
 var startup_host=null
 var initializing=false
+var transition_loader=null
+var transition_busy=false
+var intro_age=0.0
+var intro_shot=-1
+var intro_last_ms=0
+const P42_INTRO_DURATION=4.6
 var arrival=1.0
 var arrival_pos=Vector3.ZERO
 var arrival_length=7.0
@@ -127,7 +133,12 @@ func _ready():
 	world.render_target_update_mode=Viewport.UPDATE_ALWAYS
 	add_child(world)
 	valley.parking_seed=32 if testing else int(OS.get_ticks_usec()%1000000)
+	valley.defer_base=startup_host!=null
 	world.add_child(valley)
+	if startup_host:
+		startup_host.stage("MEMBANGUN LINGKUNGAN DASAR",.48)
+		var base_work=valley.build_base(true,startup_host)
+		if base_work is GDScriptFunctionState: yield(base_work,"completed")
 	world.add_child(markers)
 	if startup_host:
 		startup_host.stage("LINGKUNGAN DASAR SIAP",.66)
@@ -154,6 +165,11 @@ func _ready():
 	lab.g=self
 	hud.g=self
 	add_child(hud)
+	var loader_layer=CanvasLayer.new()
+	loader_layer.layer=12
+	add_child(loader_layer)
+	transition_loader=preload("res://p42_loading.gd").new()
+	loader_layer.add_child(transition_loader)
 	studio.g=self
 	add_child(studio)
 	hud.add_child(plate_entry)
@@ -170,6 +186,9 @@ func _ready():
 	if startup_host:
 		startup_host.stage("MEMBANGUN LOKASI LOBBY",.86)
 		yield(get_tree(),"idle_frame")
+	if startup_host:
+		var work=valley.select_map(cfg.options.map,true,startup_host,.86,.96)
+		if work is GDScriptFunctionState: yield(work,"completed")
 	open_garage()
 	initializing=false
 	if startup_host:
@@ -178,9 +197,10 @@ func _ready():
 		arrival=0
 		advance_arrival(0)
 		refresh(0)
+		var ready_work=startup_host.ready_lobby()
+		if ready_work is GDScriptFunctionState: yield(ready_work,"completed")
 		set_process(true)
 		set_physics_process(true)
-		startup_host.ready_lobby()
 	print("CARZON_P21 READY ",driver," ",screen," ",world.size)
 
 func set_time(hour):
@@ -266,6 +286,12 @@ func open_garage():
 	refresh(1.0)
 
 func start_race(instant=false):
+	if not instant and not testing and qa=="" and not recording:
+		request_transition("entry")
+		return
+	prepare_race(instant,false)
+
+func race_size():
 	var size=6
 	if qa=="lab":
 		free=lab.selection==10
@@ -279,16 +305,128 @@ func start_race(instant=false):
 		selection_seed=32 if testing else OS.get_ticks_usec()%1000000
 		if free and not cfg.options.traffic: size=1
 		elif not free: size=cfg.options.racers
-	configure_grid(size)
+	return size
+
+func prepare_race(instant=false,staged=false):
+	var size=race_size()
+	var work=configure_grid(size,staged)
+	if work is GDScriptFunctionState: yield(work,"completed")
 	mode=cfg.options.camera
 	record=false
 	message=""
 	timer=0
 	countdown=0 if instant else 180
-	change("play" if instant else "count")
-	cut=0.0 if instant else 0.32
-	if not instant: ping(0.9)
+	if not staged:
+		change("play" if instant else "count")
+		cut=0.0 if instant else 0.32
+		if not instant: ping(0.9)
 	refresh(1.0)
+
+func request_transition(kind):
+	if transition_busy or initializing: return
+	transition_busy=true
+	var previous_state=state
+	var old_map=cfg.options.map
+	if kind=="return": old_map=valley.map_id
+	hud.actions.clear()
+	hud.held.clear()
+	save()
+	change("loading")
+	transition_loader.begin(kind,old_map,self)
+	call_deferred("run_transition",kind,previous_state)
+
+func run_transition(kind,previous_state):
+	while not transition_loader.displayed: yield(get_tree(),"idle_frame")
+	world.render_target_update_mode=Viewport.UPDATE_DISABLED
+	transition_loader.stage("MENYIAPKAN SUMBER DAYA",.08)
+	yield(get_tree(),"idle_frame")
+	if kind=="entry":
+		var work=prepare_race(false,true)
+		if work is GDScriptFunctionState: yield(work,"completed")
+	else:
+		var work=configure_grid(1,true)
+		if work is GDScriptFunctionState: yield(work,"completed")
+		race.player.reset(.18 if race.port else .25)
+		if kind=="return":
+			orbit=0
+			auto_drive=false
+			mode=0
+	# Stop only obsolete visuals; retain the bounded (seven vehicle) pool and
+	# shared maps. Race.begin replaces old minds, roster, contacts and lap arrays.
+	transition_loader.stage("MENYIAPKAN BINGKAI PERTAMA",.93)
+	world.render_target_update_mode=Viewport.UPDATE_ALWAYS
+	if kind=="entry":
+		refresh(1.0)
+	else:
+		# Actual garage/preview camera without enabling input behind the overlay.
+		state="garage"
+		refresh(1.0)
+		state="loading"
+	yield(VisualServer,"frame_post_draw")
+	transition_loader.ready()
+	yield(transition_loader,"finished")
+	transition_loader.close()
+	transition_busy=false
+	if kind=="entry":
+		if free:
+			change("count")
+			countdown=180
+			ping(.9)
+		else:
+			intro_age=0.0
+			intro_shot=-1
+			intro_last_ms=OS.get_ticks_msec()
+			change("intro")
+			var selected_mode=mode
+			mode=0
+			refresh(1.0)
+			mode=selected_mode
+			intro_camera(0.0)
+	else:
+		change("garage" if kind=="return" else previous_state)
+		refresh(1.0)
+
+func intro_camera(t):
+	var v=race.player
+	var f=v.forward()
+	var right=Vector3(-f.z,0,f.x)
+	var up=Vector3.UP
+	var eye
+	var target=v.pos+up*.8
+	var shot=0
+	var local=0.0
+	if t<2.1:
+		local=t/2.1
+		var rear=race.grid[max(0,race.count-1)].pos
+		eye=rear.linear_interpolate(v.pos,smoothstep(0,1,local))-f*lerp(13,8,local)+up*lerp(12,7.5,local)
+		target=v.pos+f*2.5
+	elif t<2.95:
+		shot=1
+		local=(t-2.1)/.85
+		eye=v.pos+f*6+right*lerp(-4.0,3.0,local)+up*2.2
+	elif t<3.8:
+		shot=2
+		local=(t-2.95)/.85
+		eye=v.pos-f*3+right*lerp(4.8,3.4,local)+up*3.1
+	else:
+		shot=3
+		local=(t-3.8)/.8
+		eye=v.pos-f*lerp(5.0,7.0,local)-right*3.0+up*2.7
+	var lateral=R.lateral(eye)
+	var normal=R.normal(R.angle(eye)) if race.vale else Vector3(cos(R.angle(eye)),0,-sin(R.angle(eye)))
+	var cap=6.7 if race.port else 5.5
+	eye-=normal*(lateral-clamp(lateral,-cap,cap))
+	eye.y=max(eye.y,R.floor_at(eye)+1.2)
+	if shot!=intro_shot:
+		intro_shot=shot
+		print("P42 INTRO SHOT ",shot," t=",t," ticks=",race.ticks)
+	camera.translation=eye
+	camera.look_at(target,up)
+	camera.fov=55.0
+	var duration=[2.1,.85,.85,.8][shot]
+	var edge=min(local,1.0-local)*duration
+	cut=clamp((.11-edge)/.11,0,1)*.26
+	hud.update()
 
 func ping(rate):
 	previous_cue=rate
@@ -299,7 +437,7 @@ func save():
 		print("CARZON_P21 SAVE FAILED")
 		dropped=true
 
-func configure_grid(size):
+func configure_grid(size,staged=false):
 	finish_rank=0
 	coast_ticks=0
 	shop.reset(self)
@@ -308,10 +446,16 @@ func configure_grid(size):
 	skid.reset()
 	effects.clear()
 	var o=cfg.options
-	valley.select_map(o.map)
-	markers.visible=o.map==0
+	# The real race plan is generated before geometry; the roster uses these exact models.
 	race.begin(cfg.car,o.map,size,1 if qa!="" else o.laps,o.difficulty,selection_seed,free,lab.role if qa=="lab" else -1)
 	R=race.R
+	if staged:
+		transition_loader.roster_ready=true
+		transition_loader.stage("MENYIAPKAN PEMBALAP DAN SIRKUIT",.20)
+		yield(get_tree(),"idle_frame")
+	var map_work=valley.select_map(o.map,staged,transition_loader if staged else null)
+	if map_work is GDScriptFunctionState: yield(map_work,"completed")
+	markers.visible=o.map==0
 	race.player.manual=bool(o.manual) and not auto_drive
 	race.weather.begin(o.weather,o.climate,selection_seed)
 	for c in cars:
@@ -319,6 +463,9 @@ func configure_grid(size):
 		c.road=R
 		c.visible=false
 	for i in range(race.count):
+		if staged:
+			transition_loader.stage("MENYIAPKAN KENDARAAN %d/%d"%[i+1,race.count],.50+.36*float(i)/race.count)
+			yield(get_tree(),"idle_frame")
 		ensure_car(race.grid[i].variant)
 		cars[race.grid[i].variant].visible=true
 	valley.last_weather=-1
@@ -356,7 +503,9 @@ func change_option(key):
 	o[key]=(o[key]+1)%(cfg.CAPS[key]+1)
 	if key=="laps": o.laps=max(1,o.laps)
 	if key=="racers": o.racers=max(2,o.racers)
-	if key in ["weather","climate","map"]: configure_preview()
+	if key=="map" and not testing and qa=="":
+		request_transition("preview")
+	elif key in ["weather","climate","map"]: configure_preview()
 	if key=="fps": set_quality(cfg.quality)
 	if key=="control": tilt_zero=Input.get_accelerometer().x
 	save()
@@ -367,7 +516,7 @@ func configure_preview():
 	refresh(1.0)
 
 func command(key):
-	if initializing or arrival<1.0 or carousel.active: return
+	if initializing or transition_busy or state=="intro" or arrival<1.0 or carousel.active: return
 	if state=="photo":
 		photo.action(self,key)
 		return
@@ -453,12 +602,16 @@ func command(key):
 		"start","restart":
 			auto_drive=false
 			start_race()
-		"garage": open_garage()
+		"garage":
+			if not testing and qa=="" and (state in ["play","count","coast","results"] or (state=="pause" and prev in ["play","count","coast","results"])): request_transition("return")
+			else: open_garage()
 		"pause":
 			prev=state
 			change("pause")
 		"options": change("options")
-		"back": change(prev if state=="pause" else "garage")
+		"back":
+			if state=="pause" and prev=="intro": intro_last_ms=OS.get_ticks_msec()
+			change(prev if state=="pause" else "garage")
 		"mute":
 			cfg.muted=not cfg.muted
 			save()
@@ -481,7 +634,9 @@ func command(key):
 
 func _notification(what):
 	if initializing or not is_inside_tree() or not hud.is_inside_tree(): return
-	if what==MainLoop.NOTIFICATION_WM_FOCUS_IN or what==MainLoop.NOTIFICATION_APP_RESUMED: focus=true
+	if what==MainLoop.NOTIFICATION_WM_FOCUS_IN or what==MainLoop.NOTIFICATION_APP_RESUMED:
+		focus=true
+		intro_last_ms=OS.get_ticks_msec()
 	if what==MainLoop.NOTIFICATION_WM_FOCUS_OUT or what==MainLoop.NOTIFICATION_APP_PAUSED:
 		focus=false
 		carousel.finish(self)
@@ -497,6 +652,11 @@ func _notification(what):
 		if qa!="": stop_test(true)
 		if state in ["play","count","coast"]: command("pause")
 	if what==MainLoop.NOTIFICATION_WM_GO_BACK_REQUEST:
+		if transition_busy: return
+		if state=="intro":
+			prev="intro"
+			change("pause")
+			return
 		if carousel.active:
 			carousel.finish(self)
 			return
@@ -514,11 +674,13 @@ func _notification(what):
 		elif state=="lab": lab.command("exit")
 		elif state in ["pause","options","custom","setup"]: command("back")
 		elif state=="garage": get_tree().quit()
-		elif state=="results": open_garage()
+		elif state=="results":
+			if testing: open_garage()
+			else: request_transition("return")
 		else: command("pause")
 
 func _input(e):
-	if initializing or arrival<1.0 or recording or not focus or carousel.active: return
+	if initializing or transition_busy or state=="intro" or arrival<1.0 or recording or not focus or carousel.active: return
 	if state=="photo":
 		if e is InputEventKey and e.pressed and e.scancode==KEY_ESCAPE: photo.action(self,"back")
 		if e is InputEventScreenTouch or e is InputEventScreenDrag or e is InputEventMouseMotion or (e is InputEventMouseButton and e.button_index==BUTTON_LEFT):
@@ -827,6 +989,17 @@ func advance_arrival(dt):
 
 func _process(dt):
 	if initializing: return
+	if state=="intro" and focus:
+		var now=OS.get_ticks_msec()
+		intro_age+=max(0.0,float(now-intro_last_ms)/1000.0)
+		intro_last_ms=now
+		if intro_age>=P42_INTRO_DURATION:
+			change("count")
+			countdown=180
+			cut=.10
+			ping(.9)
+			refresh(1.0)
+		else: intro_camera(intro_age)
 	if arrival<1 and focus: advance_arrival(dt)
 	hud.animate_tick(dt)
 	if recording:
