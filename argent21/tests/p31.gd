@@ -58,6 +58,15 @@ func pose():
 		var changed=stat.duplicate()
 		changed[key]+= -1 if key in ["fps","low1_fps"] else 1
 		expect(not L.qualifies(changed,60),"reject "+key)
+	# P44 is explicitly opt-in and only adapts during driving. Exercise the
+	# original pressure/cooldown invariant in the actual valid session state.
+	var saved_adaptive=g.cfg.adaptive
+	g.cfg.adaptive=false
+	g.set_quality(4)
+	g.start_race(true)
+	for _i in range(65): g.adapt(.0334)
+	expect(g.zoom==1,"adaptive OFF fixed during driving pressure")
+	g.cfg.adaptive=true
 	g.set_quality(4)
 	g.adapt(.1)
 	for _i in range(118): g.adapt(1.0/60)
@@ -66,6 +75,9 @@ func pose():
 	var reduced=g.zoom
 	for _i in range(70): g.adapt(.0334)
 	expect(reduced<1 and g.zoom==reduced,"resize cooldown")
+	g.cfg.adaptive=saved_adaptive
+	g.set_quality(4)
+	g.open_garage()
 
 func scenery():
 	var alpine=g.valley.alpine

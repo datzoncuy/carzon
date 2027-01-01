@@ -324,3 +324,105 @@ jobs:
           path: |
             build/p41-evidence/
             build/p42-evidence/
+
+  # Recovery of an already verified artifact; no renderer, game build or source changes.
+  # Large single ZIP exceeded the connected download tool's time limit.
+  archive_p44:
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && contains(github.event.head_commit.message, '[p44archive]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      actions: read
+    steps:
+      - name: Recover exact final renderer archive without rendering again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/p44-archive"
+          cd "$RUNNER_TEMP/p44-archive"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18409729197/zip" > P44-C5-FINAL-RENDERER.zip
+          echo 'e07e044370e45fb4c0a72bf979b428c21730a9e2de9100174300094e1e3aaa21  P44-C5-FINAL-RENDERER.zip' | sha256sum -c -
+          python3 - <<'PYARCHIVE'
+          import hashlib,json,zipfile,pathlib
+          src=pathlib.Path("P44-C5-FINAL-RENDERER.zip")
+          parts=[]
+          with zipfile.ZipFile(src) as z:
+              assert z.testzip() is None
+              members=len(z.namelist())
+              small=pathlib.Path("summary");small.mkdir()
+              for n in z.namelist():
+                  if n.endswith((".log",".json")) and n.startswith("p42-evidence/"):
+                      target=small/n
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      target.write_bytes(z.read(n))
+              (small/"member_names.txt").write_text("\n".join(z.namelist())+"\n")
+          with src.open("rb") as f:
+              i=0
+              while True:
+                  b=f.read(80000000)
+                  if not b:break
+                  p=pathlib.Path(f"P44-C5-FINAL-RENDERER.zip.part{i:02d}")
+                  p.write_bytes(b)
+                  parts.append({"name":p.name,"bytes":len(b),"sha256":hashlib.sha256(b).hexdigest()});i+=1
+          assert len(parts)==7 and src.stat().st_size==494933766
+          manifest={"source_run":53161215133,"artifact":18409729197,"commit":"cd4f32fdace6622d5267b09ad2212abe199beea7","archive":src.name,"sha256":"e07e044370e45fb4c0a72bf979b428c21730a9e2de9100174300094e1e3aaa21","bytes":src.stat().st_size,"crc":"PASS","members":members,"parts":parts}
+          (small/"P44-C5-ARCHIVE-MANIFEST.json").write_text(json.dumps(manifest,indent=2)+"\n")
+          print(json.dumps(manifest))
+          PYARCHIVE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: P44-C5-archive-summary
+          compression-level: 6
+          retention-days: 1
+          if-no-files-found: error
+          path: ${{ runner.temp }}/p44-archive/summary/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: P44-C5-archive-part00
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+          path: ${{ runner.temp }}/p44-archive/P44-C5-FINAL-RENDERER.zip.part00
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: P44-C5-archive-part01
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+          path: ${{ runner.temp }}/p44-archive/P44-C5-FINAL-RENDERER.zip.part01
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: P44-C5-archive-part02
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+          path: ${{ runner.temp }}/p44-archive/P44-C5-FINAL-RENDERER.zip.part02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: P44-C5-archive-part03
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+          path: ${{ runner.temp }}/p44-archive/P44-C5-FINAL-RENDERER.zip.part03
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: P44-C5-archive-part04
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+          path: ${{ runner.temp }}/p44-archive/P44-C5-FINAL-RENDERER.zip.part04
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: P44-C5-archive-part05
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+          path: ${{ runner.temp }}/p44-archive/P44-C5-FINAL-RENDERER.zip.part05
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: P44-C5-archive-part06
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+          path: ${{ runner.temp }}/p44-archive/P44-C5-FINAL-RENDERER.zip.part06
