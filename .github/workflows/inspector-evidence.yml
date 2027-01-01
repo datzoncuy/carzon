@@ -211,6 +211,9 @@ jobs:
           mkdir -p "$output"
           run --path "$work" --export-pack Android "$RUNNER_TEMP/player.zip"
           run --path "$work" --export-pack Developer "$RUNNER_TEMP/developer.zip"
+          if [[ "${{ contains(github.event.head_commit.message, '[p44edition]') }}" == "true" ]]; then
+            python3 cloud/check_export_dependencies_p44.py "$RUNNER_TEMP/player.zip" "$RUNNER_TEMP/developer.zip"
+          fi
           python3 - "$work" "$RUNNER_TEMP" <<'PYDESKTOP'
           import pathlib,sys,zipfile
           work,tmp=map(pathlib.Path,sys.argv[1:])

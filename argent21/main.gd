@@ -105,8 +105,6 @@ var focus=true
 var capture_started=0
 const Pose=preload("res://visual_pose.gd")
 const Quality=preload("res://quality_policy.gd")
-const HEIGHTS=Quality.HEIGHTS
-const CAPS=Quality.CAPS
 var render_policy={}
 var resolution_reason="startup"
 var resolution_changes=0
@@ -275,7 +273,7 @@ func reset_scale(reason):
 func set_quality(level):
 	cfg.quality=Quality.normalize(level)
 	feature_quality=Quality.features(cfg.quality)
-	apply_cap(FPS[cfg.options.fps] if cfg.options.fps else CAPS[cfg.quality])
+	apply_cap(FPS[cfg.options.fps] if cfg.options.fps else Quality.CAPS[cfg.quality])
 	reset_scale("profile")
 	resize("profile",true)
 	markers.quality(feature_quality)
@@ -1180,7 +1178,7 @@ func adapt(dt):
 	cooldown=max(0.0,cooldown-dt)
 	# Adaptive is opt-in. A high refresh request alone does not raise
 	# the pressure threshold above this profile's sustainable goal.
-	var goal=max(1,min(Engine.target_fps if Engine.target_fps>0 else CAPS[cfg.quality],CAPS[cfg.quality]))
+	var goal=max(1,min(Engine.target_fps if Engine.target_fps>0 else Quality.CAPS[cfg.quality],Quality.CAPS[cfg.quality]))
 	if dt*goal>1.12: slow_frames+=1
 	if window<1.999: return
 	var ratio=frames/window/goal

@@ -110,5 +110,6 @@ done
 done
 rm -f argent21/build_info.json
 python3 tools/check_alpine.py 04
+python3 cloud/check_export_dependencies_p44.py build/CARZON-P44-*-unsigned.apk
 python3 cloud/check_gallery_p44.py build/CARZON-P44-*-unsigned.apk --out build/P44_GALLERY_APK_VERIFICATION.json
 git diff --exit-code -- argent21

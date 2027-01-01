@@ -13,7 +13,8 @@ const MUTED_TILE=Color("0f1c24")
 const ACTIVE=Color("62fff0")
 const TILE=Color("162832")
 const MODELS=["VANTA R","ELARA GT","NIVRA S","AUREX X1","KAIRO DRS","RAVEX RS","BRAVON V8"]
-const LEVELS=preload("res://quality_policy.gd").NAMES
+const Quality=preload("res://quality_policy.gd")
+var LEVELS=Quality.NAMES
 const CATEGORY=["WARNA BODI","FINISH CAT","VELG","WARNA VELG","KALIPER","SAYAP","BODY KIT","TINGGI","KACA","NEON"]
 var g
 var fonts={}
