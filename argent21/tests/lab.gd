@@ -44,7 +44,7 @@ func run():
 	l.command("exit")
 	l.command("mode1")
 	l.command("run")
-	check(app.queue.size()==4,"comparison")
+	check(app.cfg.quality==0 and app.queue==[1,2,3,4,5],"comparison includes all six tiers")
 	l.command("stop")
 	check(l.report.status=="STOPPED","stop")
 	l.command("exit")

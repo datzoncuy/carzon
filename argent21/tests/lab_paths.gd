@@ -42,7 +42,11 @@ func test():
 			m.duration=100000
 			yield(self,"idle_frame")
 		expect(l.report.status=="COMPLETE","mode "+str(mode))
-		expect(l.report.rows.size()==(5 if mode==1 else 1),"profile count")
+		expect(l.report.rows.size()==(6 if mode==1 else 1),"profile count")
+		if mode==1:
+			var names=[]
+			for row in l.report.rows: names.append(row.profile)
+			expect(names==["LEGACY","LOW","MEDIUM","HIGH","ULTRA","MAX"],"all six profiles in order")
 		if mode==1:
 			yield(self,"idle_frame")
 			yield(VisualServer,"frame_post_draw")
