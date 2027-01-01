@@ -30,6 +30,21 @@ func verify():
 		yield(self,"idle_frame")
 		yield(VisualServer,"frame_post_draw")
 		var h=app.hud
+		if page=="results":
+			# P43 now deliberately locks touch zones during real panel entry.
+			# This historical viewport fixture disables app._process(), so
+			# drive the same animator on explicit frame steps before testing
+			# bounds. Verify the initial lock AND the unlocked final zones.
+			expect(h.zones.empty(),"results entry input lock")
+			var steps=0
+			while h.result_age<h.RESULT_MOTION and steps<60:
+				h.animate_tick(1.0/60.0)
+				h.update()
+				yield(self,"idle_frame")
+				yield(VisualServer,"frame_post_draw")
+				steps+=1
+			expect(h.result_age>=h.RESULT_MOTION,"results entry animation completed")
+			expect(h.zones.has("garage") and h.zones.has("restart"),"results action zones after animation")
 		expect(h.zones.size()>=2,page)
 		for key in h.zones:
 			var r=h.zones[key]

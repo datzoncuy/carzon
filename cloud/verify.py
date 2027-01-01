@@ -14,7 +14,7 @@ with (base/'docs/ASSETS_P43.csv').open(encoding='utf-8-sig') as f:
 for entry in assets:
     verify(entry['repository_path'],entry['revision_or_hash'])
 digests={}
-for manifest in ('baseline','phase22','phase30','phase31','phase32','phase321','phase33','phase34','phase35','phase36','phase37','phase38','phase39','phase40','phase41','phase42','phase43','phase43','phase43','phase43','phase43'):
+for manifest in ('baseline','phase22','phase30','phase31','phase32','phase321','phase33','phase34','phase35','phase36','phase37','phase38','phase39','phase40','phase41','phase42','phase43','phase43','phase43','phase43','phase43','phase43'):
     for line in (base/('cloud/'+manifest+'.sha256')).read_text().splitlines():
         sha,name=line.split('  ',1)
         digests[name]=sha
