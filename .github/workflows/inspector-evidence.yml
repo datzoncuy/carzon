@@ -1,12 +1,12 @@
 name: CARZON renderer evidence
 on:
   push:
-    branches: [phase-4.3-prewarm-brand-finish]
+    branches: [phase-4.4-graphics-clarity]
 permissions:
   contents: read
 jobs:
   evidence:
-    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && (contains(github.event.head_commit.message, '[visual]') || contains(github.event.head_commit.message, '[perf]') || contains(github.event.head_commit.message, '[gate]') || contains(github.event.head_commit.message, '[gallery]') || contains(github.event.head_commit.message, '[p42gate]') || contains(github.event.head_commit.message, '[p42perf]') || contains(github.event.head_commit.message, '[p42edition]') || contains(github.event.head_commit.message, '[p42map]') || contains(github.event.head_commit.message, '[p43edition]') || contains(github.event.head_commit.message, '[p43perf]') || contains(github.event.head_commit.message, '[p43browse]'))
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && (contains(github.event.head_commit.message, '[visual]') || contains(github.event.head_commit.message, '[perf]') || contains(github.event.head_commit.message, '[gate]') || contains(github.event.head_commit.message, '[gallery]') || contains(github.event.head_commit.message, '[p42gate]') || contains(github.event.head_commit.message, '[p42perf]') || contains(github.event.head_commit.message, '[p42edition]') || contains(github.event.head_commit.message, '[p42map]') || contains(github.event.head_commit.message, '[p43edition]') || contains(github.event.head_commit.message, '[p43perf]') || contains(github.event.head_commit.message, '[p43browse]') || contains(github.event.head_commit.message, '[p44probe]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -245,6 +245,21 @@ jobs:
             mkdir -p "$RUNNER_TEMP/final-map-$api"
             XDG_DATA_HOME="$RUNNER_TEMP/final-map-$api" P42_BASELINE=0 P42_MAP_OUT="$PWD/build/p42-evidence/P42-final-map-$api.json" run --resolution 1280x576 --video-driver "$api" --script res://tests/p42_map_compare.gd 2>&1 | tee "build/p42-evidence/final-map-$api.log"
             if grep -E 'SCRIPT ERROR|SHADER ERROR|previously freed' "build/p42-evidence/final-map-$api.log"; then exit 1; fi
+          done
+      - name: P44 matched actual graphics probe
+        if: contains(github.event.head_commit.message, '[p44probe]')
+        run: |
+          set -euo pipefail
+          export CARZON_HOME="$RUNNER_TEMP/carzon"
+          run() { timeout 600s xvfb-run -a -s '-screen 0 2000x900x24' "$CARZON_HOME/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy --path "$PWD/argent21" "$@"; }
+          mkdir -p build/p42-evidence
+          run --export-pack Android "$RUNNER_TEMP/p44-import.zip"
+          for api in GLES3 GLES2; do
+            export XDG_DATA_HOME="$RUNNER_TEMP/p44-$api"
+            mkdir -p "$XDG_DATA_HOME"
+            P44_OUT="$PWD/build/p42-evidence/p44-$api" run --resolution 2000x900 --video-driver "$api" --script res://tests/p44_probe.gd 2>&1 | tee "build/p42-evidence/p44-$api.log"
+            grep -E 'P44 PROBE CHECKS [0-9]+ FAILURES 0' "build/p42-evidence/p44-$api.log"
+            if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "build/p42-evidence/p44-$api.log"; then exit 1; fi
           done
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
