@@ -1,12 +1,12 @@
-name: Phase 4.1 renderer evidence
+name: Phase 4.2 renderer evidence
 on:
   push:
-    branches: [phase-4.1-hybrid-production]
+    branches: [phase-4.2-hybrid-production]
 permissions:
   contents: read
 jobs:
   evidence:
-    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && (contains(github.event.head_commit.message, '[visual]') || contains(github.event.head_commit.message, '[perf]') || contains(github.event.head_commit.message, '[gate]'))
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && (contains(github.event.head_commit.message, '[visual]') || contains(github.event.head_commit.message, '[perf]') || contains(github.event.head_commit.message, '[gate]') || contains(github.event.head_commit.message, '[gallery]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -19,6 +19,17 @@ jobs:
         run: |
           echo "CARZON_HOME=$RUNNER_TEMP/carzon" >> "$GITHUB_ENV"
           CARZON_HOME="$RUNNER_TEMP/carzon" bash cloud/setup.sh --test-only
+      - name: Native 4K gameplay gallery capture
+        if: contains(github.event.head_commit.message, '[gallery]')
+        run: |
+          set -euo pipefail
+          export CARZON_HOME="$RUNNER_TEMP/carzon"
+          run() { timeout 900s xvfb-run -a -s '-screen 0 3840x2160x24' "$CARZON_HOME/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy --path "$PWD/argent21" "$@"; }
+          mkdir -p "$PWD/build/p42-evidence/gallery"
+          run --export-pack Android "$RUNNER_TEMP/p42-import.zip"
+          P42_MEDIA_OUT="$PWD/build/p42-evidence/gallery" P42_CAPTURE_SOURCE="$GITHUB_SHA" run --resolution 3840x2160 --video-driver GLES3 --script res://tests/p42_gallery.gd 2>&1 | tee build/p42-evidence/gallery.log
+          grep -F 'P42 GALLERY 24 FAILURES 0' build/p42-evidence/gallery.log
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' build/p42-evidence/gallery.log; then exit 1; fi
       - name: Actual viewport and interaction acceptance
         if: contains(github.event.head_commit.message, '[visual]')
         run: |
@@ -97,7 +108,9 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: CARZON-P41-EVIDENCE-${{ github.sha }}
+          name: CARZON-P42-EVIDENCE-${{ github.sha }}
           if-no-files-found: warn
           retention-days: 1
-          path: build/p41-evidence/
+          path: |
+            build/p41-evidence/
+            build/p42-evidence/
