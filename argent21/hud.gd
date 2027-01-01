@@ -651,11 +651,12 @@ func touch(id,position,pressed,drag=false):
 	if g.state in ["custom","garage"] and faders.touch(self,id,p,pressed,drag): return
 	if g.qa=="" and not g.recording and g.orb.touch(g,id,p,pressed,drag): return
 	if not g.qa in ["","lab"] or g.recording: return
-	var result=actions.consume(self,id,p,pressed,drag,context,CONTINUOUS)
+	var driving=g.state in ["play","count"] or g.qa=="lab"
+	var result=actions.consume(self,id,p,pressed,drag,context,CONTINUOUS if driving else [])
 	if result[0]:
 		dispatch_action(result)
 		return
-	if not pressed: return
+	if not pressed or not driving: return
 	for key in CONTINUOUS:
 		if not zones.has(key) or not hit(key,p): continue
 		held[id]=key

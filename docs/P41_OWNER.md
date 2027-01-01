@@ -1,0 +1,8 @@
+# P41 Owner device test (after signed APK is available)
+- Install the matching existing package/render edition as an update. Do not uninstall or clear data. Player and Developer have separate application IDs and app data.
+- Cold start: original mark, genuine CARZON race stills during resource loading, loading progress, chosen car arriving and menu reveal. Verify actual saved vehicle, mods, record and controller layout persists.
+- Test all seven vehicle changes in both directions, wrap, real name/type/bar/index/stat presentation and no added switch lock. Test ordinary action press/hold 2–5 s, release, drag outside cancellation; especially Customize WHEEL category versus driving wheel.
+- Controller: change one selected button opacity, verify size/position unaffected, reset, BATAL and Android back; verify all 3 dirty dialog outcomes, save/restart. Continuous gas/brake/steering/joystick/drift remain responsive.
+- Both lobby camera icon and dragging world view open the same actual Photo Mode. Orbit/zoom/Potret, save clean PNG, return. Developer-only Inspector/Report Gallery and ZIP export preserved.
+- Visit all 7 Verdant Vale issues: village yards, rocky grass, cattle/CP05, CP04 yards, hay rolls, hillside, bridge. Drive across bridge both directions in Free Drive; run AI race 1/3/5 laps. Check obstruction, collision, shadows/weather. No claim of physical GPU behavior until Owner tests.
+- Match same renderer/profile/viewport/target FPS, adaptive off, same car/map/weather and AI count in Performance Lab. Test on Infinix HOT 60 Pro, keep temperature and stalls. Actual Android input, migration, storage and visual acceptance pending Owner review.

@@ -75,6 +75,14 @@ func run():
 	g.photo.touch(h,31,Vector2.ZERO,false,false)
 	g.command("back")
 	check(g.state=="garage","return garage")
+	g.command("custom")
+	yield(frame(),"completed")
+	var rim=g.cfg.kits[g.cfg.car].get("wheel",0)
+	var wheel_point=point("wheel")
+	h.touch(71,wheel_point,true)
+	check(h.category!="wheel" and g.cfg.kits[g.cfg.car].get("wheel",0)==rim,"menu wheel arms only")
+	h.touch(71,wheel_point,false)
+	check(h.category=="wheel" and g.cfg.kits[g.cfg.car].get("wheel",0)==rim,"menu wheel category not driving wheel")
 	g.cfg.options.map=2
 	g.open_garage()
 	var herd=g.valley.vale.herd
