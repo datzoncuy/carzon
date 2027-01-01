@@ -236,8 +236,10 @@ func _ready():
 		refresh(0)
 		world.render_target_update_mode=Viewport.UPDATE_ALWAYS
 		yield(VisualServer,"frame_post_draw")
+		world.render_target_update_mode=Viewport.UPDATE_DISABLED
 		var ready_work=startup_host.ready_lobby()
 		if ready_work is GDScriptFunctionState: yield(ready_work,"completed")
+		world.render_target_update_mode=Viewport.UPDATE_ALWAYS
 		set_process(true)
 		set_physics_process(true)
 	print("CARZON_P21 READY ",driver," ",screen," ",world.size)
@@ -420,9 +422,13 @@ func run_transition(kind,previous_state):
 		refresh(1.0)
 		state="loading"
 	yield(VisualServer,"frame_post_draw")
+	# First real world frame was submitted; hold it behind the opaque loader
+	# without rendering an expensive hidden scene for the rest of the floor.
+	world.render_target_update_mode=Viewport.UPDATE_DISABLED
 	transition_loader.ready()
 	yield(transition_loader,"finished")
 	transition_loader.close()
+	world.render_target_update_mode=Viewport.UPDATE_ALWAYS
 	transition_busy=false
 	transition_kind=""
 	transition_previous=""

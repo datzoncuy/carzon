@@ -22,7 +22,7 @@ func frame():
 	var now=OS.get_ticks_usec()
 	if old_ms>0:frame_ms.append((now-old_ms)*.001)
 	old_ms=now
-func snap(name):
+func snap(name,allow_photo_dip=false):
 	var im=get_root().get_texture().get_data()
 	if not im or im.is_empty():
 		check(false,"nonempty image "+name)
@@ -37,7 +37,21 @@ func snap(name):
 	for x in range(16):
 		for y in range(8):high=max(high,thumb.get_pixel(x,y).v)
 	thumb.unlock()
-	check(high>.08,"nonblack "+name)
+	# The intentional P43 photo-only black dip must still show a bright, stable
+	# actual progress bar and label. Verify pixels in the bottom UI, not a
+	# coarse averaged thumbnail that loses this thin information.
+	if high<=.08 and allow_photo_dip:
+		var teal=0
+		var label=0
+		im.lock()
+		for x in range(20,940,2):
+			for y in range(380,423,2):
+				var pixel=im.get_pixel(x,y)
+				if pixel.g>.55 and pixel.b>.4 and pixel.g-pixel.r>.20: teal+=1
+				if pixel.v>.6 and pixel.s<.35: label+=1
+		im.unlock()
+		check(teal>=20 and label>=6,"photo-only dip retains actual bar and label "+name)
+	else: check(high>.08,"nonblack "+name)
 	check(im.save_png(out+"/"+name+".png")==OK,"actual screenshot "+name)
 	images+=1
 func wait_state(wanted,limit=90,record_prefix=""):
@@ -62,7 +76,7 @@ func settled(limit=90,prefix=""):
 	while g.transition_busy and OS.get_ticks_msec()-began<limit*1000:
 		yield(frame(),"completed")
 		if prefix!="" and OS.get_ticks_msec()-began>=next:
-			snap("%s-%03d"%[prefix,seq])
+			snap("%s-%03d"%[prefix,seq],g.transition_loader.dip>.80)
 			seq+=1
 			next=OS.get_ticks_msec()-began+350
 	check(not g.transition_busy,"loader completed")
@@ -72,6 +86,7 @@ func loader_check(kind,map):
 	check(s.get("visible_s",0)>=5.0 if kind in ["entry","return"] else s.get("visible_s",0)>0,"visible duration "+kind)
 	check(s.get("max_textures",99)<=2 and s.get("files",[]).size()>0,"bounded texture deck")
 	check(s.has("dip_trace") and s.has("upload_ms"),"photo-only dip and upload trace")
+	dip_check(s)
 	var files=s.get("files",[])
 	for id in range(files.size()):
 		check("race-%d-"%map in files[id],"map-only images")
@@ -79,7 +94,7 @@ func loader_check(kind,map):
 			check(files[id]!=files[id-1],"no consecutive repeat")
 			var delta=s.swap_s[id]-s.swap_s[id-1]
 			check(delta>=1.5 and delta<=2.05,"swap cadence")
-	check(not g.transition_loader.photo and not g.transition_loader.previous,"textures released")
+	check(not g.transition_loader.photo and not g.transition_loader.previous and not g.transition_loader.next_tex and not g.transition_loader.decoder,"textures released")
 	s["memory_static"]=Performance.get_monitor(Performance.MEMORY_STATIC)
 	s["nodes"]=Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
 	s["resources"]=Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)
@@ -163,7 +178,22 @@ func browse():
 	snap("browse-eviction-latest")
 	g.command("back")
 	yield(frame(),"completed")
+func dip_check(s):
+	var dips=s.get("dip_trace",[])
+	check(dips.size()%3==0,"all photo dips complete")
+	for i in range(0,dips.size()-2,3):
+		var a=dips[i]
+		var b=dips[i+1]
+		var c=dips[i+2]
+		check(a[0]=="out" and b[0]=="swap" and c[0]=="in","photo dip ordering")
+		# Intent is 250ms; allow one observed presentation frame each
+		# under llvmpipe, never a prolonged black hold.
+		var frames=s.get("frame_ms",[])
+		var margin=min(.2,(frames.max() if not frames.empty() else 0)*.001)
+		check(c[1]-a[1]>=.20 and c[1]-a[1]<=.25+2*margin+.02,"dip wall duration")
+		check(c[1]-b[1]<=.125+margin+.02,"no extended black hold")
 func startup_cadence(s):
+	dip_check(s)
 	var swaps=s.get("swap_s",[])
 	for i in range(1,swaps.size()):
 		var gap=swaps[i]-swaps[i-1]
@@ -227,7 +257,7 @@ func run():
 	while OS.get_ticks_msec()-begin<90000:
 		yield(frame(),"completed")
 		if OS.get_ticks_msec()-begin>=next:
-			snap("startup-%03d"%seq)
+			snap("startup-%03d"%seq,boot.context!="splash" and boot.dip>.80)
 			seq+=1
 			next=OS.get_ticks_msec()-begin+(65 if boot.context=="splash" else 250)
 			boot_events.append({"ms":OS.get_ticks_msec()-begin,"context":boot.context,"progress":boot.progress,"photo":boot.shown[-1] if not boot.shown.empty() else "","dip":boot.dip})
@@ -322,6 +352,7 @@ func run():
 			ui_tap("restart",true)
 			check(g.hud.result_exit=="" and g.hud.result_exits==exits,"cancelled release does not exit")
 			g.set_physics_process(true)
+			yield(frame(),"completed")
 			if not short:
 				var seed_before=g.race.number
 				ui_tap("restart")
@@ -337,14 +368,15 @@ func run():
 				check(g.race.number!=seed_before and g.race.ticks==0,"new real grid replay")
 				yield(wait_state("play",16),"completed")
 				g.command("pause")
-			g.command("garage")
+				g.command("garage")
 		else:
 			g.command("pause")
 			yield(frame(),"completed")
 			g.command("garage")
 		if g.state=="results":
+			var exits_before=g.hud.result_exits
 			ui_tap("garage")
-			check(g.hud.result_exit=="garage","garage exit precedes loader")
+			check(g.hud.result_exit=="garage" and g.hud.result_exits==exits_before+1,"garage exit precedes loader exactly once")
 			while g.state=="results": yield(frame(),"completed")
 		check(g.state=="loading","return loading only on leave")
 		yield(settled(90,"return"+str(cycle) if cycle<2 else ""),"completed")

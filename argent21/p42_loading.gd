@@ -18,7 +18,7 @@ var dip_trace=[]
 var upload_ms=[]
 var logo_trace=[]
 const DIP_HALF=.125
-const SLIDE_INTERVAL=1.43
+const SLIDE_INTERVAL=1.40
 var image_age=0.0
 var visible_age=0.0
 var displayed=false
@@ -293,7 +293,7 @@ func _process(dt):
 					dip=0
 					dip_trace.append(["out",visible_age])
 				elif dip_state==1:
-					dip=min(1.0,dip+min(shown_dt,.05)/DIP_HALF)
+					dip=min(1.0,dip+shown_dt/DIP_HALF)
 					if dip>=1.0:
 						var incoming=next_tex
 						next_tex=null
@@ -303,7 +303,7 @@ func _process(dt):
 						dip_trace.append(["swap",visible_age])
 						start_prefetch()
 				elif dip_state==2:
-					dip=max(0.0,dip-min(shown_dt,.05)/DIP_HALF)
+					dip=max(0.0,dip-shown_dt/DIP_HALF)
 					if dip<=0:
 						dip_state=0
 						dip_trace.append(["in",visible_age])

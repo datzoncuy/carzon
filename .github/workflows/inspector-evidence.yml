@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   evidence:
-    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && (contains(github.event.head_commit.message, '[visual]') || contains(github.event.head_commit.message, '[perf]') || contains(github.event.head_commit.message, '[gate]') || contains(github.event.head_commit.message, '[gallery]') || contains(github.event.head_commit.message, '[p42gate]') || contains(github.event.head_commit.message, '[p42perf]') || contains(github.event.head_commit.message, '[p42edition]') || contains(github.event.head_commit.message, '[p42map]') || contains(github.event.head_commit.message, '[p43edition]') || contains(github.event.head_commit.message, '[p43perf]'))
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && (contains(github.event.head_commit.message, '[visual]') || contains(github.event.head_commit.message, '[perf]') || contains(github.event.head_commit.message, '[gate]') || contains(github.event.head_commit.message, '[gallery]') || contains(github.event.head_commit.message, '[p42gate]') || contains(github.event.head_commit.message, '[p42perf]') || contains(github.event.head_commit.message, '[p42edition]') || contains(github.event.head_commit.message, '[p42map]') || contains(github.event.head_commit.message, '[p43edition]') || contains(github.event.head_commit.message, '[p43perf]') || contains(github.event.head_commit.message, '[p43browse]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -142,7 +142,7 @@ jobs:
             P41_PERF_OUT="$output/P42-perf-$api.json" run_at "$work" --resolution 960x432 --video-driver "$api" --script res://tests/p41_perf.gd | tee "$output/P42-perf-$api.log"
           done
       - name: Matched P42 / P43 sustained renderer performance
-        if: contains(github.event.head_commit.message, '[p43perf]')
+        if: contains(github.event.head_commit.message, '[p43perf]') || contains(github.event.head_commit.message, '[p43browse]')
         run: |
           set -euo pipefail
           export CARZON_HOME="$RUNNER_TEMP/carzon"
@@ -162,8 +162,10 @@ jobs:
             grep -F 'P43 PREVIEW PERF FAILURES 0' "$output/Base-P42-preview-$api.log"
             grep -F 'P43 PREVIEW PERF FAILURES 0' "$output/Cand-P43-preview-$api.log"
             if grep -E 'SCRIPT ERROR|SHADER ERROR|previously freed' "$output/"*preview-"$api".log; then exit 1; fi
-            P41_PERF_OUT="$output/BASE-P42-perf-$api.json" run_at "$old" --resolution 960x432 --video-driver "$api" --script res://tests/p41_perf.gd | tee "$output/BASE-P42-perf-$api.log"
-            P41_PERF_OUT="$output/CAND-P43-perf-$api.json" run_at "$work" --resolution 960x432 --video-driver "$api" --script res://tests/p41_perf.gd | tee "$output/CAND-P43-perf-$api.log"
+            if [[ "${{ contains(github.event.head_commit.message, '[p43perf]') }}" == "true" ]]; then
+              P41_PERF_OUT="$output/BASE-P42-perf-$api.json" run_at "$old" --resolution 960x432 --video-driver "$api" --script res://tests/p41_perf.gd | tee "$output/BASE-P42-perf-$api.log"
+              P41_PERF_OUT="$output/CAND-P43-perf-$api.json" run_at "$work" --resolution 960x432 --video-driver "$api" --script res://tests/p41_perf.gd | tee "$output/CAND-P43-perf-$api.log"
+            fi
           done
       - name: Final actual Player and Developer exported feature QA
         if: contains(github.event.head_commit.message, '[p42edition]')
