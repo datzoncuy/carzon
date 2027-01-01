@@ -27,8 +27,8 @@ jobs:
           run() { timeout 900s xvfb-run -a -s '-screen 0 3840x2160x24' "$CARZON_HOME/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy --path "$PWD/argent21" "$@"; }
           mkdir -p "$PWD/build/p42-evidence/gallery"
           run --export-pack Android "$RUNNER_TEMP/p42-import.zip"
-          P42_MEDIA_OUT="$PWD/build/p42-evidence/gallery" P42_CAPTURE_SOURCE="$GITHUB_SHA" run --resolution 3840x2160 --video-driver GLES3 --script res://tests/p42_gallery.gd 2>&1 | tee build/p42-evidence/gallery.log
-          grep -F 'P42 GALLERY 24 FAILURES 0' build/p42-evidence/gallery.log
+          P42_MEDIA_OUT="$PWD/build/p42-evidence/gallery" P42_CAPTURE_SOURCE="$GITHUB_SHA" run --resolution 3840x2160 --video-driver GLES3 --script res://tests/p43_gallery.gd 2>&1 | tee build/p42-evidence/gallery.log
+          grep -F 'P43 GALLERY 12 FAILURES 0' build/p42-evidence/gallery.log
           if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' build/p42-evidence/gallery.log; then exit 1; fi
       - name: Actual viewport and interaction acceptance
         if: contains(github.event.head_commit.message, '[visual]')

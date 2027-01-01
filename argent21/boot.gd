@@ -42,12 +42,16 @@ func failure():
 	failed=true
 	phase="GAGAL MEMUAT / KETUK UNTUK ULANG"
 func _exit_tree():
+	clear_prefetch()
 	if resource_worker:
 		resource_worker.wait_to_finish()
 		resource_worker=null
 func _gui_input(event):
-	if failed and (event is InputEventScreenTouch or event is InputEventMouseButton) and not event.pressed:
+	if (failed or fail) and (event is InputEventScreenTouch or event is InputEventMouseButton) and not event.pressed:
 		failed=false
+		if is_instance_valid(app):
+			app.queue_free()
+			app=null
 		begin("startup")
 		call_deferred("start_resources")
 func _process(dt):

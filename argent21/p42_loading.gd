@@ -8,7 +8,17 @@ const MARK=preload("res://icon.svg")
 var deck=[]
 var index=0
 var photo=null
-var previous=null
+var previous=null # legacy audit field; no crossfade texture
+var next_tex=null
+var next_path=""
+var decoder=null
+var dip=0.0
+var dip_state=0
+var dip_trace=[]
+var upload_ms=[]
+var logo_trace=[]
+const DIP_HALF=.125
+const SLIDE_INTERVAL=1.43
 var image_age=0.0
 var visible_age=0.0
 var displayed=false
@@ -49,6 +59,12 @@ func _notification(what):
 		foreground=true
 		last_visible_ms=OS.get_ticks_msec()
 func begin(kind,map=-1,game=null):
+	clear_prefetch()
+	dip=0.0
+	dip_state=0
+	dip_trace=[]
+	upload_ms=[]
+	logo_trace=[]
 	context=kind
 	map_id=map
 	g=game
@@ -75,7 +91,7 @@ func begin(kind,map=-1,game=null):
 	if kind!="splash":
 		for m in range(3):
 			if map>=0 and m!=map: continue
-			for j in range(8):
+			for j in range(12):
 				var path="res://art/p42/loading"+("/race-%d-%d.jpg.raw"%[m,j])
 				if File.new().file_exists(path): deck.append(path)
 		# Historical actual game capture fallback only for an incomplete source QA checkout.
@@ -98,6 +114,7 @@ func begin(kind,map=-1,game=null):
 				photo=load(fallback)
 				shown.append(fallback)
 				swap_times.append(0.0)
+	if kind!="splash": start_prefetch()
 	active=true
 	show()
 	set_process(true)
@@ -111,46 +128,131 @@ func first_draw():
 		first_ms=OS.get_ticks_msec()
 		last_visible_ms=first_ms
 		print("P42 LOADER FIRST ",context," ms=",first_ms," progress=",progress," image=",shown[0] if shown.size()>0 else "logo")
+func photo_map(path):
+	return int(path.get_file().split("-")[1])
 func shuffle():
+	# Random tie order then interleave different maps/capture angles where possible.
 	for i in range(deck.size()-1,0,-1):
 		var j=rng.randi_range(0,i)
 		var v=deck[i]
 		deck[i]=deck[j]
 		deck[j]=v
+	var last=shown[-1] if not shown.empty() else ""
+	for i in range(deck.size()):
+		var choice=i
+		for j in range(i,deck.size()):
+			if deck[j]!=last and (map_id>=0 or last=="" or photo_map(deck[j])!=photo_map(last)):
+				choice=j
+				break
+		var v=deck[i]
+		deck[i]=deck[choice]
+		deck[choice]=v
+		last=deck[i]
 	index=0
-func next_image():
-	if index>=deck.size():
-		shuffle()
-		if deck.size()>1 and shown.size()>0 and deck[0]==shown[-1]:
-			var v=deck[0]
-			deck[0]=deck[1]
-			deck[1]=v
+func take_path():
+	if index>=deck.size(): shuffle()
+	if deck.empty(): return ""
 	var path=deck[index]
-	var decode_start=OS.get_ticks_usec()
 	index+=1
-	var tex=null
+	return path
+func decode_photo(args):
+	# Worker only reads immutable file bytes and CPU Image; no GPU/SceneTree work.
+	var started=OS.get_ticks_usec()
+	var path=args.path
+	var im=null
 	if path.ends_with(".raw"):
-		var f=File.new()
-		if f.open(path,File.READ)==OK:
-			var im=Image.new()
-			var rc=im.load_jpg_from_buffer(f.get_buffer(f.get_len()))
-			f.close()
-			if rc==OK and not im.is_empty():
-				var view=get_viewport_rect().size
-				var factor=min(1.0,max(view.x/im.get_width(),view.y/im.get_height()))
-				if factor<1: im.resize(max(1,int(im.get_width()*factor)),max(1,int(im.get_height()*factor)),Image.INTERPOLATE_BILINEAR)
-				tex=ImageTexture.new()
-				tex.create_from_image(im,Texture.FLAG_FILTER)
-	else: tex=load(path)
-	if tex:
-		previous=photo
-		photo=tex
-		shown.append(path)
-		swap_times.append(visible_age)
-		decode_ms.append((OS.get_ticks_usec()-decode_start)*.001)
-		max_textures=max(max_textures,2 if previous else 1)
-		image_age=0
-		print("P42 LOADER IMAGE ",context," ",path," at=",visible_age)
+		var file=File.new()
+		if file.open(path,File.READ)==OK:
+			im=Image.new()
+			var rc=im.load_jpg_from_buffer(file.get_buffer(file.get_len()))
+			file.close()
+			if rc!=OK or im.is_empty(): im=null
+		if im:
+			var view=args.view
+			var factor=min(1.0,max(view.x/im.get_width(),view.y/im.get_height()))
+			if factor<1: im.resize(max(1,int(im.get_width()*factor)),max(1,int(im.get_height()*factor)),Image.INTERPOLATE_BILINEAR)
+	return {"image":im,"path":path,"ms":(OS.get_ticks_usec()-started)*.001}
+func upload_decoded(data):
+	var started=OS.get_ticks_usec()
+	var tex=null
+	if data.image:
+		tex=ImageTexture.new()
+		tex.create_from_image(data.image,Texture.FLAG_FILTER)
+	elif not data.path.ends_with(".raw") and ResourceLoader.exists(data.path):
+		tex=load(data.path)
+	decode_ms.append(data.ms)
+	upload_ms.append((OS.get_ticks_usec()-started)*.001)
+	return tex
+func show_photo(tex,path):
+	photo=tex
+	shown.append(path)
+	swap_times.append(visible_age)
+	image_age=0.0
+	max_textures=max(max_textures,1)
+	print("P42 LOADER IMAGE ",context," ",path," at=",visible_age)
+func next_image():
+	var path=take_path()
+	if path=="": return
+	var data=decode_photo({"path":path,"view":get_viewport_rect().size})
+	var tex=upload_decoded(data)
+	if tex: show_photo(tex,path)
+func start_prefetch():
+	if decoder or next_tex or deck.empty(): return
+	var path=take_path()
+	if path=="" or (not shown.empty() and path==shown[-1] and deck.size()==1): return
+	decoder=Thread.new()
+	var rc=decoder.start(self,"decode_photo",{"path":path,"view":get_viewport_rect().size})
+	if rc!=OK: decoder=null
+func poll_prefetch():
+	if decoder and not decoder.is_alive():
+		var data=decoder.wait_to_finish()
+		decoder=null
+		next_tex=upload_decoded(data)
+		if next_tex:
+			next_path=data.path
+			max_textures=max(max_textures,2 if photo else 1)
+		else: start_prefetch()
+func clear_prefetch():
+	if decoder:
+		decoder.wait_to_finish()
+		decoder=null
+	next_tex=null
+	next_path=""
+func _exit_tree():
+	clear_prefetch()
+# Invert cubic Bx(time_parameter) numerically, then evaluate By with same u.
+static func logo_ease(x):
+	var a=0.0
+	var b=1.0
+	for _i in range(18):
+		var u=(a+b)*.5
+		var v=1-u
+		var bx=3*v*v*u*.42+u*u*u
+		if bx<x: a=u
+		else: b=u
+	var t=(a+b)*.5
+	return 0.0 if x<=0 else (1.0 if x>=1 else 3*(1-t)*t*t+t*t*t)
+static func logo_progress(age,part):
+	return logo_ease(clamp((age-(.025+.012*part))/.91,0,1))
+func draw_logo(size):
+	var d=min(size.y*.42,size.x*.28)
+	var scale=d/432.0
+	var origin=(size-Vector2.ONE*d)*.5
+	for i in range(4):
+		var p=logo_progress(visible_age,i)
+		var sign_y=1.0 if i%2==0 else -1.0
+		var dy=size.y*.62*sign_y*(1-p)
+		var off=Vector2(-dy*59.0/128.0,dy)
+		var x=[95,155,215,276][i]
+		var h=128 if i<3 else 44
+		var w=46
+		var slope=59 if i<3 else 20
+		var poly=PoolVector2Array()
+		for point in [Vector2(x,280),Vector2(x+slope,280-h),Vector2(x+slope+w,280-h),Vector2(x+w,280)]:
+			poly.append(origin+point*scale+off)
+		var color=Color("63fbd3") if i<3 else Color("ffbf54")
+		color.a=p
+		draw_colored_polygon(poly,color)
 func stage(label,value):
 	phase=label
 	progress=max(progress,clamp(value,0,.99))
@@ -178,18 +280,42 @@ func _process(dt):
 		var shown_dt=max(0.0,float(now-last_visible_ms)/1000.0)
 		last_visible_ms=now
 		step_times.append(shown_dt*1000)
-		visible_age+=shown_dt
+		visible_age+=min(shown_dt,.05) if context=="splash" else shown_dt
 		image_age+=shown_dt
-		if not (done and not fail and visible_age>=minimum) and image_age>=1.52 and context!="splash" and not deck.empty(): next_image()
-		if image_age>.23: previous=null
-		if done and not fail and visible_age>=minimum:
+		if context=="splash":
+			if logo_trace.size()<240:
+				logo_trace.append([visible_age,logo_progress(visible_age,0),logo_progress(visible_age,1),logo_progress(visible_age,2),logo_progress(visible_age,3)])
+		else:
+			poll_prefetch()
+			if dip_state!=0 or not (done and not fail and visible_age>=minimum):
+				if dip_state==0 and image_age>=SLIDE_INTERVAL and next_tex:
+					dip_state=1
+					dip=0
+					dip_trace.append(["out",visible_age])
+				elif dip_state==1:
+					dip=min(1.0,dip+min(shown_dt,.05)/DIP_HALF)
+					if dip>=1.0:
+						var incoming=next_tex
+						next_tex=null
+						show_photo(incoming,next_path)
+						next_path=""
+						dip_state=2
+						dip_trace.append(["swap",visible_age])
+						start_prefetch()
+				elif dip_state==2:
+					dip=max(0.0,dip-min(shown_dt,.05)/DIP_HALF)
+					if dip<=0:
+						dip_state=0
+						dip_trace.append(["in",visible_age])
+		if done and not fail and visible_age>=minimum and dip_state==0:
 			print("P42 LOADER FINISH ",context," visible=",visible_age," images=",shown.size())
-			summary={"context":context,"map":map_id,"visible_s":visible_age,"files":shown.duplicate(),"swap_s":swap_times.duplicate(),"decode_ms":decode_ms.duplicate(),"max_textures":max_textures,"frame_ms":step_times.duplicate(),"progress":progress,"elapsed_ms":OS.get_ticks_msec()-first_ms}
+			summary={"context":context,"map":map_id,"visible_s":visible_age,"files":shown.duplicate(),"swap_s":swap_times.duplicate(),"decode_ms":decode_ms.duplicate(),"upload_ms":upload_ms.duplicate(),"dip_trace":dip_trace.duplicate(true),"logo_trace":logo_trace.duplicate(true),"max_textures":max_textures,"frame_ms":step_times.duplicate(),"progress":progress,"elapsed_ms":OS.get_ticks_msec()-first_ms}
 			active=false
 			set_process(false)
 			emit_signal("finished")
 	update()
 func close():
+	clear_prefetch()
 	active=false
 	hide()
 	set_process(false)
@@ -215,16 +341,11 @@ func _draw():
 	var size=get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO,size),Color("101e30"))
 	if context=="splash":
-		var d=min(size.y*.42,size.x*.28)
-		var fraction=smoothstep(0,1,min(1.0,visible_age/.9))
-		var pulse=1.0+.018*sin(visible_age*4)
-		var target=Rect2((size-Vector2.ONE*d*pulse)*.5,Vector2.ONE*d*pulse)
-		var rect=Rect2(Vector2.ZERO,MARK.get_size()*Vector2(max(.02,fraction),1))
-		draw_texture_rect_region(MARK,Rect2(target.position,Vector2(target.size.x*max(.02,fraction),target.size.y)),rect)
+		draw_logo(size)
 		return
 	if photo:
-		if previous: cover(previous,size,1)
-		cover(photo,size,smoothstep(0,1,min(1.0,image_age/.23)) if previous else 1.0)
+		cover(photo,size,1.0)
+		draw_rect(Rect2(Vector2.ZERO,size),Color(0,0,0,smoothstep(0,1,dip)))
 		draw_rect(Rect2(Vector2.ZERO,size),Color(.022,.036,.06,.19))
 	var margin=max(20,size.x*.035)
 	var scale=min(size.y/600.0,size.x/1000.0)

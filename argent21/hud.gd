@@ -41,6 +41,11 @@ var region_key=""
 var region_motion=1.0
 var region_changes=0
 var root_changes=0
+var result_age=0.0
+var result_exit=""
+var result_entries=0
+var result_exits=0
+const RESULT_MOTION=.28
 var slide_offset=0.0
 var press_blend={}
 var info_age=.42
@@ -51,11 +56,22 @@ var info_to_record=0.0
 var info_map=-1
 func animate_menu():
 	motion=0.0
+	if g.state=="results":
+		result_age=0.0
+		result_exit=""
+		result_entries+=1
 	root_changes+=1
 	actions.clear()
 
 func animate_tick(dt):
 	pad.tick(self,dt)
+	if g.state=="results" and g.focus:
+		result_age=min(RESULT_MOTION,result_age+min(dt,.05))
+		if result_exit!="" and result_age>=RESULT_MOTION:
+			var action=result_exit
+			result_exit=""
+			g.complete_result_exit(action)
+			return
 	var surface=g.state
 	var region="%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s"%[surface,settings_tab,category,page,g.studio.gallery,g.studio.settings,g.studio.report_dialog,g.lab.advanced,pad.editing,g.lab.selection,g.lab.page,g.studio.report_index,g.studio.detail_id,g.studio.report_page]
 	if surface!=last_surface:
@@ -74,7 +90,7 @@ func animate_tick(dt):
 		var weight=1.0 if actions.armed(key) else 0.0
 		press_blend[key]=move_toward(press_blend[key],weight,dt*11.0)
 		if press_blend[key]<=0 and weight==0: press_blend.erase(key)
-	self_modulate.a=lerp(.72,1.0,smoothstep(0,1,motion))
+	self_modulate.a=1.0 if g.state=="results" else lerp(.72,1.0,smoothstep(0,1,motion))
 	var target=g.cfg.car
 	if info_new==-1:
 		info_old=target
@@ -295,7 +311,16 @@ func _draw():
 				faders.lens(self)
 		"coast": return
 		"intro": pass
-		"results": results()
+		"results":
+			var f=smoothstep(0,1,result_age/RESULT_MOTION)
+			if result_exit!="": f=1.0-f
+			slide_offset=-32*(1-f)
+			self_modulate.a=f
+			slide_by(0)
+			results()
+			if result_age<RESULT_MOTION or result_exit!="": zones.clear()
+			slide_offset=0
+			slide_by(0)
 		"pause","options":
 			if pad.editing:
 				box(-width,-600,width*3,1800,Color(.01,.025,.04,.63))
@@ -318,7 +343,7 @@ func shade(w):
 	draw_polygon(PoolVector2Array([Vector2(w,448),Vector2(width+200,448),Vector2(width+200,652),Vector2(w,652)]),PoolColorArray([clear,clear,deep,deep]))
 
 func busy():
-	return g.carousel.active or g.state in ["loading","intro"]
+	return g.carousel.active or g.state in ["loading","intro"] or (g.state=="results" and (result_exit!="" or result_age<RESULT_MOTION))
 
 func garage():
 	shade(m+156)
@@ -539,6 +564,21 @@ func options():
 	button("controller",m,515,max(260,w),58,"CUSTOMIZE CONTROLLER")
 	button("back",width-m-220,515,220,58,"LANJUT" if paused else "KEMBALI",true,true)
 
+func request_result_exit(action):
+	if result_exit!="" or result_age<RESULT_MOTION: return
+	result_exit=action
+	result_age=0
+	result_exits+=1
+	actions.clear()
+	held.clear()
+	zones.clear()
+
+func fit_result_name(name,limit):
+	var font=face(16,false)
+	if font.get_string_size(name).x*.5<=limit: return name
+	while name.length()>0 and font.get_string_size(name+"…").x*.5>limit: name=name.left(name.length()-1)
+	return name+"…"
+
 func results():
 	var r=g.race
 	var x=m+24
@@ -556,15 +596,14 @@ func results():
 	box(x,236,362,1,SOFT)
 	for i in range(r.count):
 		var place=rank if i==0 else r.rank_of(i)
-		var y=271+(place-1)*38
+		var y=267+(place-1)*38
 		var color=TEAL if i==0 else MILK
-		if i==0: surface(x-8,y-25,380,35,TILE,TEAL)
-		txt(x+4,y,"%02d"%place,17,color)
+		if i==0: surface(x-8,y-17,380,34,TILE,TEAL)
+		txt(x+4,y+6,"%02d"%place,17,color)
 		var who=r.identities[i] if i<r.identities.size() else {"name":"Kamu" if i==0 else "Rival","country":"ID","variant":r.grid[i].variant}
-		preload("res://p42_identity.gd").flag(self,who.country,Rect2(x+35,y-21,25,16))
-		txt(x+68,y-3,who.name.left(23),16,color)
-		txt(x+68,y+12,MODELS[r.grid[i].variant],13,MUTE)
-		txt(x+358,y,r.clock(r.times[i]) if r.times[i]>0 else "DI LINTASAN",18,color if r.times[i]>0 else MUTE,false,2)
+		preload("res://p42_identity.gd").flag(self,who.country,Rect2(x+35,y-8,25,16))
+		txt(x+68,y+5,fit_result_name(who.name,165),16,color)
+		txt(x+358,y+6,r.clock(r.times[i]) if r.times[i]>0 else "DI LINTASAN",18,color if r.times[i]>0 else MUTE,false,2)
 	button("garage",x,495,142,57,"GARASI",false,true)
 	button("restart",x+151,495,211,57,"BALAP LAGI",true,true)
 

@@ -58,6 +58,12 @@ var transition_loader=null
 var transition_busy=false
 var transition_kind=""
 var transition_previous=""
+var preview_busy=false
+var preview_queued=""
+var preview_generation=0
+var preview_switches=0
+var prewarm_ready=false
+var prewarm_trace=[]
 var intro_age=0.0
 var intro_shot=-1
 var intro_last_ms=0
@@ -147,9 +153,12 @@ func _ready():
 		yield(get_tree(),"idle_frame")
 	cars.resize(7)
 	if startup_host:
-		ensure_car(cfg.car)
-		startup_host.stage("MOBIL TERSIMPAN SIAP",.78)
-		yield(get_tree(),"idle_frame")
+		for i in range(7):
+			var begin=OS.get_ticks_usec()
+			ensure_car(i)
+			startup_host.stage("MENYIAPKAN KENDARAAN %d/7"%(i+1),.66+.12*float(i+1)/7)
+			prewarm_trace.append({"car":i,"ms":(OS.get_ticks_usec()-begin)*.001,"static":Performance.get_monitor(Performance.MEMORY_STATIC)})
+			yield(get_tree(),"idle_frame")
 	else:
 		# Existing isolated test harnesses keep their predictable warm cache.
 		for i in range(7): ensure_car(i)
@@ -190,8 +199,28 @@ func _ready():
 		startup_host.stage("MEMBANGUN LOKASI LOBBY",.86)
 		yield(get_tree(),"idle_frame")
 	if startup_host:
-		var work=valley.select_map(cfg.options.map,true,startup_host,.86,.96)
-		if work is GDScriptFunctionState: yield(work,"completed")
+		var selected=cfg.options.map
+		var order=[0,1,2]
+		order.erase(selected)
+		order.append(selected)
+		for i in range(3):
+			var id=order[i]
+			hud.route.prepare_selected(id)
+			var begin=OS.get_ticks_usec()
+			# Full geometry only when safe under the existing bounded cache budget;
+			# selected world is always prepared; lightweight route/atlas remains.
+			if id==selected or Performance.get_monitor(Performance.MEMORY_STATIC)<valley.MAP_CACHE_LIMIT*.72:
+				var work=valley.select_map(id,true,startup_host,.80+.052*i,.85+.052*i)
+				if work is GDScriptFunctionState: yield(work,"completed")
+			startup_host.stage("PRATINJAU "+MAPS[id],.85+.05*i)
+			prewarm_trace.append({"map":id,"geometry":valley.map_ready(id),"route":hud.route.preview_routes.has(id),"ms":(OS.get_ticks_usec()-begin)*.001,"static":Performance.get_monitor(Performance.MEMORY_STATIC)})
+			yield(get_tree(),"idle_frame")
+		prewarm_ready=hud.route.preview_routes.size()==3 and hud.route.atlas!=null and valley.map_ready(selected)
+		for i in range(7): prewarm_ready=prewarm_ready and is_instance_valid(cars[i])
+		print("P43 PREWARM ",JSON.print(prewarm_trace)," ready=",prewarm_ready)
+		if not prewarm_ready:
+			startup_host.show_failure("PRATINJAU BELUM SIAP")
+			return
 	open_garage()
 	initializing=false
 	if startup_host:
@@ -528,22 +557,63 @@ func change_option(key):
 	o[key]=(o[key]+1)%(cfg.CAPS[key]+1)
 	if key=="laps": o.laps=max(1,o.laps)
 	if key=="racers": o.racers=max(2,o.racers)
-	if key=="map" and not testing and qa=="":
-		if valley.map_ready(o.map):
-			configure_preview()
-		else: request_transition("preview")
+	if key in ["map","weather","climate"] and not testing and qa=="":
+		preview_generation+=1
+		if not preview_busy:
+			if valley.map_ready(o.map): configure_preview()
+			else:
+				preview_busy=true
+				call_deferred("prepare_menu_preview")
 	elif key in ["weather","climate","map"]: configure_preview()
 	if key=="fps": set_quality(cfg.quality)
 	if key=="control": tilt_zero=Input.get_accelerometer().x
 	save()
+
+func prepare_menu_preview():
+	# Keep the old valid rendered car/world while preparing new geometry,
+	# but never block the menu or display a full-screen loader for a selector.
+	world.render_target_update_mode=Viewport.UPDATE_DISABLED
+	while true:
+		var token=preview_generation
+		var selected=cfg.options.map
+		var began=OS.get_ticks_usec()
+		var work=valley.select_map(selected,true)
+		if work is GDScriptFunctionState: yield(work,"completed")
+		if token!=preview_generation: continue
+		if valley.map_ready(selected):
+			configure_preview()
+			preview_switches+=1
+			print("P43 PREVIEW READY ",selected," ms=",(OS.get_ticks_usec()-began)*.001)
+		else: print("P43 PREVIEW FAILED ",selected)
+		break
+	world.render_target_update_mode=Viewport.UPDATE_ALWAYS
+	preview_busy=false
+	var action=preview_queued
+	preview_queued=""
+	if action!="": command(action)
 
 func configure_preview():
 	configure_grid(1)
 	race.player.reset(.18 if race.port else .25)
 	refresh(1.0)
 
+func complete_result_exit(action):
+	if state!="results": return
+	if action=="restart":
+		auto_drive=false
+		start_race()
+	elif testing: open_garage()
+	else: request_transition("return")
+
 func command(key):
 	if initializing or transition_busy or state=="intro" or arrival<1.0 or carousel.active: return
+	if state=="results" and key in ["garage","restart"] and not testing and qa=="":
+		hud.request_result_exit(key)
+		return
+	if state=="results" and hud.result_exit!="": return
+	if preview_busy and not key in ["map","weather","climate","back"]:
+		if key in ["start","restart"]: preview_queued=key
+		return
 	if state=="photo":
 		photo.action(self,key)
 		return
@@ -703,7 +773,7 @@ func _notification(what):
 		elif state=="garage": get_tree().quit()
 		elif state=="results":
 			if testing: open_garage()
-			else: request_transition("return")
+			else: hud.request_result_exit("garage")
 		else: command("pause")
 
 func _input(e):
@@ -1039,7 +1109,7 @@ func _process(dt):
 		if qa=="lab": lab.finish("RESIZED")
 		resize()
 	if studio.active(): studio.tick(dt)
-	elif state in ["garage","play","count","setup","custom","coast","results","photo"] and focus: refresh(dt)
+	elif state in ["garage","play","count","setup","custom","coast","results","photo"] and focus and not preview_busy: refresh(dt)
 	if state in ["play","coast","results"] and focus: update_dust(dt)
 	sounds.sync(race.player,cfg.muted or not focus or not state in ["play","count","coast","results"],race,cfg.options.volume)
 	if qa=="lab": lab.tick()

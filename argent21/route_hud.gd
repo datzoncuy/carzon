@@ -7,10 +7,26 @@ var points=PoolVector2Array()
 var meters=PoolRealArray()
 var bounds=Rect2()
 var atlas
+var preview_routes={}
+const ROADS=[preload("res://road.gd"),preload("res://velora.gd"),preload("res://vale_route.tres")]
 
 func prepare(r):
-	if road==r.R: return
-	road=r.R
+	prepare_road(r.R,r.vale)
+
+func prepare_selected(index):
+	if not preview_routes.has(index):
+		prepare_road(ROADS[index],index==2)
+		preview_routes[index]={"points":points,"meters":meters,"bounds":bounds}
+	else:
+		road=ROADS[index]
+		points=preview_routes[index].points
+		meters=preview_routes[index].meters
+		bounds=preview_routes[index].bounds
+	if atlas==null: atlas=load("res://art/routes.png")
+
+func prepare_road(source,is_vale):
+	if road==source and points.size()>0: return
+	road=source
 	points=PoolVector2Array()
 	meters=PoolRealArray()
 	var last=road.at(0)
@@ -19,7 +35,7 @@ func prepare(r):
 	for j in range(SAMPLES+1):
 		# Subdivide the longest circuit for odometry, keeping the small
 		# display polyline at 256 segments on all devices.
-		if j>0 and r.vale:
+		if j>0 and is_vale:
 			for k in range(1,4):
 				var mid=road.at((j-1+k*.25)*TAU/SAMPLES)
 				length+=last.distance_to(mid)
@@ -51,12 +67,13 @@ func scenery(h,index):
 
 func render(h,center,size,setup):
 	var r=h.g.race
-	prepare(r)
+	if setup: prepare_selected(h.g.cfg.options.map)
+	else: prepare(r)
 	var scale_map=min(size.x/bounds.size.x,size.y/bounds.size.y)
 	var origin=center-(bounds.position+bounds.size*.5)*scale_map
 	h.draw_set_transform(origin,0,Vector2.ONE*scale_map)
 	h.draw_polyline(points,h.MILK,(2.7 if setup else 2.1)/scale_map,true)
-	if r.port and h.g.free:
+	if (h.g.cfg.options.map==1 if setup else r.port) and h.g.free:
 		var d=road.PLAN
 		var flip=Vector2(1,-1)
 		h.draw_arc(d.ring*flip,19,0,TAU,18,h.TEAL,1.4/scale_map,true)
