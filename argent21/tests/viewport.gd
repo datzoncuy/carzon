@@ -59,11 +59,18 @@ func verify():
 			if not File.new().file_exists(dest): expect(img.save_png(dest)==OK,"PNG")
 	app.set_quality(2)
 	app.start_race(true)
+	var fixed=app.world.size
 	for i in range(360): app._process(1.0/30)
-	expect(app.zoom<=0.71,"scale-down")
+	expect(app.zoom==1.0 and app.world.size==fixed,"default OFF fixed under pressure")
+	app.cfg.adaptive=true
+	app.set_quality(2)
+	for i in range(360): app._process(1.0/30)
+	expect(app.zoom<=0.71,"opt-in scale-down")
 	var lo=app.zoom
 	for i in range(1440): app._process(1.0/60)
-	expect(app.zoom>=0.99,"scale-up")
+	expect(app.zoom>lo+.08 and app.zoom<=1.0,"bounded recovery after clean windows")
+	for i in range(3000): app._process(1.0/60)
+	expect(app.zoom>=0.99,"eventual full scale recovery")
 	app.begin_test("compare",[2])
 	app._notification(MainLoop.NOTIFICATION_WM_FOCUS_OUT)
 	expect(app.qa=="" and app.state=="garage" and not app.metrics.active,"cancel on focus loss")

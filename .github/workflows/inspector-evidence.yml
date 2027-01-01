@@ -291,6 +291,27 @@ jobs:
               if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "$file"; then exit 1; fi
             done
           done
+      - name: Exact P43 and P44 matched finish crossing and solo gameplay
+        if: contains(github.event.head_commit.message, '[p44edition]')
+        run: |
+          set -euo pipefail
+          export CARZON_HOME="$RUNNER_TEMP/carzon"
+          run_at() { local p="$1"; shift; timeout 300s xvfb-run -a -s '-screen 0 2400x1080x24' "$CARZON_HOME/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy --path "$p" "$@"; }
+          output="$PWD/build/p42-evidence"
+          work="$PWD/argent21"
+          git fetch --no-tags --depth=1 https://github.com/datzoncuy/carzon.git 2a0234801add7b784cd94b231db8ee1dce88324e
+          git worktree add --detach "$RUNNER_TEMP/p43-finish" FETCH_HEAD
+          old="$RUNNER_TEMP/p43-finish/argent21"
+          cp "$work/tests/p44_finish_compare.gd" "$old/tests/p44_finish_compare.gd"
+          run_at "$old" --export-pack Android "$RUNNER_TEMP/p43-finish.zip"
+          for api in GLES3 GLES2; do
+            XDG_DATA_HOME="$RUNNER_TEMP/old-finish-$api" P44_FINISH_OUT="$output/base-finish-$api" run_at "$old" --resolution 2400x1080 --video-driver "$api" --script res://tests/p44_finish_compare.gd 2>&1 | tee "$output/base-finish-$api.log"
+            XDG_DATA_HOME="$RUNNER_TEMP/new-finish-$api" P44_FINISH_OUT="$output/cand-finish-$api" run_at "$work" --resolution 2400x1080 --video-driver "$api" --script res://tests/p44_finish_compare.gd 2>&1 | tee "$output/cand-finish-$api.log"
+            for file in "$output/base-finish-$api.log" "$output/cand-finish-$api.log"; do
+              grep -E 'P44 FINISH CHECKS [0-9]+ FAILURES 0' "$file"
+              if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "$file"; then exit 1; fi
+            done
+          done
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

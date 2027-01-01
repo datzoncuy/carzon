@@ -50,6 +50,9 @@ func run():
 	var l=app.lab
 	expect(app.state=="lab" and l.car==2,"garage to lab")
 	l.tier=4
+	# P44 defaults OFF, explicitly choose ON before testing scoped restore.
+	expect(not app.cfg.adaptive,"fresh adaptive OFF")
+	app.cfg.adaptive=true
 	for i in range(9):
 		if i==3 and app.driver=="GLES2": continue
 		yield(frame(),"completed")
@@ -58,7 +61,7 @@ func run():
 		expect(app.qa=="lab" and app.race.player.variant==2,"test start")
 		expect(app.cfg.adaptive==(i in [1,6]),"adaptive")
 		expect(app.world.fxaa==(app.driver=="GLES3" and not i in [2,7]),"FXAA")
-		expect((app.world.msaa==Viewport.MSAA_2X)==(i==7 or (app.driver=="GLES2" and i!=2)),"MSAA")
+		expect((app.world.msaa==Viewport.MSAA_2X)==(i==7),"MSAA")
 		expect(app.auto_drive==(not i in [5,6]),"driver")
 		expect(l.report.manual==(i in [5,6]) and l.report.route.ends_with("manual" if i in [5,6] else "test_inputs v2"),"driver label")
 		if i==0:
