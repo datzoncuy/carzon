@@ -35,6 +35,39 @@ var parts
 var width=1200.0
 var k=1.0
 var m=38.0
+var motion=1.0
+var info_age=.42
+var info_old=-1
+var info_new=-1
+var info_from_record=0.0
+var info_to_record=0.0
+var info_map=-1
+func animate_menu():
+	motion=0.0
+	actions.clear()
+
+func animate_tick(dt):
+	motion=min(1.0,motion+min(dt,.1)*6.0)
+	self_modulate.a=lerp(.72,1.0,smoothstep(0,1,motion))
+	var target=g.cfg.car
+	if info_new==-1:
+		info_old=target
+		info_new=target
+		info_to_record=g.cfg.personal()
+		info_from_record=info_to_record
+	elif target!=info_new:
+		info_old=info_new
+		info_new=target
+		info_age=0.0
+		info_from_record=info_to_record
+		info_to_record=g.cfg.personal()
+	else:
+		info_to_record=g.cfg.personal()
+	info_age=min(.42,info_age+dt)
+
+func info_number(old,new,t):
+	return int(round(lerp(float(old),float(new),t)))
+
 
 func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -184,6 +217,7 @@ func _draw():
 	if g.shop.locked() and g.state=="play": return
 	match g.state:
 		"garage":
+			if g.arrival<1.0: return
 			if g.photo.exiting and g.photo.transition<1:
 				slide_by(-width*(1-smoothstep(0,1,g.photo.transition)))
 				garage()
@@ -254,17 +288,23 @@ func garage():
 	band(["hour","lab","options","photo"],[g.HOURS[g.cfg.daytime]+"   ›","PERFORMANCE LAB","PENGATURAN",""],[118,176,151,71],right-516,20,55,-16.0,true)
 	if not OS.has_feature("player_edition"): button("studio",right-212,82,212,49,"DEVELOPER STUDIO   ›")
 	var id=g.cfg.car
-	txt(m,142,"GARASI     /     0%d   —   07" % (id+1),17,TEAL)
-	txt(m,209,MODELS[id],63,MILK,true)
-	txt(m,241,["KUPE    /    SPORT","GRAND TOURER","RALLY    /    TURBO","MID ENGINE    /    SUPER","DRIFT    /    RWD","SPORT SEDAN    /    AWD","MUSCLE    /    V8"][id],17)
+	var old=info_old if info_old>=0 else id
+	var t=smoothstep(0.0,.42,info_age) if info_new==id else 1.0
+	var shown=info_number(old,id,t)
+	txt(m,142,"GARASI     /     0%d   —   07" % (shown+1),17,TEAL)
+	txt(m,209,MODELS[id].left(int(ceil(MODELS[id].length()*max(.12,t)))),63,MILK,true)
+	var type_text=["KUPE    /    SPORT","GRAND TOURER","RALLY    /    TURBO","MID ENGINE    /    SUPER","DRIFT    /    RWD","SPORT SEDAN    /    AWD","MUSCLE    /    V8"][id]
+	txt(m,241,type_text.left(int(ceil(type_text.length()*max(.12,t)))),17)
 	var v=g.race.player
 	for i in range(3):
 		var y=291+i*33
 		txt(m,y,["TENAGA","KEMUDI","GRIP"][i],15,MUTE)
-		var fraction=[v.POWER[id]/420.0,v.TURN[id]/.63,v.GRIP[id]/15][i]
+		var targets=[v.POWER[id]/420.0,v.TURN[id]/.63,v.GRIP[id]/15]
+		var origins=[v.POWER[old]/420.0,v.TURN[old]/.63,v.GRIP[old]/15]
+		var fraction=lerp(origins[i],targets[i],t)
 		box(m+85,y-9,145,6,SOFT)
 		box(m+85,y-9,145*fraction,6,TEAL)
-	txt(m,401,"%s kW    /    %s Nm    /    %s kg"%[v.POWER[id],v.TORQUE[id],v.MASS[id]],16)
+	txt(m,401,"%s kW    /    %s Nm    /    %s kg"%[info_number(v.POWER[old],v.POWER[id],t),info_number(v.TORQUE[old],v.TORQUE[id],t),info_number(v.MASS[old],v.MASS[id],t)],16)
 	txt(m,435,"REKOR    "+(g.race.clock(g.cfg.personal()) if g.cfg.personal()>0 else "--:--.---"),16,MUTE)
 	for i in range(2):
 		var x=m+253 if i==0 else right-55
@@ -376,7 +416,9 @@ func gallery():
 func select_item(key):
 	faders.flush(g)
 	if g.plate_entry.has_focus(): g.plate_entry.release_focus()
-	if key in g.cfg.catalog.KEYS: choose(key)
+	if key in g.cfg.catalog.KEYS:
+		animate_menu()
+		choose(key)
 	elif key in ["earlier","later"]:
 		var count=g.cfg.catalog.ids(category,g.cfg.kits[g.cfg.car]).size()
 		page=posmod(page+(1 if key=="later" else -1),int(ceil(float(count)/slots())))
@@ -608,6 +650,7 @@ func dispatch_action(result):
 		return
 	pulse(key)
 	if key.begins_with("tab") and g.state in ["pause","options"]:
+		animate_menu()
 		settings_tab=int(key.substr(3))
 		actions.clear()
 		zones.clear()

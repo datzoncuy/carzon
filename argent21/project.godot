@@ -15,7 +15,7 @@ modules="org.carzon.lab.LabBridge"
 [application]
 
 config/name="CARZON Alpine"
-run/main_scene="res://main.tscn"
+run/main_scene="res://boot.tscn"
 config/icon="res://icon.svg"
 
 [display]

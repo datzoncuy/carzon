@@ -52,6 +52,22 @@ var window=0.0
 var orbit=0.0
 var effects=preload("res://effects.gd").new()
 var testing=false
+var startup_host=null
+var initializing=false
+var arrival=1.0
+var arrival_pos=Vector3.ZERO
+var arrival_length=7.0
+var arrival_age=0.0
+func ensure_car(i):
+	if cars[i]!=null: return
+	var model=Coach.new()
+	cars[i]=model
+	world.add_child(model)
+	model.build(i,cfg.kits[i])
+	model.road=R
+	model.set_time(cfg.daytime,valley.tint,valley.sun_dir)
+	model.visible=false
+
 var qa=""
 var saved=[]
 var queue=[]
@@ -96,6 +112,12 @@ func cut_motion():
 
 
 func _ready():
+	initializing=true
+	if startup_host:
+		set_process(false)
+		set_physics_process(false)
+		startup_host.stage("MEMBACA PROFIL",.41)
+		yield(get_tree(),"idle_frame")
 	get_tree().set_quit_on_go_back(false)
 	driver=OS.get_video_driver_name(OS.get_current_video_driver())
 	if not testing: cfg.load_settings()
@@ -107,10 +129,17 @@ func _ready():
 	valley.parking_seed=32 if testing else int(OS.get_ticks_usec()%1000000)
 	world.add_child(valley)
 	world.add_child(markers)
-	for i in range(7):
-		cars.append(Coach.new())
-		world.add_child(cars[i])
-		cars[i].build(i,cfg.kits[i])
+	if startup_host:
+		startup_host.stage("LINGKUNGAN DASAR SIAP",.66)
+		yield(get_tree(),"idle_frame")
+	cars.resize(7)
+	if startup_host:
+		ensure_car(cfg.car)
+		startup_host.stage("MOBIL TERSIMPAN SIAP",.78)
+		yield(get_tree(),"idle_frame")
+	else:
+		# Existing isolated test harnesses keep their predictable warm cache.
+		for i in range(7): ensure_car(i)
 	poses=[player_pose,cpu_pose,Pose.new(),Pose.new(),Pose.new(),Pose.new()]
 	views=race.grid.duplicate()
 	world.add_child(camera)
@@ -138,7 +167,20 @@ func _ready():
 	pool_dust()
 	set_time(cfg.daytime)
 	set_quality(cfg.quality)
+	if startup_host:
+		startup_host.stage("MEMBANGUN LOKASI LOBBY",.86)
+		yield(get_tree(),"idle_frame")
 	open_garage()
+	initializing=false
+	if startup_host:
+		arrival_pos=race.player.pos
+		arrival_age=0
+		arrival=0
+		advance_arrival(0)
+		refresh(0)
+		set_process(true)
+		set_physics_process(true)
+		startup_host.ready_lobby()
 	print("CARZON_P21 READY ",driver," ",screen," ",world.size)
 
 func set_time(hour):
@@ -146,7 +188,8 @@ func set_time(hour):
 	valley.set_time(cfg.daytime)
 	valley.configure(driver,cfg.quality)
 	markers.cloth.set_shader_param("tint",valley.tint)
-	for model in cars: model.set_time(cfg.daytime,valley.tint,valley.sun_dir)
+	for model in cars:
+		if model: model.set_time(cfg.daytime,valley.tint,valley.sun_dir)
 	hud.update()
 
 func apply_cap(limit):
@@ -196,6 +239,8 @@ func change(next):
 	picker_touch=-1
 	if not launch: cut_motion()
 	state=next
+	if next in ["garage","setup","custom","photo","options","pause","lab","studio","results"]: hud.animate_menu()
+	else: hud.motion=1.0
 	orb.finger=-99
 	if next!="play": aid.clear()
 	effects.visible=next in ["play","pause","coast","results"]
@@ -270,9 +315,12 @@ func configure_grid(size):
 	race.player.manual=bool(o.manual) and not auto_drive
 	race.weather.begin(o.weather,o.climate,selection_seed)
 	for c in cars:
+		if not c: continue
 		c.road=R
 		c.visible=false
-	for i in range(race.count): cars[race.grid[i].variant].visible=true
+	for i in range(race.count):
+		ensure_car(race.grid[i].variant)
+		cars[race.grid[i].variant].visible=true
 	valley.last_weather=-1
 	cut_motion()
 
@@ -319,7 +367,7 @@ func configure_preview():
 	refresh(1.0)
 
 func command(key):
-	if carousel.active: return
+	if initializing or arrival<1.0 or carousel.active: return
 	if state=="photo":
 		photo.action(self,key)
 		return
@@ -432,7 +480,7 @@ func command(key):
 	print("CARZON_P21 ",key," ",state," ",cfg.car," ",cfg.quality)
 
 func _notification(what):
-	if not is_inside_tree() or not hud.is_inside_tree(): return
+	if initializing or not is_inside_tree() or not hud.is_inside_tree(): return
 	if what==MainLoop.NOTIFICATION_WM_FOCUS_IN or what==MainLoop.NOTIFICATION_APP_RESUMED: focus=true
 	if what==MainLoop.NOTIFICATION_WM_FOCUS_OUT or what==MainLoop.NOTIFICATION_APP_PAUSED:
 		focus=false
@@ -470,7 +518,7 @@ func _notification(what):
 		else: command("pause")
 
 func _input(e):
-	if recording or not focus or carousel.active: return
+	if initializing or arrival<1.0 or recording or not focus or carousel.active: return
 	if state=="photo":
 		if e is InputEventKey and e.pressed and e.scancode==KEY_ESCAPE: photo.action(self,"back")
 		if e is InputEventScreenTouch or e is InputEventScreenDrag or e is InputEventMouseMotion or (e is InputEventMouseButton and e.button_index==BUTTON_LEFT):
@@ -762,7 +810,25 @@ func refresh(dt):
 	elif race.vale: valley.vale.select(-1 if free else (race.gates[0]+1)%race.SECTORS)
 	else: markers.select(race.gates[0]+1)
 
+func advance_arrival(dt):
+	if arrival>=1: return
+	arrival_age+=min(dt,.10)
+	arrival=min(1.0,arrival_age/1.35)
+	var v=race.player
+	var distance=arrival_length*(1-smoothstep(0,1,arrival))
+	v.pos=arrival_pos-v.forward()*distance
+	v.pos.y=R.floor_at(v.pos)
+	v.wheel_radians=-distance/.345
+	v.speed=arrival_length/1.35*sin(PI*arrival)
+	if arrival>=1:
+		v.pos=arrival_pos
+		v.speed=0
+		print("P41 BOOT arrival interactive ms=",OS.get_ticks_msec()-startup_host.start_ticks)
+
 func _process(dt):
+	if initializing: return
+	if arrival<1 and focus: advance_arrival(dt)
+	hud.animate_tick(dt)
 	if recording:
 		dt=.05
 		if film_index in [231,415,505,648]: mode=1-mode

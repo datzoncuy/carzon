@@ -13,6 +13,7 @@ func start(g,direction):
 	if active or g.orb.full or g.orb.queued or g.state!="garage": return
 	sign_dir=direction
 	target=posmod(g.cfg.car+direction,g.cars.size())
+	g.ensure_car(target)
 	entrant.variant=target
 	entrant.Road=g.R
 	age=0.0

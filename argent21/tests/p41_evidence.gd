@@ -62,7 +62,7 @@ func run():
 	# Actual racing stills from all three maps with six real race grid cars.
 	# Capture before any added overlay and while the player/AI are running.
 	for map in range(3):
-		for j in range(2):
+		for j in range(3 if map==2 else 2):
 			g.cfg.options.map=map
 			g.cfg.car=(map*2+j)%7
 			g.cfg.options.racers=6

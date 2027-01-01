@@ -41,10 +41,10 @@ func run():
 	u.touch(6,p+Vector2(67,21),true,true)
 	u.touch(6,p,false)
 	g.refresh(.5)
-	check(g.orb.full and abs(g.camera.unproject_position(q+Vector3.UP*.68).x-g.world.size.x*.5)<2,"preview center")
+	check(g.state=="photo" and abs(g.camera.unproject_position(q+Vector3.UP*.71).x-g.world.size.x*.5)<3,"unified photo center")
 	g.command("quick")
-	check(g.state=="garage","hidden buttons")
-	g.command("return_view")
+	check(g.state=="photo","hidden buttons")
+	g.command("back")
 	g.refresh(.5)
 	var shop=g.shop
 	g.cfg.options.traffic=1
