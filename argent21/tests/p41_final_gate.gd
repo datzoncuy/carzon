@@ -140,6 +140,7 @@ func run():
 	for _i in range(10):g.refresh(.05)
 	check(g.state=="garage" and g.cfg.car==oldcar and g.cfg.options.map==oldmap,"photo return state")
 	g.cfg.options.racers=6
+	g.free=false
 	g.start_race(true)
 	yield(snap("drive"),"completed")
 	g.command("pause")
@@ -151,7 +152,7 @@ func run():
 	g.command("back")
 	check(g.state=="play","resume")
 	# Nearby playable road perspective of the three reported village/hill views.
-	var shots={"VV01":Vector3(70,0,338),"VV04":Vector3(-715,0,-36),"VV06":Vector3(-532,0,-144)}
+	var shots={"VV01":Vector3(70,0,338),"VV04":Vector3(-715,0,-36),"VV06":Vector3(-531,0,266)}
 	for key in shots:
 		var t=R.angle(shots[key])
 		g.race.player.reset(t)

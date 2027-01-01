@@ -70,6 +70,21 @@ jobs:
           mkdir -p "$output"
           run --path "$work" --export-pack Android "$RUNNER_TEMP/player.zip"
           run --path "$work" --export-pack Developer "$RUNNER_TEMP/developer.zip"
+          # Android exports intentionally omit desktop S3TC. Add the matching
+          # Godot-imported desktop variants to disposable QA packs only;
+          # do not alter the APKs or feature/project.binary settings.
+          python3 - "$work" "$RUNNER_TEMP" <<'PYDESKTOP'
+          import pathlib,sys,zipfile
+          work,tmp=map(pathlib.Path,sys.argv[1:])
+          for edition in ('player','developer'):
+              with zipfile.ZipFile(tmp/(edition+'.zip'),'a',compression=zipfile.ZIP_STORED) as z:
+                  names=set(z.namelist())
+                  for f in (work/'.import').glob('*.stex'):
+                      if not f.name.endswith(('.s3tc.stex','.etc2.stex')):continue
+                      stem=f.name.rsplit('.',2)[0]
+                      name='.import/'+f.name
+                      if '.import/'+stem+'.etc.stex' in names and name not in names:z.write(f,name)
+          PYDESKTOP
           run --path "$work" --script res://tests/p41_bridge.gd | tee "$output/bridge.txt"
           grep -F 'P41 BRIDGE FAILURES 0' "$output/bridge.txt"
           for edition in player developer; do
