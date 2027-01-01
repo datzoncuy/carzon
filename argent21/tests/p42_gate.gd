@@ -151,7 +151,9 @@ func run():
 	g.cfg.options.racers=6
 	yield(ui(),"completed")
 	# All four selected camera transfers, five real entry/return cycles, all maps.
-	for cycle in range(5):
+	var short=OS.get_environment("P42_SHORT")=="1"
+	var exported=OS.get_environment("P42_EXPORTED")=="1"
+	for cycle in range(1 if short else 6):
 		g.command("quick" if cycle<4 else "explore")
 		var map=cycle%3
 		g.cfg.options.map=map
@@ -183,7 +185,7 @@ func run():
 				check(g.race.ticks==0,"no racing during intro")
 			check(shots==[0,1,2,3] and g.state=="count","four shots then count")
 			check((OS.get_ticks_msec()-intro_begin)<5100 and g.mode==cycle%4,"intro total and camera")
-		else:check(g.state=="count" and g.race.count==1,"free drive no competitive cinematic, AI OFF")
+		else:check(g.state=="count" and g.race.count==(1 if cycle==4 else 6),"free drive no competitive cinematic, actual AI setting")
 		yield(wait_state("play",12),"completed")
 		check(g.mode==cycle%4 and g.race.ticks<20,"countdown once selected camera")
 		snap("drive-"+str(cycle))
@@ -205,6 +207,15 @@ func run():
 			yield(frame(),"completed")
 			snap("finish-leaderboard")
 			g.set_physics_process(true)
+			if not short:
+				var seed_before=g.race.number
+				g.command("restart")
+				check(g.state=="loading","real replay entry")
+				yield(settled(90,"replay"),"completed")
+				loader_check("entry",map)
+				check(g.race.number!=seed_before and g.race.ticks==0,"new real grid replay")
+				yield(wait_state("play",16),"completed")
+				g.command("pause")
 			g.command("garage")
 		else:
 			g.command("pause")
@@ -214,6 +225,47 @@ func run():
 		yield(settled(90,"return"+str(cycle) if cycle<2 else ""),"completed")
 		loader_check("return",map)
 		check(g.state=="garage" and g.cfg.options.map==map,"actual garage return")
+	if exported:
+		var player=OS.has_feature("player_edition")
+		var dev=OS.has_feature("developer_edition")
+		check(player!=dev,"actual exported feature")
+		yield(frame(),"completed")
+		check(g.hud.zones.has("studio")==dev,"edition menu")
+		g.command("studio")
+		if dev:
+			check(g.state=="studio","developer entry")
+			yield(frame(),"completed")
+			snap("developer-menu")
+			g.studio.map_id=g.cfg.options.map
+			g.studio.command("ds_enter")
+			yield(frame(),"completed")
+			check(g.state=="inspect","actual inspector entry")
+			snap("inspector")
+			g.studio.command("ds_gallery")
+			yield(frame(),"completed")
+			snap("gallery")
+			g.studio.leave()
+		else:check(g.state=="garage","player hard gate")
+		# Exact saved fixture, second real startup in this isolated user:// path.
+		g.cfg.car=4
+		g.cfg.kits[4]["plate"]="P42TEST"
+		g.save()
+		startup.queue_free()
+		yield(self,"idle_frame")
+		g=null
+		startup=preload("res://boot.tscn").instance()
+		get_root().add_child(startup)
+		boot=startup.get_node("Overlay/Boot")
+		var warm_start=OS.get_ticks_msec()
+		while OS.get_ticks_msec()-warm_start<90000:
+			yield(frame(),"completed")
+			if boot.app and not boot.app.initializing and boot.app.arrival>=1.0 and not boot.visible: break
+		g=boot.app
+		check(g!=null and not g.initializing and g.arrival>=1 and g.cfg.car==4 and g.cfg.kits[4].get("plate","")=="P42TEST","warm boot saved profile, arrival")
+		check(boot.logo_summary.get("visible_s",0)>=3 and boot.summary.get("progress",0)==1,"warm visible splash and ready")
+		rows.append(boot.logo_summary)
+		rows.append(boot.summary)
+		snap("warm-garage")
 	var f=File.new()
 	f.open(out+"/gate.json",File.WRITE)
 	f.store_string(JSON.print({"renderer":g.driver,"player":OS.has_feature("player_edition"),"developer":OS.has_feature("developer_edition"),"checks":checks,"failures":errors,"screenshots":images,"cycles":rows},"  "))

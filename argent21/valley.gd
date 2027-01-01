@@ -604,8 +604,24 @@ var last_amount=-1
 var map_id=0
 var vale
 var vale_lighting=LightField.new()
+func map_ready(index):
+	if index==0: return is_instance_valid(water_node) and lake_lighting.map_texture!=null
+	if index==1: return is_instance_valid(port) and port.sectors.size()==32 and port_lighting.map_texture!=null
+	return is_instance_valid(vale) and vale.chunks.size()==32 and vale_lighting.map_texture!=null
+
 func select_map(index,staged=false,observer=null,lo=.22,hi=.48):
-	if map_id==int(index): return
+	if map_id==int(index) and map_ready(index): return
+	if index==1 and is_instance_valid(port) and not map_ready(1):
+		remove_child(port)
+		port.queue_free()
+		port=null
+		port_lighting=LightField.new()
+	if index==2 and is_instance_valid(vale) and not map_ready(2):
+		panels.erase(vale.field)
+		remove_child(vale)
+		vale.queue_free()
+		vale=null
+		vale_lighting=LightField.new()
 	map_id=int(index)
 	city=map_id==1
 	# Base lake is shared. Keep at most the requested extra world, with a

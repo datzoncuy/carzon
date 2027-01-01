@@ -35,7 +35,7 @@ func reset(g):
 	leave=false
 	panel=0
 	blocked=0
-	if g.valley.port:
+	if g.valley.port and is_instance_valid(g.valley.port.bay.shutter):
 		g.valley.port.bay.shutter.translation.y=0
 		g.valley.port.bay.parked=false
 

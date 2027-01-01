@@ -37,6 +37,9 @@ func _process(dt):
 		var scene=loader.get_resource()
 		loader=null
 		stage("MENYIAPKAN GARASI",.38)
+		if not scene:
+			failure()
+			return
 		app=scene.instance()
 		app.startup_host=self
 		get_parent().get_parent().call_deferred("add_child",app)

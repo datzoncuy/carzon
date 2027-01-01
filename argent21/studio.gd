@@ -529,6 +529,7 @@ func draw(h):
 		h.box(m,71,186,3,cyan)
 		h.txt(m,54,"INSPECTION GALLERY",32,h.MILK,true)
 		h.button("ds_galleryback",w-m-140,16,140,47,"KEMBALI")
+		h.begin_region()
 		if preview:
 			var max_size=Vector2(w*.52,360)
 			var s=preview.get_size()
@@ -581,6 +582,7 @@ func draw(h):
 				h.button("ds_prev",m,375,118,56,"‹ SEBELUM",false,false,report_index>0)
 				h.button("ds_next",m+124,375,118,56,"BERIKUT ›",false,false,report_index+1<reports.size())
 				h.button("ds_detail",m,447,242,65,"BUKA LAPORAN",true,true)
+		h.end_region()
 	elif g.state=="studio":
 		h.box(-w,-600,w*3,1800,Color(.015,.034,.06,.92))
 		h.box(m,72,w-2*m,1,h.SOFT)

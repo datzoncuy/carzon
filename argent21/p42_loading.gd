@@ -27,6 +27,7 @@ var rng=RandomNumberGenerator.new()
 var shown=[]
 var started_ms=0
 var first_ms=0
+var last_visible_ms=0
 var fail=false
 var roster_ready=false
 var summary={}
@@ -35,6 +36,7 @@ var decode_ms=[]
 var swap_times=[]
 var max_textures=0
 signal finished
+signal retry_requested
 func _ready():
 	mouse_filter=MOUSE_FILTER_STOP
 	set_anchors_and_margins_preset(PRESET_WIDE)
@@ -43,7 +45,9 @@ func _ready():
 	set_process(false)
 func _notification(what):
 	if what in [MainLoop.NOTIFICATION_APP_PAUSED,MainLoop.NOTIFICATION_WM_FOCUS_OUT]: foreground=false
-	if what in [MainLoop.NOTIFICATION_APP_RESUMED,MainLoop.NOTIFICATION_WM_FOCUS_IN]: foreground=true
+	if what in [MainLoop.NOTIFICATION_APP_RESUMED,MainLoop.NOTIFICATION_WM_FOCUS_IN]:
+		foreground=true
+		last_visible_ms=OS.get_ticks_msec()
 func begin(kind,map=-1,game=null):
 	context=kind
 	map_id=map
@@ -82,7 +86,18 @@ func begin(kind,map=-1,game=null):
 					var path="res://art/p41/loading"+("/race-%d-%d.jpg"%[m,j])
 					if ResourceLoader.exists(path): deck.append(path)
 		shuffle()
-		if not deck.empty(): next_image()
+		if not deck.empty():
+			for _i in range(deck.size()):
+				next_image()
+				if photo: break
+		if not photo:
+			# If a corrupted optional UHD item was encountered, locate a verified
+			# historical same-map image rather than showing an empty black screen.
+			var fallback="res://art/p41/loading"+("/race-%d-0.jpg"%max(0,map))
+			if ResourceLoader.exists(fallback):
+				photo=load(fallback)
+				shown.append(fallback)
+				swap_times.append(0.0)
 	active=true
 	show()
 	set_process(true)
@@ -94,6 +109,7 @@ func first_draw():
 	if active:
 		displayed=true
 		first_ms=OS.get_ticks_msec()
+		last_visible_ms=first_ms
 		print("P42 LOADER FIRST ",context," ms=",first_ms," progress=",progress," image=",shown[0] if shown.size()>0 else "logo")
 func shuffle():
 	for i in range(deck.size()-1,0,-1):
@@ -139,6 +155,15 @@ func stage(label,value):
 	phase=label
 	progress=max(progress,clamp(value,0,.99))
 	update()
+func show_failure(label):
+	fail=true
+	done=false
+	phase=label+" / KETUK UNTUK ULANG"
+	update()
+func _gui_input(event):
+	if fail and (event is InputEventScreenTouch or event is InputEventMouseButton) and not event.pressed:
+		fail=false
+		emit_signal("retry_requested")
 func ready():
 	phase="SIAP"
 	progress=1.0
@@ -149,12 +174,15 @@ func _process(dt):
 	if not active: return
 	if displayed and foreground:
 		# Accumulate real displayed foreground time; long blocked frame does not count as a new visible frame.
-		step_times.append(dt*1000)
-		visible_age+=min(dt,.12)
-		image_age+=min(dt,.12)
+		var now=OS.get_ticks_msec()
+		var shown_dt=max(0.0,float(now-last_visible_ms)/1000.0)
+		last_visible_ms=now
+		step_times.append(shown_dt*1000)
+		visible_age+=shown_dt
+		image_age+=shown_dt
 		if image_age>=1.75 and context!="splash" and not deck.empty(): next_image()
 		if image_age>.23: previous=null
-		if done and visible_age>=minimum:
+		if done and not fail and visible_age>=minimum:
 			print("P42 LOADER FINISH ",context," visible=",visible_age," images=",shown.size())
 			summary={"context":context,"map":map_id,"visible_s":visible_age,"files":shown.duplicate(),"swap_s":swap_times.duplicate(),"decode_ms":decode_ms.duplicate(),"max_textures":max_textures,"frame_ms":step_times.duplicate(),"progress":progress,"elapsed_ms":OS.get_ticks_msec()-first_ms}
 			active=false

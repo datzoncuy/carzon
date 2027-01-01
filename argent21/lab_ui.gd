@@ -36,6 +36,7 @@ static func render(l,h):
 	if l.page<0:
 		h.button("advanced",x+w-490,23,154,52,"SIAP" if l.advanced else "SKENARIO",l.advanced)
 		if l.advanced:
+			h.begin_region()
 			var o=l.settings
 			var keys=["map","grid","difficulty","role","weather","climate","camera","control","manual","seed","fps","assist"]
 			var names=[g.MAPS[o.map],"%d MOBIL"%l.racers,"AI   /   "+g.race.Brain.LEVELS[o.difficulty],"AI 1   /   "+("ACAK" if l.role<0 else g.race.Brain.ROLES[l.role]),g.race.weather.NAMES[o.weather],g.race.weather.MODES[o.climate],g.CAMERAS[o.camera],g.CONTROLS[o.control],"MANUAL" if o.manual else "OTOMATIS","SEED   /   %d"%l.number,"FPS   /   "+["PROFIL","30","60","90","120"][o.fps],"AUTO GAS   /   "+["OFF","60%","82%","100%"][o.assist]]
@@ -43,6 +44,7 @@ static func render(l,h):
 			for i in range(keys.size()): h.button(keys[i],x+(i%2)*w*.5,151+int(i/2)*55,w*.5-6,49,names[i]+"   ›")
 			h.txt(x,508,"Kontrol dan transmisi mengikuti pilihan pada Quick Manual. Modifikasi mengikuti garasi.",16,h.MUTE)
 			h.txt(x,543,"Lighthouse memakai Lake Argent. Multi, Overtake dan Lighthouse memakai 6 mobil.",16,h.TEAL)
+			h.end_region()
 			return
 		h.txt(x,139,"PERFORMANCE LAB",56,h.MILK,true)
 		h.txt(x+w,131,"%s   /   %s   /   %d × %d   /   %d CORE"%[OS.get_name(),g.driver,g.screen.x,g.screen.y,OS.get_processor_count()],17,h.MUTE,false,2)
@@ -52,6 +54,7 @@ static func render(l,h):
 		h.button("bank",x,151,a,38,"01 – 07     /     KLASIK    ›" if not l.bank else "08 – 13     /     HARBOR    ›")
 		for i in range(7*l.bank,min(l.MODES.size(),7*l.bank+7)):
 			h.button("mode"+str(i),x,193+(i%7)*44,a,40,"%02d     %s"%[i+1,l.MODES[i].to_upper()],i==l.selection)
+		h.begin_region()
 		h.box(b,165,c,330,Color(0.035,0.08,0.13,0.94))
 		h.box(b,165,c,3,h.TEAL)
 		if l.selection==0:
@@ -70,8 +73,10 @@ static func render(l,h):
 		h.button("run",b+15,429,c-30,55,"MULAI UJI    ›",true,true)
 		var description=["Balap otomatis, resolusi tetap dan AA profil.","Auto dengan resolusi adaptif permainan normal.","Resolusi tetap, MSAA dan FXAA mati.","Resolusi tetap, FXAA saja.","PSS di awal dan menjelang akhir. Proteksi panas tetap aktif.","Kendarai sendiri pada resolusi tetap. II untuk berhenti.","Kendarai sendiri dengan adaptif. II untuk berhenti.","MSAA 2× dan glow di GLES3, resolusi tetap.","Tanpa interpolasi visual. Fisika tetap 60 Hz."]
 		h.txt(x,537,[description[l.choice],"Lima profil, mobil dan rute sama, resolusi tetap per profil.","Beban balap dengan kamera berganti dan batas 120 FPS.","Cek kestabilan jangka panjang. Awasi panas perangkat.","Uji rem, tabrakan, reset, lawan dan finis.","Simpan PNG otomatis dari kamera pada tick 150.","Uji salip CP 06. Pilih SORE atau MALAM untuk melihat sorot.","Enam mobil, keputusan AI dan peringkat.","Uji celah dan pengereman. Lihat peristiwa aktual di JSON.","Transisi cuaca otomatis setiap 15 detik simulasi.","Verdant Vale, jelajahi jalur utama." if l.settings.map==2 else "Port Velora, akses ke jalur servis.","Rotasi otomatis empat kamera.","Uji salinan modifikasi dan rekor pada berkas terpisah."][l.selection],18,h.MILK)
+		h.end_region()
 		h.txt(x,570,l.note if l.note!="" else "Hentikan jika HP panas. Jangan pindah aplikasi saat pengujian.",16,h.FIRE)
 	else:
+		h.begin_region()
 		var d=l.store.history[l.page]
 		h.txt(x,132,d.scenario.to_upper(),43,h.MILK,true)
 		h.txt(x+w,130,d.status,25,h.TEAL if d.status=="COMPLETE" else h.FIRE,true,2)
@@ -93,3 +98,5 @@ static func render(l,h):
 		var actions=["copy","share","txt","json","csv","png"]
 		for i in range(6 if d.screenshot else 5):
 			h.button(actions[i],x+i*w/6,499,w/6-5,61,["SALIN","BAGIKAN","TXT","JSON","CSV","PNG"][i],i==0)
+
+	h.end_region()

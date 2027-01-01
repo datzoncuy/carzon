@@ -57,7 +57,7 @@ func animate_menu():
 func animate_tick(dt):
 	pad.tick(self,dt)
 	var surface=g.state
-	var region="%s:%s:%s:%s:%s:%s:%s:%s:%s"%[surface,settings_tab,category,page,g.studio.gallery,g.studio.settings,g.studio.report_dialog,g.lab.advanced,pad.editing]
+	var region="%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s"%[surface,settings_tab,category,page,g.studio.gallery,g.studio.settings,g.studio.report_dialog,g.lab.advanced,pad.editing,g.lab.selection,g.lab.page,g.studio.report_index,g.studio.detail_id,g.studio.report_page]
 	if surface!=last_surface:
 		last_surface=surface
 		region_key=region

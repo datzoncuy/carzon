@@ -56,6 +56,8 @@ var startup_host=null
 var initializing=false
 var transition_loader=null
 var transition_busy=false
+var transition_kind=""
+var transition_previous=""
 var intro_age=0.0
 var intro_shot=-1
 var intro_last_ms=0
@@ -130,7 +132,7 @@ func _ready():
 	world.own_world=true
 	world.hdr=false
 	world.render_target_v_flip=true
-	world.render_target_update_mode=Viewport.UPDATE_ALWAYS
+	world.render_target_update_mode=Viewport.UPDATE_DISABLED if startup_host else Viewport.UPDATE_ALWAYS
 	add_child(world)
 	valley.parking_seed=32 if testing else int(OS.get_ticks_usec()%1000000)
 	valley.defer_base=startup_host!=null
@@ -170,6 +172,7 @@ func _ready():
 	add_child(loader_layer)
 	transition_loader=preload("res://p42_loading.gd").new()
 	loader_layer.add_child(transition_loader)
+	transition_loader.connect("retry_requested",self,"retry_transition")
 	studio.g=self
 	add_child(studio)
 	hud.add_child(plate_entry)
@@ -197,6 +200,8 @@ func _ready():
 		arrival=0
 		advance_arrival(0)
 		refresh(0)
+		world.render_target_update_mode=Viewport.UPDATE_ALWAYS
+		yield(VisualServer,"frame_post_draw")
 		var ready_work=startup_host.ready_lobby()
 		if ready_work is GDScriptFunctionState: yield(ready_work,"completed")
 		set_process(true)
@@ -250,6 +255,7 @@ func update_dust(dt):
 	effects.render(dt,race,cars,camera,cfg.daytime==3)
 
 func change(next):
+	var screen_changed=state!=next
 	hud.actions.clear()
 	hud.faders.clear(self)
 	if next in ["pause","options"]: hud.settings_tab=3 if next=="pause" else 0
@@ -259,7 +265,7 @@ func change(next):
 	picker_touch=-1
 	if not launch: cut_motion()
 	state=next
-	if next in ["garage","setup","custom","photo","options","pause","lab","studio","results"]: hud.animate_menu()
+	if screen_changed and next in ["garage","setup","custom","photo","options","pause","lab","studio","results"]: hud.animate_menu()
 	else: hud.motion=1.0
 	orb.finger=-99
 	if next!="play": aid.clear()
@@ -326,6 +332,8 @@ func request_transition(kind):
 	if transition_busy or initializing: return
 	transition_busy=true
 	var previous_state=state
+	transition_kind=kind
+	transition_previous=previous_state
 	var old_map=cfg.options.map
 	if kind=="return": old_map=valley.map_id
 	hud.actions.clear()
@@ -334,6 +342,18 @@ func request_transition(kind):
 	change("loading")
 	transition_loader.begin(kind,old_map,self)
 	call_deferred("run_transition",kind,previous_state)
+
+func retry_transition():
+	if not transition_busy or transition_kind=="": return
+	transition_loader.begin(transition_kind,cfg.options.map,self)
+	call_deferred("run_transition",transition_kind,transition_previous)
+
+func transition_is_ready():
+	if not valley.map_ready(cfg.options.map) or race.count<1 or world.size.x<1: return false
+	for i in range(race.count):
+		var variant=race.grid[i].variant
+		if variant<0 or variant>=cars.size() or not is_instance_valid(cars[variant]): return false
+	return true
 
 func run_transition(kind,previous_state):
 	while not transition_loader.displayed: yield(get_tree(),"idle_frame")
@@ -351,6 +371,9 @@ func run_transition(kind,previous_state):
 			orbit=0
 			auto_drive=false
 			mode=0
+	if not transition_is_ready():
+		transition_loader.show_failure("SUMBER DAYA BELUM SIAP")
+		return
 	# Stop only obsolete visuals; retain the bounded (seven vehicle) pool and
 	# shared maps. Race.begin replaces old minds, roster, contacts and lap arrays.
 	transition_loader.stage("MENYIAPKAN BINGKAI PERTAMA",.93)
@@ -367,6 +390,8 @@ func run_transition(kind,previous_state):
 	yield(transition_loader,"finished")
 	transition_loader.close()
 	transition_busy=false
+	transition_kind=""
+	transition_previous=""
 	if kind=="entry":
 		if free:
 			change("count")
@@ -603,7 +628,7 @@ func command(key):
 			auto_drive=false
 			start_race()
 		"garage":
-			if not testing and qa=="" and (state in ["play","count","coast","results"] or (state=="pause" and prev in ["play","count","coast","results"])): request_transition("return")
+			if not testing and qa=="" and (state in ["play","count","coast","results"] or (state=="pause" and prev in ["intro","play","count","coast","results"])): request_transition("return")
 			else: open_garage()
 		"pause":
 			prev=state
@@ -985,6 +1010,7 @@ func advance_arrival(dt):
 	if arrival>=1:
 		v.pos=arrival_pos
 		v.speed=0
+		hud.animate_menu()
 		print("P41 BOOT arrival interactive ms=",OS.get_ticks_msec()-startup_host.start_ticks)
 
 func _process(dt):

@@ -163,7 +163,9 @@ func command(key):
 			else: note="Disimpan di user://"
 		_:
 			if key.begins_with("mode"):
-				selection=int(key.substr(4))
+				var target=int(key.substr(4))
+				if target==selection: return
+				selection=target
 				choice=0
 				duration_index=0
 	g.hud.zones.clear()
