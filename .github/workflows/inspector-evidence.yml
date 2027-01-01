@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   evidence:
-    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && (contains(github.event.head_commit.message, '[visual]') || contains(github.event.head_commit.message, '[perf]') || contains(github.event.head_commit.message, '[gate]') || contains(github.event.head_commit.message, '[gallery]') || contains(github.event.head_commit.message, '[p42gate]') || contains(github.event.head_commit.message, '[p42perf]') || contains(github.event.head_commit.message, '[p42edition]'))
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && (contains(github.event.head_commit.message, '[visual]') || contains(github.event.head_commit.message, '[perf]') || contains(github.event.head_commit.message, '[gate]') || contains(github.event.head_commit.message, '[gallery]') || contains(github.event.head_commit.message, '[p42gate]') || contains(github.event.head_commit.message, '[p42perf]') || contains(github.event.head_commit.message, '[p42edition]') || contains(github.event.head_commit.message, '[p42map]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -173,6 +173,19 @@ jobs:
               grep -E 'P42 GATE CHECKS [0-9]+ FAILURES 0' "$output/$edition-$api.log"
               if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "$output/$edition-$api.log"; then exit 1; fi
             done
+          done
+      - name: Retest exact map cache, first and repeated switches
+        if: contains(github.event.head_commit.message, '[p42map]')
+        run: |
+          set -euo pipefail
+          export CARZON_HOME="$RUNNER_TEMP/carzon"
+          run() { timeout 300s xvfb-run -a -s '-screen 0 1440x900x24' "$CARZON_HOME/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy --path "$PWD/argent21" "$@"; }
+          mkdir -p build/p42-evidence
+          run --export-pack Android "$RUNNER_TEMP/p42-import.zip"
+          for api in GLES3 GLES2; do
+            mkdir -p "$RUNNER_TEMP/final-map-$api"
+            XDG_DATA_HOME="$RUNNER_TEMP/final-map-$api" P42_BASELINE=0 P42_MAP_OUT="$PWD/build/p42-evidence/P42-final-map-$api.json" run --resolution 1280x576 --video-driver "$api" --script res://tests/p42_map_compare.gd 2>&1 | tee "build/p42-evidence/final-map-$api.log"
+            if grep -E 'SCRIPT ERROR|SHADER ERROR|previously freed' "build/p42-evidence/final-map-$api.log"; then exit 1; fi
           done
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

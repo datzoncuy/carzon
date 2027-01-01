@@ -424,7 +424,7 @@ func configure(driver,tier):
 	lake.set_shader_param("rich",lit)
 	lake.set_shader_param("detail",[0.26,0.47,0.68,0.9,1.0][tier])
 	for mesh in casters:
-		if mesh: mesh.cast_shadow=GeometryInstance.SHADOW_CASTING_SETTING_DOUBLE_SIDED if lit else GeometryInstance.SHADOW_CASTING_SETTING_OFF
+		if is_instance_valid(mesh): mesh.cast_shadow=GeometryInstance.SHADOW_CASTING_SETTING_DOUBLE_SIDED if lit else GeometryInstance.SHADOW_CASTING_SETTING_OFF
 
 func _landmarks():
 	var cabins=B.new()
@@ -609,35 +609,37 @@ func map_ready(index):
 	if index==1: return is_instance_valid(port) and port.sectors.size()==32 and port_lighting.map_texture!=null
 	return is_instance_valid(vale) and vale.chunks.size()==32 and vale_lighting.map_texture!=null
 
+var vale_panel_base=[]
+const MAP_CACHE_LIMIT=134217728 # engine static bytes; conservative fallback, never preload all three maps
+func drop_extra(index):
+	var node=port if index==1 else vale
+	if not is_instance_valid(node): return
+	for caster in casters.duplicate():
+		if not is_instance_valid(caster) or node.is_a_parent_of(caster): casters.erase(caster)
+	if index==2:
+		for mat in panels.duplicate():
+			if not mat in vale_panel_base: panels.erase(mat)
+		vale_panel_base.clear()
+	remove_child(node)
+	node.queue_free()
+	if index==1:
+		port=null
+		port_lighting=LightField.new()
+	else:
+		vale=null
+		vale_lighting=LightField.new()
 func select_map(index,staged=false,observer=null,lo=.22,hi=.48):
 	if map_id==int(index) and map_ready(index): return
-	if index==1 and is_instance_valid(port) and not map_ready(1):
-		remove_child(port)
-		port.queue_free()
-		port=null
-		port_lighting=LightField.new()
-	if index==2 and is_instance_valid(vale) and not map_ready(2):
-		panels.erase(vale.field)
-		remove_child(vale)
-		vale.queue_free()
-		vale=null
-		vale_lighting=LightField.new()
+	if index==1 and is_instance_valid(port) and not map_ready(1): drop_extra(1)
+	if index==2 and is_instance_valid(vale) and not map_ready(2): drop_extra(2)
 	map_id=int(index)
 	city=map_id==1
-	# Base lake is shared. Keep at most the requested extra world, with a
-	# single recent extra retained only while inspecting Lake.
-	if staged and city and is_instance_valid(vale):
-		panels.erase(vale.field)
-		remove_child(vale)
-		vale.queue_free()
-		vale=null
-		vale_lighting=LightField.new()
-		yield(get_tree(),"idle_frame")
-	if staged and map_id==2 and is_instance_valid(port):
-		remove_child(port)
-		port.queue_free()
-		port=null
-		port_lighting=LightField.new()
+	# At most two requested extra worlds, one active; no speculative full-map
+	# startup. Keep previously visited maps warm under a bounded memory budget.
+	# On pressure release a noncurrent extra plus its caster/material registries.
+	if staged and Performance.get_monitor(Performance.MEMORY_STATIC)>MAP_CACHE_LIMIT:
+		if city and is_instance_valid(vale): drop_extra(2)
+		elif map_id==2 and is_instance_valid(port): drop_extra(1)
 		yield(get_tree(),"idle_frame")
 	if local_nodes.empty():
 		for child in get_children():
@@ -651,6 +653,7 @@ func select_map(index,staged=false,observer=null,lo=.22,hi=.48):
 		if work is GDScriptFunctionState: yield(work,"completed")
 		port_lighting.build(port.fixtures,650.0)
 	if map_id==2 and not vale:
+		vale_panel_base=panels.duplicate()
 		vale=preload("res://vale.gd").new()
 		add_child(vale)
 		vale.visible=false

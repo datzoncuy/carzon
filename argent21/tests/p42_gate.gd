@@ -21,10 +21,20 @@ func frame():
 	old_ms=now
 func snap(name):
 	var im=get_root().get_texture().get_data()
-	if not im or im.is_empty():check(false,"nonempty image "+name);return
+	if not im or im.is_empty():
+		check(false,"nonempty image "+name)
+		return
 	im.flip_y()
 	im.resize(960,432,Image.INTERPOLATE_BILINEAR)
 	im.convert(Image.FORMAT_RGB8)
+	var thumb=im.duplicate()
+	thumb.resize(16,8)
+	thumb.lock()
+	var high=0.0
+	for x in range(16):
+		for y in range(8):high=max(high,thumb.get_pixel(x,y).v)
+	thumb.unlock()
+	check(high>.08,"nonblack "+name)
 	check(im.save_png(out+"/"+name+".png")==OK,"actual screenshot "+name)
 	images+=1
 func wait_state(wanted,limit=90,record_prefix=""):
@@ -266,6 +276,7 @@ func run():
 		rows.append(boot.logo_summary)
 		rows.append(boot.summary)
 		snap("warm-garage")
+	check(images>=15,"actual screenshot inventory")
 	var f=File.new()
 	f.open(out+"/gate.json",File.WRITE)
 	f.store_string(JSON.print({"renderer":g.driver,"player":OS.has_feature("player_edition"),"developer":OS.has_feature("developer_edition"),"checks":checks,"failures":errors,"screenshots":images,"cycles":rows},"  "))

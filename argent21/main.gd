@@ -529,7 +529,9 @@ func change_option(key):
 	if key=="laps": o.laps=max(1,o.laps)
 	if key=="racers": o.racers=max(2,o.racers)
 	if key=="map" and not testing and qa=="":
-		request_transition("preview")
+		if valley.map_ready(o.map):
+			configure_preview()
+		else: request_transition("preview")
 	elif key in ["weather","climate","map"]: configure_preview()
 	if key=="fps": set_quality(cfg.quality)
 	if key=="control": tilt_zero=Input.get_accelerometer().x
