@@ -109,6 +109,7 @@ func run():
 	g.hud.update()
 	yield(capture("controller-modal",false),"completed")
 	g.hud.pad.handle_action(g.hud,"continue_edit")
+	g.hud.pad.tick(g.hud,.18)
 	g.hud.pad.handle_action(g.hud,"save")
 	g.open_garage()
 	g.command("photo")

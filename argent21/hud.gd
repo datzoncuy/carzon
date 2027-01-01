@@ -36,6 +36,8 @@ var width=1200.0
 var k=1.0
 var m=38.0
 var motion=1.0
+var last_surface=""
+var slide_offset=0.0
 var press_blend={}
 var info_age=.42
 var info_old=-1
@@ -48,6 +50,11 @@ func animate_menu():
 	actions.clear()
 
 func animate_tick(dt):
+	pad.tick(self,dt)
+	var signature="%s:%s:%s:%s:%s:%s:%s:%s:%s:%s"%[g.state,settings_tab,category,page,g.studio.gallery,g.studio.settings,g.studio.report_dialog,g.lab.advanced,pad.editing,g.photo.preview!=null]
+	if signature!=last_surface:
+		last_surface=signature
+		if not g.state in ["play","count","coast","inspect"] or g.studio.gallery or g.studio.settings: motion=0.0
 	motion=min(1.0,motion+min(dt,.1)*6.0)
 	for key in zones:
 		if actions.armed(key) and not press_blend.has(key): press_blend[key]=.35
@@ -114,12 +121,12 @@ func faded(c):
 	return c
 func slide_by(value):
 	dx=value
-	draw_set_transform(Vector2(dx,0),0,Vector2.ONE)
+	draw_set_transform(Vector2(dx+slide_offset,0),0,Vector2.ONE)
 
 func txt(x,y,s,size,col=MILK,bold=false,align=0):
 	var font=face(size,bold)
 	var length=font.get_string_size(s).x/2
-	draw_set_transform(Vector2(dx+x-align*length*.5,y),0,Vector2.ONE*.5)
+	draw_set_transform(Vector2(dx+slide_offset+x-align*length*.5,y),0,Vector2.ONE*.5)
 	draw_string(font,Vector2.ZERO,s,faded(col))
 	slide_by(dx)
 
@@ -216,6 +223,8 @@ func _draw():
 	if not g: return
 	zones.clear()
 	seams.clear()
+	slide_offset=0.0 if g.state in ["play","count","coast","inspect","photo"] or pad.editing else 9.0*(1.0-smoothstep(0,1,motion))
+	slide_by(0)
 	if g.studio.active():
 		g.studio.draw(self)
 		return

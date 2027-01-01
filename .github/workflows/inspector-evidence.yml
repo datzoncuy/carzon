@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   evidence:
-    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && contains(github.event.head_commit.message, '[visual]')
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && (contains(github.event.head_commit.message, '[visual]') || contains(github.event.head_commit.message, '[perf]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -20,6 +20,7 @@ jobs:
           echo "CARZON_HOME=$RUNNER_TEMP/carzon" >> "$GITHUB_ENV"
           CARZON_HOME="$RUNNER_TEMP/carzon" bash cloud/setup.sh --test-only
       - name: Actual viewport and interaction acceptance
+        if: contains(github.event.head_commit.message, '[visual]')
         run: |
           set -euo pipefail
           export CARZON_HOME="$RUNNER_TEMP/carzon"
@@ -35,17 +36,29 @@ jobs:
           run --resolution 1280x576 --video-driver GLES3 --script res://tests/p41_boot_evidence.gd 2>&1 | tee build/p41-evidence/runtime-boot.txt
           grep -F 'P41 BOOT FAILURES 0' build/p41-evidence/runtime-boot.txt
           if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' build/p41-evidence/runtime-boot.txt; then exit 1; fi
-      - name: Encode actual game frames (silent evidence)
+      - name: Matched P40 / P41 performance and UI gate
+        if: contains(github.event.head_commit.message, '[perf]')
         run: |
           set -euo pipefail
-          for map in 0 1 2; do
-            ffmpeg -hide_banner -loglevel error -framerate 12 -i "build/p41-evidence/GLES3/clip-$map/%03d.png" -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart "build/p41-evidence/GLES3/gameplay-$map.mp4"
-            test -s "build/p41-evidence/GLES3/gameplay-$map.mp4"
-            rm -r "build/p41-evidence/GLES3/clip-$map"
+          export CARZON_HOME="$RUNNER_TEMP/carzon"
+          run_at() { local project="$1"; shift; timeout 480s xvfb-run -a -s '-screen 0 1440x900x24' "$CARZON_HOME/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy --path "$project" "$@"; }
+          mkdir -p build/p41-evidence
+          work="$PWD/argent21"
+          output="$PWD/build/p41-evidence"
+          # Read-only exact old integration snapshot, disposable runner checkout.
+          git fetch --no-tags --depth=1 https://github.com/datzoncuy/carzon.git 85d2ddb439d48a3cc062c41b641333d0aebc63c2
+          git worktree add --detach "$RUNNER_TEMP/p40-baseline" FETCH_HEAD
+          old="$RUNNER_TEMP/p40-baseline/argent21"
+          cp "$work/tests/p41_perf.gd" "$old/tests/p41_perf.gd"
+          run_at "$old" --export-pack Android "$RUNNER_TEMP/p40-import.zip"
+          run_at "$work" --export-pack Android "$RUNNER_TEMP/p41-import.zip"
+          for api in GLES3 GLES2; do
+            P41_PERF_OUT="$output/P40-$api.json" run_at "$old" --resolution 960x432 --video-driver "$api" --script res://tests/p41_perf.gd | tee "$output/perf-P40-$api.txt"
+            P41_PERF_OUT="$output/P41-$api.json" run_at "$work" --resolution 960x432 --video-driver "$api" --script res://tests/p41_perf.gd | tee "$output/perf-P41-$api.txt"
+            run_at "$work" --resolution 1280x576 --video-driver "$api" --script res://tests/p41_ui_evidence.gd 2>&1 | tee "$output/ui-$api.txt"
+            grep -F 'P41 UI FAILURES 0' "$output/ui-$api.txt"
+            if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "$output/ui-$api.txt"; then exit 1; fi
           done
-          ffmpeg -hide_banner -loglevel error -framerate 12 -i build/p41-evidence/boot/%03d.png -c:v libx264 -pix_fmt yuv420p -crf 21 -movflags +faststart build/p41-evidence/startup.mp4
-          test -s build/p41-evidence/startup.mp4
-          rm -r build/p41-evidence/boot
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

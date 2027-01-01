@@ -19,6 +19,8 @@ var committed={}
 var modal=false
 var opacity_finger=null
 var modal_started=0
+var closing=""
+var close_age=0.0
 
 func mode_key(o):
 	return "%d-%d-%d"%[o.control,o.manual,o.wheel_side if o.control==1 else 0]
@@ -32,6 +34,7 @@ func begin(h):
 	committed=h.g.cfg.touch_layouts.get(mode,{}).duplicate(true)
 	draft=committed.duplicate(true)
 	modal=false
+	closing=""
 	opacity_finger=null
 	h.actions.clear()
 	h.held.clear()
@@ -166,10 +169,10 @@ func cancel_touches(h):
 	h.actions.clear()
 
 func request_exit(h):
+	if closing!="": return
 	cancel_touches(h)
 	if modal:
-		modal=false
-		warning=""
+		begin_close(h,"continue_edit")
 	elif dirty():
 		modal=true
 		modal_started=OS.get_ticks_msec()
@@ -177,15 +180,37 @@ func request_exit(h):
 	h.zones.clear()
 	h.update()
 
+func begin_close(h,key):
+	if closing!="": return
+	closing=key
+	close_age=0.0
+	cancel_touches(h)
+
+func tick(h,dt):
+	if closing=="": return
+	close_age=min(.18,close_age+dt)
+	if close_age<.18: return
+	var key=closing
+	closing=""
+	match key:
+		"discard": finish(h,false)
+		"continue_edit":
+			modal=false
+			warning=""
+		"save_exit":
+			finish(h,true)
+			if editing:
+				# Save failed: keep complete draft and reopen the same scrim.
+				modal=true
+				modal_started=OS.get_ticks_msec()
+	h.zones.clear()
+	h.update()
+
 func handle_action(h,key):
 	if modal:
-		match key:
-			"discard": finish(h,false)
-			"continue_edit":
-				modal=false
-				warning=""
-			"save_exit": finish(h,true)
+		if key in ["discard","continue_edit","save_exit"]: begin_close(h,key)
 		return
+
 	match key:
 		"smaller","larger":
 			var rect=areas[selected]
@@ -199,6 +224,7 @@ func handle_action(h,key):
 		"save": finish(h,true)
 
 func touch(h,id,p,pressed,drag):
+	if closing!="": return
 	var context="controller-modal" if modal else "controller"
 	if h.actions.captures.has(id):
 		var result=h.actions.consume(h,id,p,pressed,drag,context)
@@ -244,7 +270,7 @@ func toolbar(h):
 	h.button("restore",x-79,55,92,52,"RESET")
 	h.button("cancel",x+20,55,83,52,"BATAL")
 	h.button("save",x+110,55,97,52,"SIMPAN",true)
-	var r=Rect2(x-84,120,266,30)
+	var r=Rect2(x-84,120,244,30)
 	h.zones["opacity"]=r
 	h.txt(x-205,140,"OPASITAS",16,h.MILK)
 	h.txt(x+207,140,"%d%%"%round(opacity(selected,draft)*100),16,h.TEAL,false,2)
@@ -264,9 +290,11 @@ func draw_modal(h):
 	h.zones.clear()
 	h.seams.clear()
 	var fade=smoothstep(0,1,clamp((OS.get_ticks_msec()-modal_started)/180.0,0,1))
+	if closing!="": fade=1.0-smoothstep(0,.18,close_age)
 	h.box(-width,-600,width*3,1800,Color(.008,.017,.028,.78*fade))
 	var x=width*.5-276
 	var y=185+12*(1-fade)
+	h.draw_alpha=round(fade*40)/40.0
 	h.surface(x,y,552,230,h.INK,h.TEAL)
 	h.txt(x+24,y+38,"PERUBAHAN BELUM TERSIMPAN",28,h.MILK,true)
 	h.txt(x+24,y+72,"Perubahan kontrol belum tersimpan.",18,h.MUTE)
@@ -275,3 +303,4 @@ func draw_modal(h):
 	h.button("continue_edit",x+280,y+114,256,45,"LANJUTKAN PERUBAHAN")
 	h.button("save_exit",x+16,y+169,520,45,"SIMPAN DAN KELUAR",true)
 	if warning!="": h.txt(width*.5,y+251,warning,18,h.FIRE,false,1)
+	h.draw_alpha=1.0
