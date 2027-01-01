@@ -73,17 +73,18 @@ func _tuft(b,p,scale,tall):
 	var shade=sin(p.x*.13+p.z*.37)+.45*cos(p.z*.29-p.x*.37)
 	var c=Color("83a448").linear_interpolate(Color("cfb961"),smoothstep(.15,1.52,shade))
 	c=c.darkened(rng.randf_range(.03,.22))
-	var spin=rng.randf_range(.0,PI)
-	for n in range(2 if tall else 1):
-		var axis=Vector3(cos(spin),0,sin(spin))*scale*rng.randf_range(1.08,1.70)
-		var tip=UP*scale*rng.randf_range(.56,.91)
+	var spin=rng.randf_range(.0,TAU)
+	# Small intersecting fans with irregular radii, never two long almost
+	# parallel strips. Each blade-card foot follows the real terrain.
+	for n in range(3 if tall else 2):
+		var axis=Vector3(cos(spin),0,sin(spin))*scale*rng.randf_range(.31,.62)
+		var tip=UP*scale*rng.randf_range(.27,.57)
 		var a=p+axis
 		var e=p-axis
-		a.y=land.surface(a)-.13
-		e.y=land.surface(e)-.13
-		b.quad(a+tip,e+tip,e,a,c)
-		p+=axis.cross(UP)*.62
-		spin+=PI*(.075+.096*sin(p.x*2.1+p.z))
+		a.y=land.surface(a)-.07
+		e.y=land.surface(e)-.07
+		b.quad(a+tip-axis*.18,e+tip+axis*.18,e,a,c.darkened(.06*n))
+		spin+=rng.randf_range(.83,1.38)
 
 func _cluster(b,p,big):
 	count[2]+=1
@@ -155,6 +156,40 @@ func pasture(i,side,rocks,trees,grass):
 		_cluster(trees,root+out*rng.randf_range(31,68),true)
 		land.rng.state=tree_seed
 	rng=old
+
+# Small deterministic clusters outside the verge and water. The main
+# road/terrain generator remains unchanged. Bound density to one group
+# per few stations and use its existing detail chunk/LOD.
+func field_detail(i,side,rocks,trees,grass):
+	if side==1 and i>=633 and i<=654 and i%3==0:
+		var foot=land.R.pts[i]+land.R.axes[i]*19
+		foot.y=land.surface(foot)
+		var end=land.R.pts[min(654,i+3)]+land.R.axes[min(654,i+3)]*19
+		end.y=land.surface(end)
+		rocks.box(foot+UP*.34,Vector3(.09,.47,.09),Color("6f5137"))
+		for y in [.31,.67]:
+			rocks.quad(foot+UP*y,end+UP*y,end+UP*(y+.09),foot+UP*(y+.09),Color("8f6d4a"))
+	if i%9!=0: return
+	var origin=land.R.pts[i]
+	var axis=land.R.axes[i]*side
+	var tangent=Vector3(-axis.z,0,axis.x)
+	var zone=.5+.5*sin(i*.021+side*1.8)
+	var saved=rng
+	rng=patch_rng
+	var centre=origin+axis*rng.randf_range(17,57)+tangent*rng.randf_range(-5,5)
+	if abs(land.R.lateral(centre))<13 or land.village.reserved(centre,14) or near_water(centre):
+		rng=saved
+		return
+	for j in range(2+int(zone*4)):
+		var p=centre+tangent*rng.randf_range(-5,5)+axis*rng.randf_range(-4,4)
+		if abs(land.R.lateral(p))<11 or land.village.reserved(p,11) or near_water(p): continue
+		p.y=land.surface(p)-.13
+		var r=rng.randf_range(.36,1.18)*(1.35 if j==0 else .8)
+		if j<2 and zone>.30: _stone(rocks,p,r,r*rng.randf_range(.5,1.25))
+		_tuft(grass,p+axis*1.7,rng.randf_range(.9,1.6),true)
+	if zone>.77 and i%27==0 and not land.village.reserved(centre,25):
+		_cluster(trees,centre,false)
+	rng=saved
 
 func _bend(t):
 	var sweep=smoothstep(12.0,90.0,abs(t))

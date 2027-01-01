@@ -1,7 +1,7 @@
-name: Inspector evidence
+name: Phase 4.1 renderer evidence
 on:
   push:
-    branches: [phase-3.4-visual-fidelity]
+    branches: [phase-4.1-hybrid-production]
 permissions:
   contents: read
 jobs:
@@ -24,36 +24,18 @@ jobs:
           set -euo pipefail
           export CARZON_HOME="$RUNNER_TEMP/carzon"
           run() { timeout 480s xvfb-run -a -s '-screen 0 1440x900x24' "$CARZON_HOME/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy --path "$PWD/argent21" "$@"; }
-          run --editor --quit
-          mkdir -p build/p34-evidence
+          mkdir -p build
+          run --export-pack Android "$PWD/build/p41-import.zip"
+          mkdir -p build/p41-evidence
           for api in GLES3 GLES2; do
-            run --resolution 2000x900 --video-driver "$api" --script res://tests/p34_evidence.gd 2>&1 | tee "build/p34-evidence/runtime-$api.txt"
-            grep -F 'P34 EVIDENCE FAILURES 0' "build/p34-evidence/runtime-$api.txt"
-            if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "build/p34-evidence/runtime-$api.txt"; then exit 1; fi
+            run --resolution 2000x900 --video-driver "$api" --script res://tests/p41_evidence.gd 2>&1 | tee "build/p41-evidence/runtime-$api.txt"
+            grep -F 'P41 EVIDENCE FAILURES 0' "build/p41-evidence/runtime-$api.txt"
+            if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "build/p41-evidence/runtime-$api.txt"; then exit 1; fi
           done
-          python3 - <<'PYTEST'
-          import json,zipfile,hashlib,pathlib
-          archive=pathlib.Path('build/p34-report-check.zip')
-          with zipfile.ZipFile(archive) as z:
-              m=json.loads(z.read('manifest.json'))
-              assert z.testzip() is None and len(z.namelist())==116 and m['total_reports']==38 and m['total_files']==116
-              assert len(set(m['report_ids']))==38
-              for e in m['files']:
-                  assert hashlib.sha256(z.read(e['path'])).hexdigest()==e['sha256']
-              for rid in m['report_ids']:
-                  p='reports/'+rid+'/'
-                  d=json.loads(z.read(p+'report.json'))
-                  assert d['report_id']==rid and d['owner_description'].startswith('P34 actual QA capture ')
-                  assert d['owner_description'].encode() in z.read(p+'report.txt')
-                  assert z.read(p+'screenshot.png').startswith(b'\x89PNG')
-              proof={'total_reports':38,'total_files':116,'archive_bytes':archive.stat().st_size,'archive_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'crc':'PASS','member_sha':'PASS','original_report_count':38}
-              pathlib.Path('build/p34-evidence/evidence-zip-check.json').write_text(json.dumps(proof,indent=2))
-          print('P34 ACTUAL 38 REPORT ZIP PASS')
-          PYTEST
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: CARZON-P34-EVIDENCE-${{ github.sha }}
+          name: CARZON-P41-EVIDENCE-${{ github.sha }}
           if-no-files-found: warn
           retention-days: 1
-          path: build/p34-evidence/
+          path: build/p41-evidence/

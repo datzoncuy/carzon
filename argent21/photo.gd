@@ -15,8 +15,21 @@ var path=""
 var pending=false
 var generation=0
 var previous_msaa=0
+var transition=1.0
+var exiting=false
+var source_eye=Vector3.ZERO
+var source_aim=Vector3.ZERO
+var source_fov=35.0
+
+func begin_transition(g,leave=false):
+	transition=0.0
+	exiting=leave
+	source_eye=g.camera.translation
+	source_aim=source_eye-g.camera.transform.basis.z*7.25
+	source_fov=g.camera.fov
 
 func open(g):
+	begin_transition(g)
 	clear()
 	yaw=g.orb.turn-.81-.16*sin(g.orbit*.41)
 	pitch=.21
@@ -28,7 +41,7 @@ func open(g):
 	# for the photo session only, restoring the actual previous AA on exit.
 	if g.driver=="GLES2": g.world.msaa=Viewport.MSAA_DISABLED
 	g.change("photo")
-	g.refresh(1)
+	g.refresh(0)
 
 func clear():
 	generation+=1
@@ -53,6 +66,11 @@ func camera(g,v):
 
 func touch(h,id,p,pressed,drag):
 	if not picture and not pending and h.faders.touch(h,id,p,pressed,drag): return
+	var context="photo:"+str(preview!=null)+":"+str(pending)
+	if h.actions.captures.has(id):
+		var result=h.actions.consume(h,id,p,pressed,drag,context)
+		if result[1]!="": action(h.g,result[1])
+		return
 	if not pressed:
 		if finger==id: finger=-99
 		return
@@ -69,8 +87,7 @@ func touch(h,id,p,pressed,drag):
 		return
 	for key in h.zones:
 		if h.zones[key].has_point(p):
-			h.pulse(key)
-			action(h.g,key)
+			h.actions.consume(h,id,p,pressed,drag,context)
 			return
 	if not picture and not pending and finger==-99:
 		origin=p
@@ -78,6 +95,7 @@ func touch(h,id,p,pressed,drag):
 
 func action(g,key):
 	if key=="back":
+		begin_transition(g,true)
 		clear()
 		g.world.msaa=previous_msaa
 		g.change("garage")

@@ -15,6 +15,10 @@ var selected="gas"
 var finger=null
 var offset=Vector2.ZERO
 var warning=""
+var committed={}
+var modal=false
+var opacity_finger=null
+var modal_started=0
 
 func mode_key(o):
 	return "%d-%d-%d"%[o.control,o.manual,o.wheel_side if o.control==1 else 0]
@@ -25,7 +29,11 @@ func begin(h):
 	warning=""
 	selected="gas"
 	mode=mode_key(h.g.cfg.options)
-	draft=h.g.cfg.touch_layouts.get(mode,{}).duplicate()
+	committed=h.g.cfg.touch_layouts.get(mode,{}).duplicate(true)
+	draft=committed.duplicate(true)
+	modal=false
+	opacity_finger=null
+	h.actions.clear()
 	h.held.clear()
 	h.zones.clear()
 	build(h,draft)
@@ -34,12 +42,13 @@ func finish(h,save):
 	var g=h.g
 	if save:
 		var previous=g.cfg.touch_layouts.duplicate()
-		g.cfg.touch_layouts[mode]=draft.duplicate()
+		g.cfg.touch_layouts[mode]=draft.duplicate(true)
 		if not g.testing and not g.cfg.store():
 			g.cfg.touch_layouts=previous
 			warning="GAGAL MENYIMPAN"
 			return
-	finger=null
+	cancel_touches(h)
+	modal=false
 	editing=false
 	mode=""
 	draft.clear()
@@ -76,7 +85,7 @@ func build(h,source):
 		defaults.down=Rect2(w-222,268,103,66)
 		defaults.up=Rect2(w-103,268,103,66)
 	# Reserve race information, editor toolbar, speed and the forward sightline.
-	reserved=[Rect2(0,0,x+199,219),Rect2(width/2-224,0,448,150),
+	reserved=[Rect2(0,0,x+199,219),Rect2(width/2-224,0,448,201),
 		Rect2(width/2-112,455,224,145),Rect2(width/2-124,151,248,245)]
 	areas=defaults.duplicate()
 	if not source is Dictionary: return
@@ -120,37 +129,114 @@ func move_selected(center,amount):
 	warning=""
 	areas[selected]=rect
 	var c=rect.position+rect.size*.5
-	draft[selected]=Vector3(c.x/width,c.y/600,amount)
+	var value=Vector3(c.x/width,c.y/600,amount)
+	if rect==defaults[selected] and not committed.has(selected): draft.erase(selected)
+	else: draft[selected]=value
+
+func opacity(key,source):
+	var opts=source.get("__opacity",{})
+	if not opts is Dictionary: return 1.0
+	var value=opts.get(key,100)
+	if not (value is int or value is float): return 1.0
+	return clamp(float(value),15,100)/100.0
+
+func set_opacity(value):
+	var opts=draft.get("__opacity",{}).duplicate()
+	var percent=int(round(clamp(value,15,100)))
+	if percent==100: opts.erase(selected)
+	else: opts[selected]=percent
+	if opts.empty(): draft.erase("__opacity")
+	else: draft["__opacity"]=opts
+
+func same(a,b):
+	if typeof(a)!=typeof(b): return false
+	if a is Dictionary:
+		if a.size()!=b.size(): return false
+		for key in a:
+			if not b.has(key) or not same(a[key],b[key]): return false
+		return true
+	return a==b
+
+func dirty():
+	return not same(draft,committed)
+
+func cancel_touches(h):
+	finger=null
+	opacity_finger=null
+	h.actions.clear()
+
+func request_exit(h):
+	cancel_touches(h)
+	if modal:
+		modal=false
+		warning=""
+	elif dirty():
+		modal=true
+		modal_started=OS.get_ticks_msec()
+	else: finish(h,false)
+	h.zones.clear()
+	h.update()
+
+func handle_action(h,key):
+	if modal:
+		match key:
+			"discard": finish(h,false)
+			"continue_edit":
+				modal=false
+				warning=""
+			"save_exit": finish(h,true)
+		return
+	match key:
+		"smaller","larger":
+			var rect=areas[selected]
+			var scale=clamp(scale_for(selected)+(.1 if key=="larger" else -.1),MIN_SCALE,MAX_SCALE)
+			move_selected(rect.position+rect.size*.5,scale)
+		"restore":
+			draft.clear()
+			build(h,draft)
+			warning=""
+		"cancel": request_exit(h)
+		"save": finish(h,true)
 
 func touch(h,id,p,pressed,drag):
+	var context="controller-modal" if modal else "controller"
+	if h.actions.captures.has(id):
+		var result=h.actions.consume(h,id,p,pressed,drag,context)
+		if result[1]!="": handle_action(h,result[1])
+		return
+	if modal:
+		h.actions.consume(h,id,p,pressed,drag,context)
+		return
+	if opacity_finger!=null:
+		if typeof(opacity_finger)!=typeof(id) or opacity_finger!=id: return
+		if not pressed: opacity_finger=null
+		elif h.zones.has("opacity"):
+			var r=h.zones.opacity
+			set_opacity(lerp(15.0,100.0,clamp((p.x-r.position.x-12)/(r.size.x-24),0,1)))
+		return
 	if finger!=null:
 		if typeof(finger)!=typeof(id) or finger!=id: return
 		if not pressed: finger=null
 		elif drag: move_selected(p+offset,scale_for(selected))
 		return
 	if not pressed or drag: return
-	for key in h.zones:
-		if not h.zones[key].has_point(p): continue
-		if key in areas:
-			finger=id
-			selected=key
-			warning=""
-			offset=areas[key].position+areas[key].size*.5-p
-		elif key in ["smaller","larger"]:
-			var rect=areas[selected]
-			var scale=clamp(scale_for(selected)+(.1 if key=="larger" else -.1),MIN_SCALE,MAX_SCALE)
-			move_selected(rect.position+rect.size*.5,scale)
-		elif key=="restore":
-			draft.clear()
-			build(h,draft)
-			warning=""
-		elif key in ["save","cancel"]:
-			finish(h,key=="save")
+	if h.zones.has("opacity") and h.zones.opacity.has_point(p):
+		opacity_finger=id
+		var r=h.zones.opacity
+		set_opacity(lerp(15.0,100.0,clamp((p.x-r.position.x-12)/(r.size.x-24),0,1)))
 		return
+	for key in areas:
+		if not areas[key].has_point(p): continue
+		finger=id
+		selected=key
+		warning=""
+		offset=areas[key].position+areas[key].size*.5-p
+		return
+	h.actions.consume(h,id,p,pressed,drag,context,areas.keys()+["opacity"])
 
 func toolbar(h):
 	var x=width*.5
-	h.surface(x-220,12,440,125,h.INK)
+	h.surface(x-220,12,440,175,h.INK)
 	h.txt(x-206,42,"KONTROL   /   "+h.g.CONTROLS[h.g.cfg.options.control],17,h.MUTE)
 	h.txt(x+206,42,NAMES[selected]+"     %d%%"%round(scale_for(selected)*100),18,h.TEAL,false,2)
 	h.button("smaller",x-207,55,57,52,"−",false,true)
@@ -158,4 +244,34 @@ func toolbar(h):
 	h.button("restore",x-79,55,92,52,"RESET")
 	h.button("cancel",x+20,55,83,52,"BATAL")
 	h.button("save",x+110,55,97,52,"SIMPAN",true)
-	h.txt(x,128,warning if warning!="" else "Seret tombol untuk memindahkan",16,h.FIRE if warning!="" else h.MUTE,false,1)
+	var r=Rect2(x-84,120,266,30)
+	h.zones["opacity"]=r
+	h.txt(x-205,140,"OPASITAS",16,h.MILK)
+	h.txt(x+207,140,"%d%%"%round(opacity(selected,draft)*100),16,h.TEAL,false,2)
+	var left=r.position.x+12
+	var length=r.size.x-24
+	var pos=left+length*inverse_lerp(.15,1.0,opacity(selected,draft))
+	for i in range(21):
+		h.box(left+length*i/20.0,126,1,5 if i%5==0 else 3,h.MUTE)
+	h.box(left,134,length,5,h.GLASS)
+	h.box(left,134,pos-left,5,h.TEAL)
+	h.surface(pos-10,124,20,24,h.TEAL,h.INK)
+	for i in [-1,0,1]: h.box(pos+i*4-1,130,1.5,12,h.INK)
+	h.txt(x,175,warning if warning!="" else "Seret tombol untuk memindahkan",16,h.FIRE if warning!="" else h.MUTE,false,1)
+	if modal: draw_modal(h)
+
+func draw_modal(h):
+	h.zones.clear()
+	h.seams.clear()
+	var fade=smoothstep(0,1,clamp((OS.get_ticks_msec()-modal_started)/180.0,0,1))
+	h.box(-width,-600,width*3,1800,Color(.008,.017,.028,.78*fade))
+	var x=width*.5-276
+	var y=185+12*(1-fade)
+	h.surface(x,y,552,230,h.INK,h.TEAL)
+	h.txt(x+24,y+38,"PERUBAHAN BELUM TERSIMPAN",28,h.MILK,true)
+	h.txt(x+24,y+72,"Perubahan kontrol belum tersimpan.",18,h.MUTE)
+	h.txt(x+24,y+96,"Keluar tanpa menyimpan akan membatalkan perubahan.",18,h.MUTE)
+	h.button("discard",x+16,y+114,254,45,"TETAP KELUAR")
+	h.button("continue_edit",x+280,y+114,256,45,"LANJUTKAN PERUBAHAN")
+	h.button("save_exit",x+16,y+169,520,45,"SIMPAN DAN KELUAR",true)
+	if warning!="": h.txt(width*.5,y+251,warning,18,h.FIRE,false,1)

@@ -332,6 +332,63 @@ func _garden(site,shrubs):
 		tree.y=land.surface(tree)-.34
 		land._tree(shrubs,tree,5.12+sin(tree.z)*1.53,0,true)
 
+# Low, purposeful yard details respecting the house footprint and road.
+# Barns receive hay rolls; domestic yards have varied wood stacks,
+# benches and boundary plantings. Every support is terrain-aligned.
+func _yard_detail(site,i,shrubs):
+	var root=site[0]
+	var z=site[1]
+	var x=UP.cross(z)
+	var spec=SHAPES[site[2]]
+	var rng=RandomNumberGenerator.new()
+	rng.seed=77139+i*571
+	for side in [-1,1]:
+		var start=root+x*side*(spec[0]+2.4)-z*(spec[1]+1.8)
+		for j in range(4):
+			var p=start-z*j*2.0
+			if abs(R.lateral(p))<10 or land.garden.near_water(p): continue
+			p.y=land.surface(p)
+			var q=p-z*1.85
+			q.y=land.surface(q)
+			_beam(p-UP*.17,p+UP*.92,.073,OAK)
+			if j<3:
+				_beam(p+UP*.72,q+UP*.72,.043,OAK)
+				_beam(p+UP*.39,q+UP*.39,.04,OAK.darkened(.13))
+		for j in range(3):
+			var p=root+x*side*(spec[0]+rng.randf_range(3.4,6.8))-z*rng.randf_range(0,4)
+			if abs(R.lateral(p))<11 or land.garden.near_water(p): continue
+			p.y=land.surface(p)-.14
+			land._tree(shrubs,p,rng.randf_range(.85,2.45),[0,1,2][(i+j)%3],false)
+	# Add an agricultural cluster beyond the side wall without touching
+	# any other building or the race lane.
+	if site[2]==3:
+		for j in range(7):
+			var p=root-z*rng.randf_range(9,26)+x*rng.randf_range(-15,15)
+			if abs(R.lateral(p))<12 or land.garden.near_water(p) or reserved(p,8): continue
+			p.y=land.surface(p)
+			_hay_roll(p,x.rotated(UP,rng.randf_range(-.35,.35)),rng.randf_range(.64,.94))
+	else:
+		var p=root+x*(spec[0]+1.45)-z*.6
+		if abs(R.lateral(p))>10 and not land.garden.near_water(p):
+			p.y=land.surface(p)
+			for j in range(3):
+				trim.box(p+UP*(.12+j*.24),Vector3(.63,.116,.40),Color("93613c").darkened(j*.06))
+			trim.box(p+UP*.88,Vector3(.71,.07,.48),Color("55443a"))
+
+func _hay_roll(p,axis,r):
+	var tangent=axis.cross(UP).normalized()
+	var half=r*.75
+	var c=p+UP*(r-.05)
+	for i in range(12):
+		var a=TAU*i/12.0
+		var b=TAU*(i+1)/12.0
+		var u=(UP*cos(a)+tangent*sin(a))*r
+		var v=(UP*cos(b)+tangent*sin(b))*r
+		var tone=Color("d4b56c").darkened(.075*(i%3))
+		trim.quad(c+u-axis*half,c+u+axis*half,c+v+axis*half,c+v-axis*half,tone)
+		for side in [-1,1]:
+			trim.panel(c+axis*half*side,c+u+axis*half*side,c+v+axis*half*side,c+v+axis*half*side,tone.darkened(.1))
+
 func build(world):
 	var groups={}
 	for i in range(sites.size()):
@@ -344,6 +401,7 @@ func build(world):
 		glass=groups[idx][2]
 		_house(s)
 		if not s[2] in [3,6]: _garden(s,groups[idx][4])
+		_yard_detail(s,i,groups[idx][4])
 		# Entry path to front gate. No path crosses the guardrail.
 		var front=footprint[i]-s[1]*2.72
 		_walk(lane,front,front+s[1]*1.91,footprint[i]+s[1]*1.03,1.04)

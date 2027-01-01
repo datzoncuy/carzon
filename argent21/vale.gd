@@ -13,6 +13,7 @@ const SEA=Color("31e1be")
 const BRIDGE=256
 var garden=preload("res://vale_garden.gd").new()
 var village=preload("res://vale_village.gd").new()
+var herd=preload("res://vale_herd.gd").new()
 var fixtures=[]
 var chunks=[]
 var gates=[]
@@ -46,6 +47,7 @@ func build(world):
 	_bridge(world)
 	garden.build_creek(world)
 	village.build(world)
+	herd.build(self)
 	heights.clear()
 	dyes.clear()
 	normals.clear()
@@ -53,6 +55,7 @@ func build(world):
 	village.land=null
 
 func update_lod(eye,tier):
+	herd.tick(eye,tier)
 	if tier==preset and previous.distance_squared_to(eye)<4: return
 	previous=eye
 	if tier!=preset: garden.meadow.set_shader_param("extent",66.0+tier*17.0)
@@ -246,6 +249,7 @@ func _sector(start,world):
 			if i%128==0: continue
 			garden.fringe(i,side,blades,trees,under,straw)
 			garden.pasture(i,side,blades,trees,straw)
+			garden.field_detail(i,side,blades,under,straw)
 			if village.near_lane(i,side): continue
 			var bend=(R.axes[(i+8)%R.N]-R.axes[i]).dot(Vector3(x.z,0,-x.x))
 			if i%5==0 and bend>.20: _arrow(rail,c,x,side)
@@ -358,5 +362,11 @@ func _bridge(world):
 			var a=creek+offset+across*9*side
 			var b=a+across*side*10
 			masonry.quad(a+UP*.15,b+UP*.15,b-UP*5.7,a-UP*5.7,Color("89775d"))
-			masonry.quad(a,a-offset,a-offset-UP*5.7,a-UP*5.7,Color("655a4f"))
+			# The return spans from the parapet towards the deck centre.
+			# A level creek-height top can cut through the sloping ribbon.
+			var inner=a-offset
+			var outer=a
+			inner.y=min(inner.y,R.floor_at(inner)-.36)
+			outer.y=min(outer.y,R.floor_at(outer)-.36)
+			masonry.quad(outer,inner,inner-UP*5.7,outer-UP*5.7,Color("655a4f"))
 	masonry.emit(self,world.winter_materials[world.flat])

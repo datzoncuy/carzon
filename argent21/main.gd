@@ -187,6 +187,7 @@ func update_dust(dt):
 	effects.render(dt,race,cars,camera,cfg.daytime==3)
 
 func change(next):
+	hud.actions.clear()
 	hud.faders.clear(self)
 	if next in ["pause","options"]: hud.settings_tab=3 if next=="pause" else 0
 	var launch=(state=="count" and next=="play") or (state in ["play","coast"] and next in ["coast","results"])
@@ -330,7 +331,7 @@ func command(key):
 		return
 	if state in ["coast","results"] and not key in ["garage","restart","pause"]: return
 	if hud.pad.editing:
-		if key=="back": hud.pad.finish(hud,false)
+		if key=="back": hud.pad.request_exit(hud)
 		return
 	if key=="controller" and state in ["options","pause"]:
 		hud.pad.begin(hud)
@@ -438,7 +439,8 @@ func _notification(what):
 		carousel.finish(self)
 		photo.finger=-99
 		sounds.suspend()
-		hud.pad.finger=null
+		hud.pad.cancel_touches(hud)
+		hud.actions.clear()
 		hud.faders.flush(self)
 		orb.finger=-99
 		if recording: finish_film(true)
@@ -712,6 +714,12 @@ func refresh(dt):
 		eye=pose[0]
 		target=pose[1]
 		fov=pose[2]
+	if photo.transition<1.0 and (state=="photo" or (state=="garage" and photo.exiting)):
+		photo.transition=min(1.0,photo.transition+dt*3.5)
+		var t=smoothstep(0,1,photo.transition)
+		eye=photo.source_eye.linear_interpolate(eye,t)
+		target=photo.source_aim.linear_interpolate(target,t)
+		fov=lerp(photo.source_fov,float(fov),t)
 	camera.translation=eye if snap else camera.translation.linear_interpolate(eye,1.0-exp(-dt*18.0))
 	if race.port and free and not garage and not shop.locked() and mode==0:
 		camera.translation=R.PLAN.garage_eye(v.pos,camera.translation)

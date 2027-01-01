@@ -159,6 +159,7 @@ func world_update():
 		g.valley.port.update(eye,quality,0,true,g.valley.tint,hour,true)
 		for gate in g.valley.port.gates: gate.visible=false
 func release_controls():
+	g.hud.actions.clear()
 	g.hud.faders.flush(g)
 	fingers.clear()
 	touch_positions.clear()
@@ -481,6 +482,11 @@ func joystick(p,center):
 	return Vector2.ZERO if mag<.14 else v.normalized()*((mag-.14)/.86)
 func touch(id,p,pressed,drag=false):
 	if settings and g.hud.faders.touch(g.hud,id,p,pressed,drag): return
+	var context="studio:%s:%s:%s:%s:%s"%[g.state,gallery,report_dialog,settings,hud_hidden]
+	if g.hud.actions.captures.has(id):
+		var result=g.hud.actions.consume(g.hud,id,p,pressed,drag,context)
+		if result[1]!="": command(result[1])
+		return
 	if not pressed:
 		var old=fingers.get(id,"")
 		fingers.erase(id)
@@ -505,9 +511,8 @@ func touch(id,p,pressed,drag=false):
 			return
 	for z in g.hud.zones:
 		if not g.hud.zones[z].has_point(p): continue
-		g.hud.pulse(z)
 		if z in ["ascend","descend"]: fingers[id]=z
-		else: command(z)
+		else: g.hud.actions.consume(g.hud,id,p,pressed,drag,context,["ascend","descend"])
 		return
 	if g.state=="inspect" and not (gallery or report_dialog or settings or hud_hidden) and not fingers.values().has("look"):
 		fingers[id]="look"

@@ -25,6 +25,8 @@ var settings_tab=0
 var pressed_action=""
 var pressed_until=0
 var held={}
+var actions=preload("res://action_press.gd").new()
+const CONTINUOUS=["wheel","left","right","gas","brake","drift"]
 var pad=preload("res://touch_layout.gd").new()
 var route=preload("res://route_hud.gd").new()
 var category="paint"
@@ -66,6 +68,10 @@ func face(size,bold):
 	return fonts[key]
 
 var dx=0.0
+var draw_alpha=1.0
+func faded(c):
+	c.a*=draw_alpha
+	return c
 func slide_by(value):
 	dx=value
 	draw_set_transform(Vector2(dx,0),0,Vector2.ONE)
@@ -74,11 +80,11 @@ func txt(x,y,s,size,col=MILK,bold=false,align=0):
 	var font=face(size,bold)
 	var length=font.get_string_size(s).x/2
 	draw_set_transform(Vector2(dx+x-align*length*.5,y),0,Vector2.ONE*.5)
-	draw_string(font,Vector2.ZERO,s,col)
+	draw_string(font,Vector2.ZERO,s,faded(col))
 	slide_by(dx)
 
 func box(x,y,w,h,color):
-	draw_rect(Rect2(x,y,w,h),color)
+	draw_rect(Rect2(x,y,w,h),faded(color))
 
 func panel(x,y,w,h,color,cut=10.0):
 	draw_colored_polygon(PoolVector2Array([Vector2(x+cut,y),Vector2(x+w,y),Vector2(x+w-cut,y+h),Vector2(x,y+h)]),color)
@@ -96,7 +102,7 @@ func style(color,edge):
 	return styles[color][edge]
 
 func surface(x,y,w,h,color=FOG,edge=SOFT):
-	draw_style_box(style(color,edge),Rect2(x,y,w,h))
+	draw_style_box(style(faded(color),faded(edge)),Rect2(x,y,w,h))
 
 func pulse(action):
 	pressed_action=action
@@ -104,7 +110,7 @@ func pulse(action):
 	update()
 
 func down(action):
-	return (pressed_action==action and OS.get_ticks_msec()<pressed_until) or action in held.values()
+	return (pressed_action==action and OS.get_ticks_msec()<pressed_until) or action in held.values() or actions.armed(action)
 
 func label_at(x,y,w,h,label,color,big=false):
 	var size=26 if big else 17
@@ -118,7 +124,6 @@ func button(action,x,y,w,h,label,active=false,big=false,enabled=true):
 	var fill=ACTIVE if pressed else TEAL if on else TILE if enabled else MUTED_TILE
 	surface(x,y,w,h,fill,TEAL if on else SOFT)
 	label_at(x,y,w,h,label,INK if on else MILK if enabled else MUTE,big)
-	if pressed: box(x+4,y+h-5,w-8,2,INK)
 
 # Adjacent buttons share the same sloping boundary. Store midpoint
 # rectangles for accessibility/layout and resolve real taps along the seam.
@@ -179,6 +184,12 @@ func _draw():
 	if g.shop.locked() and g.state=="play": return
 	match g.state:
 		"garage":
+			if g.photo.exiting and g.photo.transition<1:
+				slide_by(-width*(1-smoothstep(0,1,g.photo.transition)))
+				garage()
+				slide_by(0)
+				zones.clear()
+				return
 			if g.orb.mix_in<1:
 				slide_by(-width*smoothstep(0,1,g.orb.mix_in))
 				garage()
@@ -186,7 +197,18 @@ func _draw():
 			if g.orb.mix_in>0 or g.orb.full:
 				zones.clear()
 				if g.orb.full: g.orb.controls(self)
-		"photo": g.photo.draw_ui(self)
+		"photo":
+			if g.photo.transition<1:
+				slide_by(-width*smoothstep(0,1,g.photo.transition))
+				garage()
+				slide_by(0)
+				zones.clear()
+				seams.clear()
+				slide_by(width*(1-smoothstep(0,1,g.photo.transition)))
+				g.photo.draw_ui(self)
+				slide_by(0)
+				zones.clear()
+			else: g.photo.draw_ui(self)
 		"setup": setup()
 		"custom":
 			var slide=(m+280)*(1-smoothstep(0,1,g.shop.panel)) if g.shop.editing() else 0
@@ -461,40 +483,47 @@ func drive_button(key,rect):
 	var p=rect.position
 	var size=rect.size
 	var c=p+size*.5
-	var on=held.values().has(key) or (pad.editing and key==pad.selected)
+	var on=held.values().has(key)
+	var source=pad.draft if pad.editing else g.cfg.touch_layouts.get(pad.mode,{})
+	draw_alpha=pad.opacity(key,source)
 	var ink=INK if on else MILK
 	var accent=INK if on else TEAL
 	var d=min(size.x,size.y)
 	zones[key]=rect
 	if key=="wheel":
-		draw_circle(c,d*.49,GLASS)
-		draw_arc(c,d*.44,0,TAU,48,TEAL if on else MILK,6,true)
-		for j in range(3): draw_line(c,c+Vector2.DOWN.rotated(-g.wheel_input*1.6+j*TAU/3)*d*.44,MILK,7,true)
-		draw_circle(c,d*.09,TEAL)
+		draw_circle(c,d*.49,faded(GLASS))
+		draw_arc(c,d*.44,0,TAU,48,faded(TEAL if on else MILK),6,true)
+		for j in range(3): draw_line(c,c+Vector2.DOWN.rotated(-g.wheel_input*1.6+j*TAU/3)*d*.44,faded(MILK),7,true)
+		draw_circle(c,d*.09,faded(TEAL))
+		draw_alpha=1.0
+		if pad.editing and key==pad.selected: draw_rect(rect.grow(2),TEAL,false,1)
 		return
 	surface(p.x,p.y,size.x,size.y,TEAL if on else GLASS,MILK if on else SOFT)
 	match key:
-		"left","right": chevron(c,1 if key=="right" else -1,d*.18,ink,d*.055)
+		"left","right": chevron(c,1 if key=="right" else -1,d*.18,faded(ink),d*.055)
 		"gas","brake":
 			var gas=key=="gas"
 			var y=c.y-size.y*.08
 			for i in range(2):
 				var point=Vector2(c.x,y-i*d*.14)
 				if gas:
-					for sign_x in [-1,1]: draw_line(point,point+Vector2(sign_x*d*.14,d*.09),accent,4,true)
-				else: draw_line(point-Vector2(d*.13,0),point+Vector2(d*.13,0),INK if on else FIRE,4,true)
+					for sign_x in [-1,1]: draw_line(point,point+Vector2(sign_x*d*.14,d*.09),faded(accent),4,true)
+				else: draw_line(point-Vector2(d*.13,0),point+Vector2(d*.13,0),faded(INK if on else FIRE),4,true)
 			txt(c.x,c.y+size.y*.25,pad.NAMES[key],int(d*.25),ink,true,1)
 		"assist":
 			var level=g.cfg.options.assist
 			txt(c.x,c.y+5,"AUTO GAS  "+["OFF","60%","82%","100%"][level],int(min(17,size.x*.125)),accent if level else ink,false,1)
 		"pause":
-			for i in [-1,1]: draw_line(c+Vector2(i*5,-10),c+Vector2(i*5,10),ink,5,true)
-		"cam": camera_icon(c,ink)
+			for i in [-1,1]: draw_line(c+Vector2(i*5,-10),c+Vector2(i*5,10),faded(ink),5,true)
+		"cam": camera_icon(c,faded(ink))
 		"reset":
-			draw_arc(c,12,-PI*.6,PI,22,ink,2.8,true)
-			for i in [-1,1]: draw_line(c+Vector2(-12,-3),c+Vector2(-12+i*6,3),ink,2.8,true)
+			draw_arc(c,12,-PI*.6,PI,22,faded(ink),2.8,true)
+			for i in [-1,1]: draw_line(c+Vector2(-12,-3),c+Vector2(-12+i*6,3),faded(ink),2.8,true)
 		"up","down": txt(c.x,c.y+10,"+" if key=="up" else "−",33,ink,true,1)
 		_: txt(c.x,c.y+6,pad.NAMES[key],int(min(21,size.x*.24)),ink,true,1)
+
+	draw_alpha=1.0
+	if pad.editing and key==pad.selected: draw_rect(rect.grow(2),TEAL,false,1)
 
 func play():
 	var race=g.race
@@ -549,29 +578,42 @@ func touch(id,position,pressed,drag=false):
 		pad.touch(self,id,p,pressed,drag)
 		update()
 		return
-	if busy() or (g.shop.locked() and g.state=="play"): return
+	if busy() or (g.shop.locked() and g.state=="play"):
+		actions.clear()
+		return
+	var context=g.state+":"+str(settings_tab)+":"+category
+	if actions.captures.has(id):
+		dispatch_action(actions.consume(self,id,p,pressed,drag,context))
+		return
 	if g.state in ["custom","garage"] and faders.touch(self,id,p,pressed,drag): return
 	if g.qa=="" and not g.recording and g.orb.touch(g,id,p,pressed,drag): return
-	if not pressed or not g.qa in ["","lab"] or g.recording: return
-	for key in zones:
-		if not hit(key,p): continue
-		if not drag: pulse(key)
-		if key.begins_with("tab") and g.state in ["pause","options"]:
-			if not drag:
-				settings_tab=int(key.substr(3))
-				zones.clear()
-				update()
-			return
-		if g.state=="custom":
-			if not drag: select_item(key)
-		elif key=="wheel":
-			held[id]=key
+	if not g.qa in ["","lab"] or g.recording: return
+	var result=actions.consume(self,id,p,pressed,drag,context,CONTINUOUS)
+	if result[0]:
+		dispatch_action(result)
+		return
+	if not pressed: return
+	for key in CONTINUOUS:
+		if not zones.has(key) or not hit(key,p): continue
+		held[id]=key
+		if key=="wheel":
 			var r=zones[key]
 			g.wheel_input=clamp((r.position.x+r.size.x*.5-p.x)/(r.size.x*.38),-1,1)
-		elif key in ["left","right","gas","brake","drift"]:
-			held[id]=key
-		elif not drag: g.command(key)
 		return
+
+func dispatch_action(result):
+	var key=result[1]
+	if key=="":
+		update()
+		return
+	pulse(key)
+	if key.begins_with("tab") and g.state in ["pause","options"]:
+		settings_tab=int(key.substr(3))
+		actions.clear()
+		zones.clear()
+	elif g.state=="custom": select_item(key)
+	else: g.command(key)
+	update()
 
 func axes():
 	if pad.editing: return Vector3.ZERO

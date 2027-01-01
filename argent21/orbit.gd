@@ -48,12 +48,14 @@ func touch(g,id,p,pressed,drag):
 			var d=p-last
 			if full or shop or d.length()>16:
 				if not full and not shop:
-					full=true
-					yaw=turn-.81-.16*sin(g.orbit*.41)
-					pitch=.164
-					desired=0
-					zoom=0
-					g.hud.zones.clear()
+					# Lobby drag enters the same real Photo Mode as the camera icon.
+					g.photo.open(g)
+					g.photo.finger=id
+					g.photo.origin=p
+					g.photo.yaw-=d.x*.009
+					g.photo.pitch=clamp(g.photo.pitch+d.y*.005,.005,1.29)
+					finger=-99
+					return true
 				yaw-=d.x*.009
 				pitch=clamp(pitch+d.y*.005,.14,.98)
 				last=p
