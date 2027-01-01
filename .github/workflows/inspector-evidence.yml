@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   evidence:
-    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && (contains(github.event.head_commit.message, '[visual]') || contains(github.event.head_commit.message, '[perf]'))
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && (contains(github.event.head_commit.message, '[visual]') || contains(github.event.head_commit.message, '[perf]') || contains(github.event.head_commit.message, '[gate]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -58,6 +58,26 @@ jobs:
             run_at "$work" --resolution 1280x576 --video-driver "$api" --script res://tests/p41_ui_evidence.gd 2>&1 | tee "$output/ui-$api.txt"
             grep -F 'P41 UI FAILURES 0' "$output/ui-$api.txt"
             if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "$output/ui-$api.txt"; then exit 1; fi
+          done
+      - name: Targeted final acceptance on exported feature packs
+        if: contains(github.event.head_commit.message, '[gate]')
+        run: |
+          set -euo pipefail
+          export CARZON_HOME="$RUNNER_TEMP/carzon"
+          run() { timeout 480s xvfb-run -a -s '-screen 0 1440x900x24' "$CARZON_HOME/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy "$@"; }
+          work="$PWD/argent21"
+          output="$PWD/build/p41-evidence"
+          mkdir -p "$output"
+          run --path "$work" --export-pack Android "$RUNNER_TEMP/player.zip"
+          run --path "$work" --export-pack Developer "$RUNNER_TEMP/developer.zip"
+          run --path "$work" --script res://tests/p41_bridge.gd | tee "$output/bridge.txt"
+          grep -F 'P41 BRIDGE FAILURES 0' "$output/bridge.txt"
+          for edition in player developer; do
+            for api in GLES3 GLES2; do
+              P41_GATE_OUT="$output/$edition-$api" run --main-pack "$RUNNER_TEMP/$edition.zip" --resolution 1280x576 --video-driver "$api" --script "$work/tests/p41_final_gate.gd" 2>&1 | tee "$output/$edition-$api.txt"
+              grep -E 'P41 FINAL CHECKS [0-9]+ FAILURES 0' "$output/$edition-$api.txt"
+              if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "$output/$edition-$api.txt"; then exit 1; fi
+            done
           done
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
