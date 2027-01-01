@@ -71,7 +71,7 @@ func run():
 	check(loaded.touch_layouts.has("TOMBOL") and loaded.touch_layouts["TOMBOL"].has("gas") and loaded.touch_layouts["TOMBOL"]["gas"].distance_to(Vector2(.8,.9))<.00001,"restore control layout")
 	var observer=PhotoWindow.new()
 	work_done=false
-	var pending=Policy.staged_frame(self,observer)
+	var pending=Policy.staged_frame(self,observer,.35)
 	pending.connect("completed",self,"complete_work")
 	yield(self,"idle_frame")
 	yield(self,"idle_frame")
@@ -83,7 +83,7 @@ func run():
 	observer.image_age=1.2
 	observer.next_tex=Reference.new()
 	work_done=false
-	pending=Policy.staged_frame(self,observer)
+	pending=Policy.staged_frame(self,observer,.35)
 	pending.connect("completed",self,"complete_work")
 	yield(self,"idle_frame")
 	yield(self,"idle_frame")

@@ -135,7 +135,7 @@ func _ready():
 		set_process(false)
 		set_physics_process(false)
 		startup_host.stage("MEMBACA PROFIL",.41)
-		yield(Quality.staged_frame(get_tree(),startup_host),"completed")
+		yield(Quality.staged_frame(get_tree(),startup_host,.35),"completed")
 	get_tree().set_quit_on_go_back(false)
 	driver=OS.get_video_driver_name(OS.get_current_video_driver())
 	if not testing: cfg.load_settings()
@@ -154,7 +154,7 @@ func _ready():
 	world.add_child(markers)
 	if startup_host:
 		startup_host.stage("LINGKUNGAN DASAR SIAP",.66)
-		yield(Quality.staged_frame(get_tree(),startup_host),"completed")
+		yield(Quality.staged_frame(get_tree(),startup_host,.35),"completed")
 	cars.resize(7)
 	if startup_host:
 		for i in range(7):
@@ -162,7 +162,7 @@ func _ready():
 			ensure_car(i)
 			startup_host.stage("MENYIAPKAN KENDARAAN %d/7"%(i+1),.66+.12*float(i+1)/7)
 			prewarm_trace.append({"car":i,"ms":(OS.get_ticks_usec()-begin)*.001,"static":Performance.get_monitor(Performance.MEMORY_STATIC)})
-			yield(Quality.staged_frame(get_tree(),startup_host),"completed")
+			yield(Quality.staged_frame(get_tree(),startup_host,.35),"completed")
 	else:
 		# Existing isolated test harnesses keep their predictable warm cache.
 		for i in range(7): ensure_car(i)
@@ -196,13 +196,13 @@ func _ready():
 	plate_entry.connect("focus_exited",self,"close_plate")
 	plate_entry.hide()
 	add_child(sounds)
-	if startup_host: yield(Quality.staged_frame(get_tree(),startup_host),"completed")
+	if startup_host: yield(Quality.staged_frame(get_tree(),startup_host,.35),"completed")
 	pool_dust()
 	set_time(cfg.daytime)
 	set_quality(cfg.quality)
 	if startup_host:
 		startup_host.stage("MENYIAPKAN PRATINJAU SEMUA SIRKUIT",.79)
-		yield(Quality.staged_frame(get_tree(),startup_host),"completed")
+		yield(Quality.staged_frame(get_tree(),startup_host,.35),"completed")
 	if startup_host:
 		var selected=cfg.options.map
 		var order=[0,1,2]
@@ -219,18 +219,18 @@ func _ready():
 				if work is GDScriptFunctionState: yield(work,"completed")
 			startup_host.stage("PRATINJAU "+MAPS[id],.85+.05*i)
 			prewarm_trace.append({"map":id,"geometry":valley.map_ready(id),"route":hud.route.preview_routes.has(id),"ms":(OS.get_ticks_usec()-begin)*.001,"static":Performance.get_monitor(Performance.MEMORY_STATIC)})
-			yield(Quality.staged_frame(get_tree(),startup_host),"completed")
+			yield(Quality.staged_frame(get_tree(),startup_host,.35),"completed")
 		for id in [1,2]:
 			if id!=selected and Performance.get_monitor(Performance.MEMORY_STATIC)>valley.MAP_CACHE_LIMIT:
 				valley.drop_extra(id)
-				yield(Quality.staged_frame(get_tree(),startup_host),"completed")
+				yield(Quality.staged_frame(get_tree(),startup_host,.35),"completed")
 		prewarm_ready=hud.route.preview_routes.size()==3 and hud.route.atlas!=null and valley.map_ready(selected)
 		for i in range(7): prewarm_ready=prewarm_ready and is_instance_valid(cars[i])
 		print("P43 PREWARM ",JSON.print(prewarm_trace)," ready=",prewarm_ready)
 		if not prewarm_ready:
 			startup_host.show_failure("PRATINJAU BELUM SIAP")
 			return
-	if startup_host: yield(Quality.staged_frame(get_tree(),startup_host),"completed")
+	if startup_host: yield(Quality.staged_frame(get_tree(),startup_host,.35),"completed")
 	open_garage()
 	initializing=false
 	if startup_host:
@@ -240,7 +240,7 @@ func _ready():
 		advance_arrival(0)
 		refresh(0)
 		# Submit the first real world frame only outside the photo dip.
-		yield(Quality.staged_frame(get_tree(),startup_host),"completed")
+		yield(Quality.staged_frame(get_tree(),startup_host,.35),"completed")
 		world.render_target_update_mode=Viewport.UPDATE_ALWAYS
 		yield(VisualServer,"frame_post_draw")
 		world.render_target_update_mode=Viewport.UPDATE_DISABLED
@@ -419,7 +419,7 @@ func transition_is_ready():
 func run_transition(kind,previous_state):
 	while not transition_loader.displayed: yield(get_tree(),"idle_frame")
 	world.render_target_update_mode=Viewport.UPDATE_DISABLED
-	yield(Quality.staged_frame(get_tree(),transition_loader),"completed")
+	yield(Quality.staged_frame(get_tree(),transition_loader,.35),"completed")
 	reset_scale("session")
 	resize("session")
 	transition_loader.stage("MENYIAPKAN SUMBER DAYA",.08)
@@ -441,7 +441,7 @@ func run_transition(kind,previous_state):
 	# Stop only obsolete visuals; retain the bounded (seven vehicle) pool and
 	# shared maps. Race.begin replaces old minds, roster, contacts and lap arrays.
 	transition_loader.stage("MENYIAPKAN BINGKAI PERTAMA",.93)
-	yield(Quality.staged_frame(get_tree(),transition_loader),"completed")
+	yield(Quality.staged_frame(get_tree(),transition_loader,.35),"completed")
 	world.render_target_update_mode=Viewport.UPDATE_ALWAYS
 	if kind=="entry":
 		refresh(1.0)

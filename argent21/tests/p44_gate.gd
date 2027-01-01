@@ -10,6 +10,20 @@ var frame_ms=[]
 var observations=[]
 var boot_events=[]
 var map_samples=[]
+# Evidence files are encoded only after all wall-clock lifecycle measurements.
+# Capturing every 260ms and encoding PNG synchronously during actual 4.6s intro
+# or .125s photo half-fade can itself stall the llvmpipe presentation frame.
+var captures=[]
+var captured_dip=false
+func flush_captures():
+	for item in captures:
+		check(item[1].save_png(out+"/"+item[0]+".png")==OK,"actual screenshot "+item[0])
+	captures.clear()
+func capture_raw(name,im):
+	captures.append([name,im.duplicate()])
+func safe_photo_sample(loader):
+	return loader.displayed and loader.foreground and loader.dip_state==0 and loader.image_age<loader.SLIDE_INTERVAL-.35
+
 func _init():call_deferred("run")
 func check(ok,label):
 	checks+=1
@@ -29,7 +43,7 @@ func snap(name,allow_photo_dip=false):
 		return
 	im.flip_y()
 	if name.begins_with("intro-") and "shot" in name or name.begins_with("finish-coast-") or name=="finish-leaderboard" or name=="graphics-max" or name=="graphics-ultra":
-		check(im.save_png(out+"/raw-"+name+".png")==OK,"raw native "+name)
+		capture_raw("raw-"+name,im)
 	im.resize(960,432,Image.INTERPOLATE_BILINEAR)
 	im.convert(Image.FORMAT_RGB8)
 	var thumb=im.duplicate()
@@ -54,7 +68,7 @@ func snap(name,allow_photo_dip=false):
 		im.unlock()
 		check(teal>=20 and label>=6,"photo-only dip retains actual bar and label "+name)
 	else: check(high>.08,"nonblack "+name)
-	check(im.save_png(out+"/"+name+".png")==OK,"actual screenshot "+name)
+	captures.append([name,im])
 	images+=1
 func wait_state(wanted,limit=90,record_prefix=""):
 	var began=OS.get_ticks_msec()
@@ -73,14 +87,20 @@ func settled(limit=90,prefix=""):
 	var began=OS.get_ticks_msec()
 	var next=0
 	var seq=0
+	var last_picture=""
 	frame_ms=[]
 	old_ms=0
 	while g.transition_busy and OS.get_ticks_msec()-began<limit*1000:
 		yield(frame(),"completed")
-		if prefix!="" and OS.get_ticks_msec()-began>=next:
-			snap("%s-%03d"%[prefix,seq],g.transition_loader.dip>.80)
-			seq+=1
-			next=OS.get_ticks_msec()-began+350
+		if prefix!="" and g.transition_busy and g.transition_loader.photo!=null and not g.transition_loader.shown.empty():
+			var path=g.transition_loader.shown[-1]
+			if path!=last_picture and safe_photo_sample(g.transition_loader):
+				snap("%s-%03d"%[prefix,seq])
+				last_picture=path
+				seq+=1
+			elif not captured_dip and g.transition_loader.dip>.95:
+				snap(prefix+"-photo-only-dip",true)
+				captured_dip=true
 	check(not g.transition_busy,"loader completed")
 func loader_check(kind,map):
 	var s=g.transition_loader.summary.duplicate(true)
@@ -256,13 +276,24 @@ func run():
 	var begin=OS.get_ticks_msec()
 	var next=0
 	var seq=0
+	var last_picture=""
 	while OS.get_ticks_msec()-begin<90000:
 		yield(frame(),"completed")
 		if OS.get_ticks_msec()-begin>=next:
-			snap("startup-%03d"%seq,boot.context!="splash" and boot.dip>.80)
-			seq+=1
-			next=OS.get_ticks_msec()-begin+(65 if boot.context=="splash" else 250)
+			next=OS.get_ticks_msec()-begin+250
 			boot_events.append({"ms":OS.get_ticks_msec()-begin,"context":boot.context,"progress":boot.progress,"photo":boot.shown[-1] if not boot.shown.empty() else "","dip":boot.dip})
+		if boot.context=="splash" and OS.get_ticks_msec()-begin>=seq*600:
+			snap("startup-logo-%03d"%seq)
+			seq+=1
+		elif boot.context=="startup" and boot.photo!=null and not boot.shown.empty():
+			var path=boot.shown[-1]
+			if safe_photo_sample(boot) and path!=last_picture:
+				snap("startup-%03d"%seq)
+				last_picture=path
+				seq+=1
+			elif not captured_dip and boot.dip>.95:
+				snap("startup-photo-only-dip",true)
+				captured_dip=true
 		if boot.app and not boot.app.initializing and boot.app.arrival>=1.0 and not boot.visible:break
 	g=boot.app
 	check(g!=null and not g.initializing and g.arrival>=1 and not boot.visible,"actual startup ready")
@@ -279,6 +310,8 @@ func run():
 	observations.append({"prewarm":g.prewarm_trace,"boot_ms":OS.get_ticks_msec()-begin,"memory":memory()})
 	rows.append(boot.logo_summary)
 	rows.append(boot.summary)
+	# Startup timing is finished; release captured image RAM before further QA.
+	flush_captures()
 	check(not g.cfg.adaptive,"fresh profile adaptive OFF")
 	g.cfg.adaptive=false
 	g.set_quality(3)
@@ -342,13 +375,15 @@ func run():
 					prev=g.intro_shot
 					shots.append(prev)
 					snap("intro-%d-shot-%d"%[cycle,prev])
-				if cycle==0 and OS.get_ticks_msec()-intro_begin>=seq2*260:
-					snap("intro-motion-%03d"%seq2)
-					seq2+=1
+				# The four real shot captures above are sufficient; avoid a
+				# second GPU readback on the same timed frame.
 				check(g.race.ticks==0,"no racing during intro")
 				check(g.world.size==fixed,"intro fixed qualified resolution")
 			check(shots==[0,1,2,3] and g.state=="count","four shots then count")
-			check((OS.get_ticks_msec()-intro_begin)<5100 and g.mode==cycle%4,"intro total and camera")
+			var elapsed=OS.get_ticks_msec()-intro_begin
+			observations.append({"cycle":cycle,"intro_wall_ms":elapsed,"intro_clock_s":g.intro_age,"camera":g.mode,"shots":shots})
+			check(elapsed<5100 and g.mode==cycle%4,"intro total and camera")
+			check(g.intro_age>=g.P42_INTRO_DURATION,"intro wall clock reaches unchanged duration")
 		else:check(g.state=="count" and g.race.count==(1 if cycle==4 else 6),"free drive no competitive cinematic, actual AI setting")
 		yield(wait_state("play",12),"completed")
 		check(g.mode==cycle%4 and g.race.ticks<20,"countdown once selected camera")
@@ -416,6 +451,8 @@ func run():
 		loader_check("return",map)
 		check(g.state=="garage" and g.cfg.options.map==map,"actual garage return")
 		observations.append({"cycle":cycle,"memory":memory()})
+		# Garage has no timed cinematic/loader; serialize and release the cycle evidence.
+		flush_captures()
 	if exported:
 		var player=OS.has_feature("player_edition")
 		var dev=OS.has_feature("developer_edition")
@@ -466,6 +503,11 @@ func run():
 		rows.append(boot.summary)
 		snap("warm-garage")
 	check(images>=15,"actual screenshot inventory")
+	# Freeze test frame presentation before filesystem PNG encode. No test timing
+	# excludes engine work; only evidence serialization is outside that interval.
+	g.set_process(false)
+	g.set_physics_process(false)
+	flush_captures()
 	var f=File.new()
 	f.open(out+"/gate.json",File.WRITE)
 	f.store_string(JSON.print({"renderer":g.driver,"player":OS.has_feature("player_edition"),"developer":OS.has_feature("developer_edition"),"checks":checks,"failures":errors,"screenshots":images,"cycles":rows,"observations":observations,"map_samples":map_samples,"boot_events":boot_events},"  "))

@@ -90,7 +90,7 @@ static func aa(api,tier,inspection,size,supersample):
 
 # Yield rendering/prewarm tasks to an existing loading photo transition.
 # Only schedule work; do not alter the loader's gallery, clocks, or fade state.
-static func staged_frame(tree, observer=null):
+static func staged_frame(tree, observer=null, reserve=.10):
 	yield(tree,"idle_frame")
-	while is_instance_valid(observer) and observer.active and observer.displayed and observer.foreground and (observer.dip_state!=0 or (observer.next_tex!=null and observer.image_age>=observer.SLIDE_INTERVAL-.35)):
+	while is_instance_valid(observer) and observer.active and observer.displayed and observer.foreground and (observer.dip_state!=0 or (observer.next_tex!=null and observer.image_age>=observer.SLIDE_INTERVAL-reserve)):
 		yield(tree,"idle_frame")
