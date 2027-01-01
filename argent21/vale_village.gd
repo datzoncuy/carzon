@@ -414,9 +414,13 @@ func _hay_roll(p,axis,r):
 		for side in [-1,1]:
 			trim.panel(c+axis*half*side,c+u+axis*half*side,c+v+axis*half*side,c+v+axis*half*side,tone.darkened(.1))
 
-func build(world):
+func build(world,staged=false):
 	var groups={}
+	var slice_ms=OS.get_ticks_msec()
 	for i in range(sites.size()):
+		if staged and OS.get_ticks_msec()-slice_ms>=30:
+			yield(land.get_tree(),"idle_frame")
+			slice_ms=OS.get_ticks_msec()
 		var s=sites[i]
 		var idx=ADDRESSES[i][0]/64
 		if not groups.has(idx): groups[idx]=[B.new(),B.new(),B.new(),B.new(),B.new()]
@@ -445,6 +449,9 @@ func build(world):
 		_walk(lane,start,elbow+sites[a][1]*1.5,mid,.91)
 		_walk(lane,mid,elbow.linear_interpolate(end,.51)-sites[a][1]*3.0,end,.86)
 	for idx in groups:
+		if staged and OS.get_ticks_msec()-slice_ms>=30:
+			yield(land.get_tree(),"idle_frame")
+			slice_ms=OS.get_ticks_msec()
 		var chunk=land.chunks[idx]
 		var group=groups[idx]
 		world.casters.append(group[0].emit(chunk[1],paint))

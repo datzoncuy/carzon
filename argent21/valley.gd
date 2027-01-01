@@ -103,17 +103,24 @@ func build_base(staged=false,observer=null):
 	water_node=water.emit(self,lake)
 	precipitation_pool()
 	add_child(alpine)
+	if staged: yield(get_tree(),"idle_frame")
 	alpine.peaks()
+	if staged: yield(get_tree(),"idle_frame")
 	alpine.lift()
 	for sector in range(20):
 		if staged:
 			if observer: observer.stage("LAKE ARGENT %02d/20"%(sector+1),.48+.17*float(sector)/20)
 			yield(get_tree(),"idle_frame")
 		_sector(sector)
+	if staged: yield(get_tree(),"idle_frame")
 	casters.append(alpine.gallery())
+	if staged: yield(get_tree(),"idle_frame")
 	_landmarks()
+	if staged: yield(get_tree(),"idle_frame")
 	_lake_illumination()
-	lake_lighting.build(lake_fixtures,245.0)
+	if staged: yield(get_tree(),"idle_frame")
+	var lake_work=lake_lighting.build(lake_fixtures,245.0,get_tree() if staged else null)
+	if lake_work is GDScriptFunctionState: yield(lake_work,"completed")
 	add_child(light_root)
 	for i in range(6):
 		var spot=SpotLight.new()
@@ -651,7 +658,11 @@ func select_map(index,staged=false,observer=null,lo=.22,hi=.48):
 		port.visible=false
 		var work=port.build(asphalt,lake,staged,observer,lo,hi)
 		if work is GDScriptFunctionState: yield(work,"completed")
-		port_lighting.build(port.fixtures,650.0)
+		if staged:
+			if observer: observer.stage("MENYIAPKAN PENCAHAYAAN PELABUHAN",hi)
+			yield(get_tree(),"idle_frame")
+		var lighting_work=port_lighting.build(port.fixtures,650.0,get_tree() if staged else null)
+		if lighting_work is GDScriptFunctionState: yield(lighting_work,"completed")
 	if map_id==2 and not vale:
 		vale_panel_base=panels.duplicate()
 		vale=preload("res://vale.gd").new()
@@ -661,7 +672,11 @@ func select_map(index,staged=false,observer=null,lo=.22,hi=.48):
 		if work is GDScriptFunctionState: yield(work,"completed")
 		panels.append(vale.field)
 		vale.field.set_shader_param("tint",tint)
-		vale_lighting.build(vale.fixtures,870.0)
+		if staged:
+			if observer: observer.stage("MENYIAPKAN PENCAHAYAAN LEMBAH",hi)
+			yield(get_tree(),"idle_frame")
+		var lighting_work=vale_lighting.build(vale.fixtures,870.0,get_tree() if staged else null)
+		if lighting_work is GDScriptFunctionState: yield(lighting_work,"completed")
 		configure("GLES3" if gl3 else "GLES2",quality)
 	for child in local_nodes: child.visible=map_id==0 and (quality>=2 or not child in extra)
 	if port: port.visible=city

@@ -279,7 +279,7 @@ func _bank(b,row,k,t):
 		c=c.darkened(.15*moss if k<7 else .0)
 	b.vertex(p,uv,c,n)
 
-func build_creek(world):
+func build_creek(world,staged=false):
 	var rock=B.new()
 	var shoulder=B.new()
 	var grass=B.new()
@@ -289,10 +289,14 @@ func build_creek(world):
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.add_normal(UP)
+	var slice_ms=OS.get_ticks_msec()
 	for side in [-1,1]:
 		var last
 		var stride=0 if side==-1 else 206*4
 		for j in range(206):
+			if staged and OS.get_ticks_msec()-slice_ms>=30:
+				yield(land.get_tree(),"idle_frame")
+				slice_ms=OS.get_ticks_msec()
 			var t=j*2.0-228.0
 			var a=_section(t,side,st)
 			if j==0 or j==205:

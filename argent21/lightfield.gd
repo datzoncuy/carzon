@@ -6,7 +6,7 @@ const SIZE=768
 var extent=650.0
 var map_texture
 var fixtures=[]
-func build(data,world_extent):
+func build(data,world_extent,tree=null):
 	fixtures=data.duplicate()
 	extent=world_extent
 	var pixels=Image.new()
@@ -14,7 +14,13 @@ func build(data,world_extent):
 	pixels.fill(Color(0,0,0,0))
 	pixels.lock()
 	var per_pixel=2.0*extent/SIZE
+	var slice_ms=OS.get_ticks_msec()
 	for row in fixtures:
+		if tree and OS.get_ticks_msec()-slice_ms>=30:
+			pixels.unlock()
+			yield(tree,"idle_frame")
+			pixels.lock()
+			slice_ms=OS.get_ticks_msec()
 		var aperture=row[0]
 		var ground=row[1]
 		var radius=float(row[2])

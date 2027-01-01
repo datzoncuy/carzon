@@ -80,6 +80,11 @@ func loader_check(kind,map):
 	s["nodes"]=Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
 	s["resources"]=Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)
 	rows.append(s)
+func startup_cadence(s):
+	var swaps=s.get("swap_s",[])
+	for i in range(1,swaps.size()):
+		var gap=swaps[i]-swaps[i-1]
+		check(gap>=1.5 and gap<=2.05,"startup swap cadence")
 func ui():
 	g.command("custom")
 	for i in range(12):yield(frame(),"completed")
@@ -151,6 +156,7 @@ func run():
 		return
 	check(boot.logo_summary.get("visible_s",0)>=3,"actual standalone splash")
 	check(boot.summary.get("context","")=="startup" and boot.summary.get("progress",0)==1 and boot.summary.get("files",[]).size()>0,"startup real loading")
+	startup_cadence(boot.summary)
 	rows.append(boot.logo_summary)
 	rows.append(boot.summary)
 	g.cfg.adaptive=false
@@ -273,6 +279,7 @@ func run():
 		g=boot.app
 		check(g!=null and not g.initializing and g.arrival>=1 and g.cfg.car==4 and g.cfg.kits[4].get("plate","")=="P42TEST","warm boot saved profile, arrival")
 		check(boot.logo_summary.get("visible_s",0)>=3 and boot.summary.get("progress",0)==1,"warm visible splash and ready")
+		startup_cadence(boot.summary)
 		rows.append(boot.logo_summary)
 		rows.append(boot.summary)
 		snap("warm-garage")

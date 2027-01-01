@@ -180,7 +180,7 @@ func _process(dt):
 		step_times.append(shown_dt*1000)
 		visible_age+=shown_dt
 		image_age+=shown_dt
-		if image_age>=1.75 and context!="splash" and not deck.empty(): next_image()
+		if not (done and not fail and visible_age>=minimum) and image_age>=1.52 and context!="splash" and not deck.empty(): next_image()
 		if image_age>.23: previous=null
 		if done and not fail and visible_age>=minimum:
 			print("P42 LOADER FINISH ",context," visible=",visible_age," images=",shown.size())

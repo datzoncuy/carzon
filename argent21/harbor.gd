@@ -128,7 +128,12 @@ func build(tar,water,staged=false,observer=null,lo=.22,hi=.48):
 		parking=B.new()
 		var road=B.new()
 		if chunk<4: district.build(self,chunk)
+		if staged: yield(get_tree(),"idle_frame")
+		var slice_ms=OS.get_ticks_msec()
 		for i in range(chunk*28,chunk*28+28):
+			if staged and OS.get_ticks_msec()-slice_ms>=30:
+				yield(get_tree(),"idle_frame")
+				slice_ms=OS.get_ticks_msec()
 			var t=TAU*i/S
 			var n=TAU*(i+1)/S
 			var bridge=t>=2.94 and t<4.17

@@ -48,10 +48,17 @@ func build(world,staged=false,observer=null,lo=.22,hi=.48):
 		if staged:
 			if observer: observer.stage("SIRKUIT VERDANT VALE %02d/32"%(i+1),lerp(lo,hi,.65+.33*float(i)/32.0))
 			yield(get_tree(),"idle_frame")
-		_sector(i*64,world)
+		var sector_work=_sector(i*64,world,staged)
+		if sector_work is GDScriptFunctionState: yield(sector_work,"completed")
+	if staged: yield(get_tree(),"idle_frame")
 	_bridge(world)
-	garden.build_creek(world)
-	village.build(world)
+	if staged: yield(get_tree(),"idle_frame")
+	var creek_work=garden.build_creek(world,staged)
+	if creek_work is GDScriptFunctionState: yield(creek_work,"completed")
+	if staged: yield(get_tree(),"idle_frame")
+	var village_work=village.build(world,staged)
+	if village_work is GDScriptFunctionState: yield(village_work,"completed")
+	if staged: yield(get_tree(),"idle_frame")
 	herd.build(self)
 	heights.clear()
 	dyes.clear()
@@ -192,7 +199,7 @@ func _tree(b,p,h,kind,near):
 		var down=dir*w*.18-UP*h*.39
 		b.quad(top-x,top+x,top+x+down,top-x+down,color,Vector2(.25*kind+.005,.13),Vector2(.25*kind+.245,.75))
 
-func _sector(start,world):
+func _sector(start,world,staged=false):
 	var tar=B.new()
 	var verge=B.new()
 	var rail=B.new()
@@ -207,7 +214,11 @@ func _sector(start,world):
 	add_child(close)
 	close.add_child(edge)
 	edge.add_child(detail)
+	var slice_ms=OS.get_ticks_msec()
 	for i in range(start,start+64):
+		if staged and OS.get_ticks_msec()-slice_ms>=30:
+			yield(get_tree(),"idle_frame")
+			slice_ms=OS.get_ticks_msec()
 		var j=(i+1)%R.N
 		var c=R.pts[i]
 		var d=R.pts[j]
