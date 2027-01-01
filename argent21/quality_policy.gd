@@ -86,3 +86,11 @@ static func aa(api,tier,inspection,size,supersample):
 	# GLES3 FXAA at ordinary scales until matched renderer evidence says otherwise.
 	var multisample=false
 	return {"msaa":Viewport.MSAA_2X if multisample else Viewport.MSAA_DISABLED,"fxaa":api=="GLES3" and not supersample}
+
+
+# Yield rendering/prewarm tasks to an existing loading photo transition.
+# Only schedule work; do not alter the loader's gallery, clocks, or fade state.
+static func staged_frame(tree, observer=null):
+	yield(tree,"idle_frame")
+	while is_instance_valid(observer) and observer.active and observer.displayed and observer.foreground and (observer.dip_state!=0 or (observer.next_tex!=null and observer.image_age>=observer.SLIDE_INTERVAL-.35)):
+		yield(tree,"idle_frame")

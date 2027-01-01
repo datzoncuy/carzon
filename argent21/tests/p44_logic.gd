@@ -1,8 +1,19 @@
 extends SceneTree
 const Policy=preload("res://quality_policy.gd")
 const Profile=preload("res://profile.gd")
+class PhotoWindow:
+	extends Reference
+	var active=true
+	var displayed=true
+	var foreground=true
+	var dip_state=2
+	var next_tex=null
+	var image_age=0.0
+	const SLIDE_INTERVAL=1.4
 var checks=0
 var failures=0
+var work_done=false
+func complete_work(): work_done=true
 func _init():call_deferred("run")
 func check(ok,label):
 	checks+=1
@@ -58,5 +69,28 @@ func run():
 	check(abs(loaded.records["2-2-0"]-123.4)<.0001,"restore record")
 	check(loaded.options.control==1,"restore control")
 	check(loaded.touch_layouts.has("TOMBOL") and loaded.touch_layouts["TOMBOL"].has("gas") and loaded.touch_layouts["TOMBOL"]["gas"].distance_to(Vector2(.8,.9))<.00001,"restore control layout")
+	var observer=PhotoWindow.new()
+	work_done=false
+	var pending=Policy.staged_frame(self,observer)
+	pending.connect("completed",self,"complete_work")
+	yield(self,"idle_frame")
+	yield(self,"idle_frame")
+	check(not work_done and observer.dip_state==2,"prewarm defers during an ongoing photo dip without changing it")
+	observer.dip_state=0
+	yield(self,"idle_frame")
+	yield(self,"idle_frame")
+	check(work_done,"prewarm resumes when dip is complete")
+	observer.image_age=1.2
+	observer.next_tex=Reference.new()
+	work_done=false
+	pending=Policy.staged_frame(self,observer)
+	pending.connect("completed",self,"complete_work")
+	yield(self,"idle_frame")
+	yield(self,"idle_frame")
+	check(not work_done and observer.image_age==1.2,"prewarm avoids imminent photo transition")
+	observer.next_tex=null
+	yield(self,"idle_frame")
+	yield(self,"idle_frame")
+	check(work_done,"prewarm resumes when no photo transition is queued")
 	print("P44 LOGIC CHECKS ",checks," FAILURES ",failures)
 	quit(0 if failures==0 else 1)

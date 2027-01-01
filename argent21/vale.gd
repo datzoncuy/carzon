@@ -1,4 +1,5 @@
 extends Spatial
+const Quality=preload("res://quality_policy.gd")
 # Vale's ribbon, field boundaries, orchards and hamlets share a distance index.
 # One immutable set of meshes, grouped by material and by 170 m sector.
 const R=preload("res://vale_route.tres")
@@ -47,18 +48,18 @@ func build(world,staged=false,observer=null,lo=.22,hi=.48):
 	for i in range(32):
 		if staged:
 			if observer: observer.stage("SIRKUIT VERDANT VALE %02d/32"%(i+1),lerp(lo,hi,.65+.33*float(i)/32.0))
-			yield(get_tree(),"idle_frame")
-		var sector_work=_sector(i*64,world,staged)
+			yield(Quality.staged_frame(get_tree(),observer),"completed")
+		var sector_work=_sector(i*64,world,staged,observer)
 		if sector_work is GDScriptFunctionState: yield(sector_work,"completed")
-	if staged: yield(get_tree(),"idle_frame")
+	if staged: yield(Quality.staged_frame(get_tree(),observer),"completed")
 	_bridge(world)
-	if staged: yield(get_tree(),"idle_frame")
+	if staged: yield(Quality.staged_frame(get_tree(),observer),"completed")
 	var creek_work=garden.build_creek(world,staged)
 	if creek_work is GDScriptFunctionState: yield(creek_work,"completed")
-	if staged: yield(get_tree(),"idle_frame")
+	if staged: yield(Quality.staged_frame(get_tree(),observer),"completed")
 	var village_work=village.build(world,staged)
 	if village_work is GDScriptFunctionState: yield(village_work,"completed")
-	if staged: yield(get_tree(),"idle_frame")
+	if staged: yield(Quality.staged_frame(get_tree(),observer),"completed")
 	herd.build(self)
 	heights.clear()
 	dyes.clear()
@@ -96,7 +97,7 @@ func select(next):
 func _terrain(world,staged=false,observer=null,lo=.22,hi=.38):
 	var distances={}
 	for i in range(0,R.N,5):
-		if staged and i%40==0: yield(get_tree(),"idle_frame")
+		if staged and i%40==0: yield(Quality.staged_frame(get_tree(),observer),"completed")
 		var p=R.pts[i]
 		var a=int(round(p.x/16))
 		var b=int(round(p.z/16))
@@ -108,7 +109,7 @@ func _terrain(world,staged=false,observer=null,lo=.22,hi=.38):
 	for x in range(-84,85):
 		if staged and x%6==0:
 			if observer: observer.stage("MENYIAPKAN KONTUR LEMBAH",lerp(lo,hi,.25+.33*float(x+84)/168))
-			yield(get_tree(),"idle_frame")
+			yield(Quality.staged_frame(get_tree(),observer),"completed")
 		for z in range(-66,67):
 			var key=x*256+z
 			var d=sqrt(distances.get(key,1e6))
@@ -133,7 +134,7 @@ func _terrain(world,staged=false,observer=null,lo=.22,hi=.38):
 	for sx in range(-84,84,12):
 		if staged:
 			if observer: observer.stage("MENYIAPKAN MEDAN DAN VEGETASI",lerp(lo,hi,.58+.4*float(sx+84)/168))
-			yield(get_tree(),"idle_frame")
+			yield(Quality.staged_frame(get_tree(),observer),"completed")
 		for sz in range(-66,66,12):
 			var land=B.new()
 			var grove=B.new()
@@ -199,7 +200,7 @@ func _tree(b,p,h,kind,near):
 		var down=dir*w*.18-UP*h*.39
 		b.quad(top-x,top+x,top+x+down,top-x+down,color,Vector2(.25*kind+.005,.13),Vector2(.25*kind+.245,.75))
 
-func _sector(start,world,staged=false):
+func _sector(start,world,staged=false,observer=null):
 	var tar=B.new()
 	var verge=B.new()
 	var rail=B.new()
@@ -217,7 +218,7 @@ func _sector(start,world,staged=false):
 	var slice_ms=OS.get_ticks_msec()
 	for i in range(start,start+64):
 		if staged and OS.get_ticks_msec()-slice_ms>=30:
-			yield(get_tree(),"idle_frame")
+			yield(Quality.staged_frame(get_tree(),observer),"completed")
 			slice_ms=OS.get_ticks_msec()
 		var j=(i+1)%R.N
 		var c=R.pts[i]

@@ -1,4 +1,5 @@
 extends Spatial
+const Quality=preload("res://quality_policy.gd")
 const R=preload("res://velora.gd")
 const B=preload("res://batch.gd")
 const Y=Vector3.UP
@@ -116,7 +117,7 @@ func build(tar,water,staged=false,observer=null,lo=.22,hi=.48):
 	for chunk in range(32):
 		if staged:
 			if observer: observer.stage("PELABUHAN %02d/32"%(chunk+1),lerp(lo,hi,float(chunk)/32.0))
-			yield(get_tree(),"idle_frame")
+			yield(Quality.staged_frame(get_tree(),observer),"completed")
 		cones=B.new()
 		shade_batch=B.new()
 		a=B.new()
@@ -128,11 +129,11 @@ func build(tar,water,staged=false,observer=null,lo=.22,hi=.48):
 		parking=B.new()
 		var road=B.new()
 		if chunk<4: district.build(self,chunk)
-		if staged: yield(get_tree(),"idle_frame")
+		if staged: yield(Quality.staged_frame(get_tree(),observer),"completed")
 		var slice_ms=OS.get_ticks_msec()
 		for i in range(chunk*28,chunk*28+28):
 			if staged and OS.get_ticks_msec()-slice_ms>=30:
-				yield(get_tree(),"idle_frame")
+				yield(Quality.staged_frame(get_tree(),observer),"completed")
 				slice_ms=OS.get_ticks_msec()
 			var t=TAU*i/S
 			var n=TAU*(i+1)/S
@@ -374,7 +375,7 @@ func build(tar,water,staged=false,observer=null,lo=.22,hi=.48):
 		fine.name="Street"
 		if caster: caster.name="Architecture"
 		sectors.append([R.at((chunk+.5)*TAU/32),base,fine,caster,foliage,shafts])
-	if staged: yield(get_tree(),"idle_frame")
+	if staged: yield(Quality.staged_frame(get_tree(),observer),"completed")
 	coast.contour(self,water)
 	coast.finish(self)
 	blockers=barrier.emit(self,stone)

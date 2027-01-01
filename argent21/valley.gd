@@ -1,4 +1,5 @@
 extends Spatial
+const Quality=preload("res://quality_policy.gd")
 
 const B=preload("res://batch.gd")
 const R=preload("res://road.gd")
@@ -103,22 +104,22 @@ func build_base(staged=false,observer=null):
 	water_node=water.emit(self,lake)
 	precipitation_pool()
 	add_child(alpine)
-	if staged: yield(get_tree(),"idle_frame")
+	if staged: yield(Quality.staged_frame(get_tree(),observer),"completed")
 	alpine.peaks()
-	if staged: yield(get_tree(),"idle_frame")
+	if staged: yield(Quality.staged_frame(get_tree(),observer),"completed")
 	alpine.lift()
 	for sector in range(20):
 		if staged:
 			if observer: observer.stage("LAKE ARGENT %02d/20"%(sector+1),.48+.17*float(sector)/20)
-			yield(get_tree(),"idle_frame")
+			yield(Quality.staged_frame(get_tree(),observer),"completed")
 		_sector(sector)
-	if staged: yield(get_tree(),"idle_frame")
+	if staged: yield(Quality.staged_frame(get_tree(),observer),"completed")
 	casters.append(alpine.gallery())
-	if staged: yield(get_tree(),"idle_frame")
+	if staged: yield(Quality.staged_frame(get_tree(),observer),"completed")
 	_landmarks()
-	if staged: yield(get_tree(),"idle_frame")
+	if staged: yield(Quality.staged_frame(get_tree(),observer),"completed")
 	_lake_illumination()
-	if staged: yield(get_tree(),"idle_frame")
+	if staged: yield(Quality.staged_frame(get_tree(),observer),"completed")
 	var lake_work=lake_lighting.build(lake_fixtures,245.0,get_tree() if staged else null)
 	if lake_work is GDScriptFunctionState: yield(lake_work,"completed")
 	add_child(light_root)
@@ -647,7 +648,7 @@ func select_map(index,staged=false,observer=null,lo=.22,hi=.48):
 	if staged and Performance.get_monitor(Performance.MEMORY_STATIC)>MAP_CACHE_LIMIT:
 		if city and is_instance_valid(vale): drop_extra(2)
 		elif map_id==2 and is_instance_valid(port): drop_extra(1)
-		yield(get_tree(),"idle_frame")
+		yield(Quality.staged_frame(get_tree(),observer),"completed")
 	if local_nodes.empty():
 		for child in get_children():
 			if child is Spatial and not child in [sky,water_node,sunlight,precipitation,light_root,banks]: local_nodes.append(child)
@@ -660,7 +661,7 @@ func select_map(index,staged=false,observer=null,lo=.22,hi=.48):
 		if work is GDScriptFunctionState: yield(work,"completed")
 		if staged:
 			if observer: observer.stage("MENYIAPKAN PENCAHAYAAN PELABUHAN",hi)
-			yield(get_tree(),"idle_frame")
+			yield(Quality.staged_frame(get_tree(),observer),"completed")
 		var lighting_work=port_lighting.build(port.fixtures,650.0,get_tree() if staged else null)
 		if lighting_work is GDScriptFunctionState: yield(lighting_work,"completed")
 	if map_id==2 and not vale:
@@ -674,7 +675,7 @@ func select_map(index,staged=false,observer=null,lo=.22,hi=.48):
 		vale.field.set_shader_param("tint",tint)
 		if staged:
 			if observer: observer.stage("MENYIAPKAN PENCAHAYAAN LEMBAH",hi)
-			yield(get_tree(),"idle_frame")
+			yield(Quality.staged_frame(get_tree(),observer),"completed")
 		var lighting_work=vale_lighting.build(vale.fixtures,870.0,get_tree() if staged else null)
 		if lighting_work is GDScriptFunctionState: yield(lighting_work,"completed")
 		configure("GLES3" if gl3 else "GLES2",quality)
