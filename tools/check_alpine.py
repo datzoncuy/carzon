@@ -59,7 +59,7 @@ for edition in ("PLAYER","DEVELOPER"):
         assert any(x.startswith('assets/.import/cow.glb-') and x.endswith('.scn') for x in files)
         for media in (root/'argent21/art/p42/loading').glob('*.raw'):
             assert z.read('assets/art/p42/loading/'+media.name)==media.read_bytes(),(label,media.name)
-        assert len([n for n in files if n.startswith('assets/art/p42/loading/') and n.endswith('.raw')])==24
+        assert len([n for n in files if n.startswith('assets/art/p42/loading/') and n.endswith('.raw')])==35
         for clip in (root/'argent21/art').glob('*.raw'):
             assert z.read('assets/art/'+clip.name)==clip.read_bytes()
         for name in ('Godot-LICENSE.txt','Godot-COPYRIGHT.txt','Barlow-OFL.txt'):

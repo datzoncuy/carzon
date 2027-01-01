@@ -405,13 +405,15 @@ func setup():
 		chevron(Vector2(m+272,y+24),1,7,TEAL,2.5)
 		y+=54
 	button("back",m,506,116,60,"KEMBALI")
-	button("start",m+124,506,170,60,"MULAI    ›",true,true)
+	button("start",m+124,506,170,60,"MENYIAPKAN…" if g.preview_queued!="" else "MULAI    ›",true,true,g.preview_queued=="")
 	var x=width-m-216
 	surface(x,20,216,147,FOG)
 	route.render(self,Vector2(x+108,107),Vector2(182,94),true)
 	txt(x+14,48,g.MAPS[o.map],20,MILK,true)
 	txt(x+202,47,"%.2f km"%(route.meters[route.SAMPLES]/1000),16,TEAL,false,2)
 	route.scenery(self,o.map)
+	if g.preview_busy: txt(x+108,184,"MENYIAPKAN PRATINJAU",14,TEAL,false,1)
+	elif g.preview_error: txt(x+108,184,"PRATINJAU GAGAL / ULANGI",14,FIRE,false,1)
 
 func custom():
 	var keys=g.cfg.catalog.KEYS

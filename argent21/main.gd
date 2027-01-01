@@ -62,6 +62,7 @@ var preview_busy=false
 var preview_queued=""
 var preview_generation=0
 var preview_switches=0
+var preview_error=false
 var prewarm_ready=false
 var prewarm_trace=[]
 var intro_age=0.0
@@ -196,7 +197,7 @@ func _ready():
 	set_time(cfg.daytime)
 	set_quality(cfg.quality)
 	if startup_host:
-		startup_host.stage("MEMBANGUN LOKASI LOBBY",.86)
+		startup_host.stage("MENYIAPKAN PRATINJAU SEMUA SIRKUIT",.79)
 		yield(get_tree(),"idle_frame")
 	if startup_host:
 		var selected=cfg.options.map
@@ -209,12 +210,16 @@ func _ready():
 			var begin=OS.get_ticks_usec()
 			# Full geometry only when safe under the existing bounded cache budget;
 			# selected world is always prepared; lightweight route/atlas remains.
-			if id==selected or Performance.get_monitor(Performance.MEMORY_STATIC)<valley.MAP_CACHE_LIMIT*.72:
+			if id==selected or Performance.get_monitor(Performance.MEMORY_STATIC)<valley.MAP_CACHE_LIMIT*.95:
 				var work=valley.select_map(id,true,startup_host,.80+.052*i,.85+.052*i)
 				if work is GDScriptFunctionState: yield(work,"completed")
 			startup_host.stage("PRATINJAU "+MAPS[id],.85+.05*i)
 			prewarm_trace.append({"map":id,"geometry":valley.map_ready(id),"route":hud.route.preview_routes.has(id),"ms":(OS.get_ticks_usec()-begin)*.001,"static":Performance.get_monitor(Performance.MEMORY_STATIC)})
 			yield(get_tree(),"idle_frame")
+		for id in [1,2]:
+			if id!=selected and Performance.get_monitor(Performance.MEMORY_STATIC)>valley.MAP_CACHE_LIMIT:
+				valley.drop_extra(id)
+				yield(get_tree(),"idle_frame")
 		prewarm_ready=hud.route.preview_routes.size()==3 and hud.route.atlas!=null and valley.map_ready(selected)
 		for i in range(7): prewarm_ready=prewarm_ready and is_instance_valid(cars[i])
 		print("P43 PREWARM ",JSON.print(prewarm_trace)," ready=",prewarm_ready)
@@ -559,6 +564,7 @@ func change_option(key):
 	if key=="racers": o.racers=max(2,o.racers)
 	if key in ["map","weather","climate"] and not testing and qa=="":
 		preview_generation+=1
+		preview_error=false
 		if not preview_busy:
 			if valley.map_ready(o.map): configure_preview()
 			else:
@@ -584,7 +590,15 @@ func prepare_menu_preview():
 			configure_preview()
 			preview_switches+=1
 			print("P43 PREVIEW READY ",selected," ms=",(OS.get_ticks_usec()-began)*.001)
-		else: print("P43 PREVIEW FAILED ",selected)
+		else:
+			preview_error=true
+			print("P43 PREVIEW FAILED ",selected)
+			# Recover the previous real map selection rather than expose incomplete geometry.
+			cfg.options.map=0 if not race.port and not race.vale else (1 if race.port else 2)
+			var recovery=valley.select_map(cfg.options.map,true)
+			if recovery is GDScriptFunctionState: yield(recovery,"completed")
+			configure_preview()
+			preview_queued=""
 		break
 	world.render_target_update_mode=Viewport.UPDATE_ALWAYS
 	preview_busy=false
@@ -611,6 +625,7 @@ func command(key):
 		hud.request_result_exit(key)
 		return
 	if state=="results" and hud.result_exit!="": return
+	if preview_busy and key=="back": preview_queued=""
 	if preview_busy and not key in ["map","weather","climate","back"]:
 		if key in ["start","restart"]: preview_queued=key
 		return

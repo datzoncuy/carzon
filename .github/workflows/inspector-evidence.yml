@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   evidence:
-    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && (contains(github.event.head_commit.message, '[visual]') || contains(github.event.head_commit.message, '[perf]') || contains(github.event.head_commit.message, '[gate]') || contains(github.event.head_commit.message, '[gallery]') || contains(github.event.head_commit.message, '[p42gate]') || contains(github.event.head_commit.message, '[p42perf]') || contains(github.event.head_commit.message, '[p42edition]') || contains(github.event.head_commit.message, '[p42map]'))
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && (contains(github.event.head_commit.message, '[visual]') || contains(github.event.head_commit.message, '[perf]') || contains(github.event.head_commit.message, '[gate]') || contains(github.event.head_commit.message, '[gallery]') || contains(github.event.head_commit.message, '[p42gate]') || contains(github.event.head_commit.message, '[p42perf]') || contains(github.event.head_commit.message, '[p42edition]') || contains(github.event.head_commit.message, '[p42map]') || contains(github.event.head_commit.message, '[p43edition]') || contains(github.event.head_commit.message, '[p43perf]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -141,6 +141,30 @@ jobs:
             P41_PERF_OUT="$output/P41-perf-$api.json" run_at "$old" --resolution 960x432 --video-driver "$api" --script res://tests/p41_perf.gd | tee "$output/P41-perf-$api.log"
             P41_PERF_OUT="$output/P42-perf-$api.json" run_at "$work" --resolution 960x432 --video-driver "$api" --script res://tests/p41_perf.gd | tee "$output/P42-perf-$api.log"
           done
+      - name: Matched P42 / P43 sustained renderer performance
+        if: contains(github.event.head_commit.message, '[p43perf]')
+        run: |
+          set -euo pipefail
+          export CARZON_HOME="$RUNNER_TEMP/carzon"
+          run_at() { local p="$1"; shift; timeout 360s xvfb-run -a -s '-screen 0 1440x900x24' "$CARZON_HOME/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy --path "$p" "$@"; }
+          mkdir -p build/p42-evidence
+          work="$PWD/argent21"
+          output="$PWD/build/p42-evidence"
+          git fetch --no-tags --depth=1 https://github.com/datzoncuy/carzon.git 455a091277edc82725a53f0290eafe2ae8c79b56
+          git worktree add --detach "$RUNNER_TEMP/p42-baseline" FETCH_HEAD
+          old="$RUNNER_TEMP/p42-baseline/argent21"
+          cp "$work/tests/p43_preview_perf.gd" "$old/tests/p43_preview_perf.gd"
+          run_at "$old" --export-pack Android "$RUNNER_TEMP/p41-import.zip"
+          run_at "$work" --export-pack Android "$RUNNER_TEMP/p42-import.zip"
+          for api in GLES3 GLES2; do
+            XDG_DATA_HOME="$RUNNER_TEMP/p43-base-preview-$api" P43_BASELINE=1 P43_PREVIEW_OUT="$output/Base-P42-preview-$api.json" run_at "$old" --resolution 1280x576 --video-driver "$api" --script res://tests/p43_preview_perf.gd 2>&1 | tee "$output/Base-P42-preview-$api.log"
+            XDG_DATA_HOME="$RUNNER_TEMP/p43-new-preview-$api" P43_BASELINE=0 P43_PREVIEW_OUT="$output/Cand-P43-preview-$api.json" run_at "$work" --resolution 1280x576 --video-driver "$api" --script res://tests/p43_preview_perf.gd 2>&1 | tee "$output/Cand-P43-preview-$api.log"
+            grep -F 'P43 PREVIEW PERF FAILURES 0' "$output/Base-P42-preview-$api.log"
+            grep -F 'P43 PREVIEW PERF FAILURES 0' "$output/Cand-P43-preview-$api.log"
+            if grep -E 'SCRIPT ERROR|SHADER ERROR|previously freed' "$output/"*preview-"$api".log; then exit 1; fi
+            P41_PERF_OUT="$output/BASE-P42-perf-$api.json" run_at "$old" --resolution 960x432 --video-driver "$api" --script res://tests/p41_perf.gd | tee "$output/BASE-P42-perf-$api.log"
+            P41_PERF_OUT="$output/CAND-P43-perf-$api.json" run_at "$work" --resolution 960x432 --video-driver "$api" --script res://tests/p41_perf.gd | tee "$output/CAND-P43-perf-$api.log"
+          done
       - name: Final actual Player and Developer exported feature QA
         if: contains(github.event.head_commit.message, '[p42edition]')
         run: |
@@ -171,6 +195,39 @@ jobs:
               short=1; if [[ "$edition-$api" == developer-GLES3 ]]; then short=0; fi
               P42_EXPORTED=1 P42_SHORT="$short" P42_GATE_OUT="$output/$edition-$api" run --main-pack "$RUNNER_TEMP/$edition.zip" --resolution 1600x900 --video-driver "$api" --script "$work/tests/p42_gate.gd" 2>&1 | tee "$output/$edition-$api.log"
               grep -E 'P42 GATE CHECKS [0-9]+ FAILURES 0' "$output/$edition-$api.log"
+              if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "$output/$edition-$api.log"; then exit 1; fi
+            done
+          done
+      - name: P43 actual Player and Developer exported feature QA
+        if: contains(github.event.head_commit.message, '[p43edition]')
+        run: |
+          set -euo pipefail
+          export CARZON_HOME="$RUNNER_TEMP/carzon"
+          run() { timeout 480s xvfb-run -a -s '-screen 0 1440x900x24' "$CARZON_HOME/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy "$@"; }
+          work="$PWD/argent21"
+          output="$PWD/build/p42-evidence"
+          mkdir -p "$output"
+          run --path "$work" --export-pack Android "$RUNNER_TEMP/player.zip"
+          run --path "$work" --export-pack Developer "$RUNNER_TEMP/developer.zip"
+          python3 - "$work" "$RUNNER_TEMP" <<'PYDESKTOP'
+          import pathlib,sys,zipfile
+          work,tmp=map(pathlib.Path,sys.argv[1:])
+          for edition in ('player','developer'):
+              with zipfile.ZipFile(tmp/(edition+'.zip'),'a',compression=zipfile.ZIP_STORED) as z:
+                  names=set(z.namelist())
+                  for f in (work/'.import').glob('*.stex'):
+                      if not f.name.endswith(('.s3tc.stex','.etc2.stex')):continue
+                      stem=f.name.rsplit('.',2)[0]
+                      name='.import/'+f.name
+                      if '.import/'+stem+'.etc.stex' in names and name not in names:z.write(f,name)
+          PYDESKTOP
+          for edition in player developer; do
+            for api in GLES3 GLES2; do
+              export XDG_DATA_HOME="$RUNNER_TEMP/$edition-$api"
+              mkdir -p "$XDG_DATA_HOME"
+              short=1; if [[ "$edition-$api" == developer-GLES3 ]]; then short=0; fi
+              P42_EXPORTED=1 P42_SHORT="$short" P43_GATE_OUT="$output/$edition-$api" run --main-pack "$RUNNER_TEMP/$edition.zip" --resolution 1600x900 --video-driver "$api" --script "$work/tests/p43_gate.gd" 2>&1 | tee "$output/$edition-$api.log"
+              grep -E 'P43 GATE CHECKS [0-9]+ FAILURES 0' "$output/$edition-$api.log"
               if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "$output/$edition-$api.log"; then exit 1; fi
             done
           done

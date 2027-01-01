@@ -70,6 +70,7 @@ for api in GLES2 GLES3; do
   check "P41 RUNTIME CHECKS 33 FAILURES 0" --video-driver "$api" --script res://tests/p41_runtime.gd
   check "P41 CAR CHECKS 56 FAILURES 0" --video-driver "$api" --script res://tests/p41_car_motion.gd
   check "P42 LOGIC CHECKS 168 FAILURES 0" --video-driver "$api" --script res://tests/p42_logic.gd
+  check "P43 LOGIC CHECKS 192 FAILURES 0" --video-driver "$api" --script res://tests/p43_logic.gd
   check "P40 FAILURES 0" --resolution 960x432 --video-driver "$api" --script res://tests/p40.gd
   check "P38 FX FAILURES 0" --resolution 800x400 --video-driver "$api" --script res://tests/p38fx.gd
   check "ROUTE failures 0" --resolution 1280x640 --video-driver "$api" --script res://tests/p38district.gd

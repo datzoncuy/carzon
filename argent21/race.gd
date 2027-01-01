@@ -48,7 +48,7 @@ func begin(model,city=false,total=2,laps=1,difficulty=1,seed_value=32,free=false
 	count=int(clamp(total,1,6))
 	rounds=laps
 	level=difficulty
-	if level>=2 and not free: pace_map.prepare(R)
+	if level>=2 and not free and count>1: pace_map.prepare(R)
 	number=seed_value
 	var rng=RandomNumberGenerator.new()
 	rng.seed=number
