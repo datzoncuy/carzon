@@ -17,7 +17,7 @@ with (base/'sample.csv').open(newline='') as f:
     assert json.loads(record['sensors'])==row['sensors']
 assert (base/'sample.png').read_bytes().startswith(b'\x89PNG')
 print('Lab exports verified')
-assert report['version']=='0.12.0-p40 (19)' and report['diagnostic']=='STANDAR'
+assert report['version']=='0.14.0-p42 (21)' and report['diagnostic']=='STANDAR'
 assert not report['manual'] and not report['adaptive']
 assert row['sensor_ms']>=row['sensor_max_ms']>=0
 assert row['store_ms']>=row['store_max_ms']>=0
