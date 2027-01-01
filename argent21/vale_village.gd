@@ -362,6 +362,12 @@ func _yard_detail(site,i,shrubs):
 	# Add an agricultural cluster beyond the side wall without touching
 	# any other building or the race lane.
 	if site[2]==3:
+		if i==10:
+			for j in range(8):
+				var p=root+Vector3(-9-j*2.7,0,(-1 if j%2 else 1)*(5+j%3*3))
+				if abs(R.lateral(p))<13 or land.garden.near_water(p) or reserved(p,9): continue
+				p.y=land.surface(p)
+				_hay_roll(p,x.rotated(UP,.17*j),.84+.07*(j%3))
 		for j in range(7):
 			var p=root-z*rng.randf_range(9,26)+x*rng.randf_range(-15,15)
 			if abs(R.lateral(p))<12 or land.garden.near_water(p) or reserved(p,8): continue
@@ -374,6 +380,25 @@ func _yard_detail(site,i,shrubs):
 			for j in range(3):
 				trim.box(p+UP*(.12+j*.24),Vector3(.63,.116,.40),Color("93613c").darkened(j*.06))
 			trim.box(p+UP*.88,Vector3(.71,.07,.48),Color("55443a"))
+
+	# Small kitchen gardens and front-side gravel/stone borders visible
+	# from the road, with central original access path left open.
+	if site[2] in [0,1,2,4,5]:
+		for side in [-1,1]:
+			var plot=root+x*side*(spec[0]*.62)+z*(spec[1]+3.7)
+			if abs(R.lateral(plot))<11 or land.garden.near_water(plot): continue
+			for row in range(3):
+				var q=plot+x*(row-1)*1.02
+				for col in range(3):
+					var pt=q+z*(col-1)*.75
+					pt.y=land.surface(pt)
+					trim.box(pt+UP*.06,Vector3(.48,.12,.33),Color("736049").darkened(.045*row))
+					var plant=pt+UP*.13
+					land._tree(shrubs,plant,.45+.19*rng.randf(),2 if (i+col)%3 else 1,false)
+			for j in range(4):
+				var pt=plot+x*(j-1.5)*.85+z*1.25
+				pt.y=land.surface(pt)
+				land.garden._stone(trim,pt,.36,.21)
 
 func _hay_roll(p,axis,r):
 	var tangent=axis.cross(UP).normalized()
@@ -401,7 +426,9 @@ func build(world):
 		glass=groups[idx][2]
 		_house(s)
 		if not s[2] in [3,6]: _garden(s,groups[idx][4])
+		var yard_seed=land.rng.state
 		_yard_detail(s,i,groups[idx][4])
+		land.rng.state=yard_seed
 		# Entry path to front gate. No path crosses the guardrail.
 		var front=footprint[i]-s[1]*2.72
 		_walk(lane,front,front+s[1]*1.91,footprint[i]+s[1]*1.03,1.04)

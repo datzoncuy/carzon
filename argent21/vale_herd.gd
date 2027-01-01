@@ -2,7 +2,7 @@ extends Reference
 # Original seven-batch Blender cattle, with slow deterministic grazing.
 # Only the small local ground stencil is retained after terrain generation.
 const R=preload("res://vale_route.tres")
-const CENTRES=[Vector3(-329,0,-168),Vector3(-314,0,-190),Vector3(-302,0,-206),Vector3(-291,0,-214),Vector3(-341,0,-181)]
+const CENTRES=[Vector3(-331,0,-146),Vector3(-330,0,-161),Vector3(-334,0,-173),Vector3(-339,0,-183),Vector3(-350,0,-199)]
 var animals=[]
 var grid={}
 var accumulated=0.0
@@ -58,15 +58,30 @@ func tick(eye,tier):
 		var dist=eye.distance_squared_to(node.translation)
 		node.visible=dist<pow(138+tier*33,2)
 		if not node.visible or dist>14400: continue
-		var phase=base_phase*.29+a[5]*1.77
-		var walk=smoothstep(.6,.93,sin(phase))
-		var angle=a[5]*1.73
-		var drift=Vector3(sin(angle),0,cos(angle))*sin(phase)*1.25
+		var phase=fposmod(base_phase+a[5]*3.9,24.0)
+		var heading=a[5]*1.73
+		var turn=0.0
+		var distance=0.0
+		var walk=0.0
+		if phase<4:
+			distance=2.2*smoothstep(0,4,phase)
+			walk=sin(PI*phase/4)
+		elif phase<10: distance=2.2
+		elif phase<12:
+			distance=2.2
+			turn=PI*smoothstep(10,12,phase)
+		elif phase<16:
+			distance=2.2*(1-smoothstep(12,16,phase))
+			turn=PI
+			walk=sin(PI*(phase-12)/4)
+		elif phase<22: turn=PI
+		else: turn=PI+PI*smoothstep(22,24,phase)
+		var drift=Vector3(-sin(heading),0,-cos(heading))*distance
 		var p=a[1]+drift
 		p.y=height(p)+.025
 		node.translation=p
-		node.rotation.y=angle+.12*sin(phase)
-		if a[2]: a[2].rotation.x=lerp(-.60,.05,walk)+.10*sin(phase*4)
-		if a[3]: a[3].rotation.z=.31*sin(phase*7+a[5])
+		node.rotation.y=heading+turn
+		if a[2]: a[2].rotation.x=lerp(-.60,.05,walk)+.075*sin(base_phase*2+a[5])
+		if a[3]: a[3].rotation.z=.31*sin(base_phase*2.4+a[5])
 		for j in range(4):
-			if a[4][j]: a[4][j].rotation.x=walk*.19*sin(phase*11+j*PI)
+			if a[4][j]: a[4][j].rotation.x=walk*.19*sin(base_phase*6+j*PI)

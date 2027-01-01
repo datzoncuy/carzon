@@ -36,6 +36,7 @@ var width=1200.0
 var k=1.0
 var m=38.0
 var motion=1.0
+var press_blend={}
 var info_age=.42
 var info_old=-1
 var info_new=-1
@@ -48,6 +49,12 @@ func animate_menu():
 
 func animate_tick(dt):
 	motion=min(1.0,motion+min(dt,.1)*6.0)
+	for key in zones:
+		if actions.armed(key) and not press_blend.has(key): press_blend[key]=.35
+	for key in press_blend.keys():
+		var weight=1.0 if actions.armed(key) else 0.0
+		press_blend[key]=move_toward(press_blend[key],weight,dt*11.0)
+		if press_blend[key]<=0 and weight==0: press_blend.erase(key)
 	self_modulate.a=lerp(.72,1.0,smoothstep(0,1,motion))
 	var target=g.cfg.car
 	if info_new==-1:
@@ -154,9 +161,10 @@ func button(action,x,y,w,h,label,active=false,big=false,enabled=true):
 	if enabled: zones[action]=Rect2(x,y,w,h)
 	var pressed=enabled and down(action)
 	var on=enabled and (active or pressed)
-	var fill=ACTIVE if pressed else TEAL if on else TILE if enabled else MUTED_TILE
+	var resting=TEAL if enabled and active else TILE if enabled else MUTED_TILE
+	var fill=resting.linear_interpolate(ACTIVE,max(.40 if pressed else 0.0,press_blend.get(action,0.0)) if enabled else 0.0)
 	surface(x,y,w,h,fill,TEAL if on else SOFT)
-	label_at(x,y,w,h,label,INK if on else MILK if enabled else MUTE,big)
+	label_at(x,y,w,h,label,INK if active or (pressed and press_blend.get(action,.65)>.5) else MILK if enabled else MUTE,big)
 
 # Adjacent buttons share the same sloping boundary. Store midpoint
 # rectangles for accessibility/layout and resolve real taps along the seam.
@@ -219,6 +227,8 @@ func _draw():
 		"garage":
 			if g.arrival<1.0: return
 			if g.photo.exiting and g.photo.transition<1:
+				slide_by(width*smoothstep(0,1,g.photo.transition))
+				g.photo.draw_ui(self)
 				slide_by(-width*(1-smoothstep(0,1,g.photo.transition)))
 				garage()
 				slide_by(0)
@@ -305,7 +315,9 @@ func garage():
 		box(m+85,y-9,145,6,SOFT)
 		box(m+85,y-9,145*fraction,6,TEAL)
 	txt(m,401,"%s kW    /    %s Nm    /    %s kg"%[info_number(v.POWER[old],v.POWER[id],t),info_number(v.TORQUE[old],v.TORQUE[id],t),info_number(v.MASS[old],v.MASS[id],t)],16)
-	txt(m,435,"REKOR    "+(g.race.clock(g.cfg.personal()) if g.cfg.personal()>0 else "--:--.---"),16,MUTE)
+	var record=g.cfg.personal()
+	if info_to_record>0 and info_from_record>0 and t<1: record=lerp(info_from_record,info_to_record,t)
+	txt(m,435,"REKOR    "+(g.race.clock(record) if record>0 else "--:--.---"),16,MUTE)
 	for i in range(2):
 		var x=m+253 if i==0 else right-55
 		zones[["prev_car","next_car"][i]]=Rect2(x,266,60,80)

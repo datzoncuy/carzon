@@ -32,6 +32,20 @@ jobs:
             grep -F 'P41 EVIDENCE FAILURES 0' "build/p41-evidence/runtime-$api.txt"
             if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "build/p41-evidence/runtime-$api.txt"; then exit 1; fi
           done
+          run --resolution 1280x576 --video-driver GLES3 --script res://tests/p41_boot_evidence.gd 2>&1 | tee build/p41-evidence/runtime-boot.txt
+          grep -F 'P41 BOOT FAILURES 0' build/p41-evidence/runtime-boot.txt
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' build/p41-evidence/runtime-boot.txt; then exit 1; fi
+      - name: Encode actual game frames (silent evidence)
+        run: |
+          set -euo pipefail
+          for map in 0 1 2; do
+            ffmpeg -hide_banner -loglevel error -framerate 12 -i "build/p41-evidence/GLES3/clip-$map/%03d.png" -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart "build/p41-evidence/GLES3/gameplay-$map.mp4"
+            test -s "build/p41-evidence/GLES3/gameplay-$map.mp4"
+            rm -r "build/p41-evidence/GLES3/clip-$map"
+          done
+          ffmpeg -hide_banner -loglevel error -framerate 12 -i build/p41-evidence/boot/%03d.png -c:v libx264 -pix_fmt yuv420p -crf 21 -movflags +faststart build/p41-evidence/startup.mp4
+          test -s build/p41-evidence/startup.mp4
+          rm -r build/p41-evidence/boot
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

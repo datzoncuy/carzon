@@ -1,0 +1,159 @@
+{
+  "format": "actual clean viewport stills, resized/compressed only",
+  "items": [
+    {
+      "file": "race-0-0.jpg",
+      "sha256": "d2907fb0da760e46ed0c1ee128eb8524925b14a588cdfc8fedbfcfb227110eea",
+      "original_png_sha256": "18e74d25e6bea6f3c98550c22c33aa1ca599cf43d12f0fa1c167840d843691c4",
+      "source": "5586e1a860fbb535658202aae2769d24affee1a9",
+      "ci_run": 53067263183,
+      "renderer": "Godot 3.6.3 GLES3 llvmpipe",
+      "map_id": 0,
+      "car": 0,
+      "ai_opponents": 5,
+      "ticks": 120,
+      "weather": 0,
+      "hour": 1,
+      "original_size": [
+        1280,
+        576
+      ],
+      "size": [
+        960,
+        432
+      ]
+    },
+    {
+      "file": "race-0-1.jpg",
+      "sha256": "714dbf2036ddfe85b9a6d34ddf6f1cb5fb70fabce7830b80742bb5e3d3a4e903",
+      "original_png_sha256": "e3cec4e87d2c2708b9335c32ec3dd52a96acb1fe6722ed2d60181d3f63d7c7a9",
+      "source": "5586e1a860fbb535658202aae2769d24affee1a9",
+      "ci_run": 53067263183,
+      "renderer": "Godot 3.6.3 GLES3 llvmpipe",
+      "map_id": 0,
+      "car": 1,
+      "ai_opponents": 5,
+      "ticks": 165,
+      "weather": 2,
+      "hour": 2,
+      "original_size": [
+        1280,
+        576
+      ],
+      "size": [
+        960,
+        432
+      ]
+    },
+    {
+      "file": "race-1-0.jpg",
+      "sha256": "9bd1716d435102e7b3eb4c52b3e28570c2a14858488a1060ad887bae73c77bf4",
+      "original_png_sha256": "42e8a425878497b129199329a2fb049b30377c29b8d7bda9da64af386e1ad8dc",
+      "source": "5586e1a860fbb535658202aae2769d24affee1a9",
+      "ci_run": 53067263183,
+      "renderer": "Godot 3.6.3 GLES3 llvmpipe",
+      "map_id": 1,
+      "car": 2,
+      "ai_opponents": 5,
+      "ticks": 120,
+      "weather": 0,
+      "hour": 1,
+      "original_size": [
+        1280,
+        576
+      ],
+      "size": [
+        960,
+        432
+      ]
+    },
+    {
+      "file": "race-1-1.jpg",
+      "sha256": "77d337874fbe411f437b42d7c7f92ccca54f617b146b2e157ac605cc99e3c172",
+      "original_png_sha256": "414b44dde5febcf296d0e2df2e5b535d95b0d7d813cebcda184504c5a0711896",
+      "source": "5586e1a860fbb535658202aae2769d24affee1a9",
+      "ci_run": 53067263183,
+      "renderer": "Godot 3.6.3 GLES3 llvmpipe",
+      "map_id": 1,
+      "car": 3,
+      "ai_opponents": 5,
+      "ticks": 165,
+      "weather": 2,
+      "hour": 2,
+      "original_size": [
+        1280,
+        576
+      ],
+      "size": [
+        960,
+        432
+      ]
+    },
+    {
+      "file": "race-2-0.jpg",
+      "sha256": "5c84f89da75704262caee3238c37162973125cb7025bc2de61cc937cf168ef82",
+      "original_png_sha256": "1601125004ae1bf1bb8aea5cade9ef1426f025d71533409f0db38888fb159efb",
+      "source": "5586e1a860fbb535658202aae2769d24affee1a9",
+      "ci_run": 53067263183,
+      "renderer": "Godot 3.6.3 GLES3 llvmpipe",
+      "map_id": 2,
+      "car": 4,
+      "ai_opponents": 5,
+      "ticks": 120,
+      "weather": 0,
+      "hour": 1,
+      "original_size": [
+        1280,
+        576
+      ],
+      "size": [
+        960,
+        432
+      ]
+    },
+    {
+      "file": "race-2-1.jpg",
+      "sha256": "ce1f76776b8742ddd7c5e455ffa36a474dee2b625197f6d19214d2daa6b1d628",
+      "original_png_sha256": "1950a243e76da1591bca5cde6ca6203172f8977b7056e315fb2ea8b70235e001",
+      "source": "5586e1a860fbb535658202aae2769d24affee1a9",
+      "ci_run": 53067263183,
+      "renderer": "Godot 3.6.3 GLES3 llvmpipe",
+      "map_id": 2,
+      "car": 5,
+      "ai_opponents": 5,
+      "ticks": 165,
+      "weather": 2,
+      "hour": 2,
+      "original_size": [
+        1280,
+        576
+      ],
+      "size": [
+        960,
+        432
+      ]
+    },
+    {
+      "file": "race-2-2.jpg",
+      "sha256": "ffb7292847e23178396b312383fef255398a25f10e94aaf0d66166b5a866c1b8",
+      "original_png_sha256": "ae49b9a80cbbea421c149194734cab8c324e8695dd7d6f357ec1a5850364b6e1",
+      "source": "5586e1a860fbb535658202aae2769d24affee1a9",
+      "ci_run": 53067263183,
+      "renderer": "Godot 3.6.3 GLES3 llvmpipe",
+      "map_id": 2,
+      "car": 6,
+      "ai_opponents": 5,
+      "ticks": 210,
+      "weather": 4,
+      "hour": 3,
+      "original_size": [
+        1280,
+        576
+      ],
+      "size": [
+        960,
+        432
+      ]
+    }
+  ]
+}

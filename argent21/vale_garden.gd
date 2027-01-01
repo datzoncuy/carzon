@@ -73,18 +73,25 @@ func _tuft(b,p,scale,tall):
 	var shade=sin(p.x*.13+p.z*.37)+.45*cos(p.z*.29-p.x*.37)
 	var c=Color("83a448").linear_interpolate(Color("cfb961"),smoothstep(.15,1.52,shade))
 	c=c.darkened(rng.randf_range(.03,.22))
-	var spin=rng.randf_range(.0,TAU)
+	var spin=rng.randf_range(.0,PI)
+	var fan=RandomNumberGenerator.new()
+	fan.seed=int(abs(p.x*413+p.z*713)*100)+int(scale*100)
+	# Consume exactly the old fan generator's samples; retessellation must
+	# not silently change the existing placement of every tree/rock.
+	for _n in range(2 if tall else 1):
+		rng.randf()
+		rng.randf()
 	# Small intersecting fans with irregular radii, never two long almost
 	# parallel strips. Each blade-card foot follows the real terrain.
 	for n in range(3 if tall else 2):
-		var axis=Vector3(cos(spin),0,sin(spin))*scale*rng.randf_range(.31,.62)
-		var tip=UP*scale*rng.randf_range(.27,.57)
+		var axis=Vector3(cos(spin),0,sin(spin))*scale*fan.randf_range(.31,.62)
+		var tip=UP*scale*fan.randf_range(.27,.57)
 		var a=p+axis
 		var e=p-axis
 		a.y=land.surface(a)-.07
 		e.y=land.surface(e)-.07
 		b.quad(a+tip-axis*.18,e+tip+axis*.18,e,a,c.darkened(.06*n))
-		spin+=rng.randf_range(.83,1.38)
+		spin+=fan.randf_range(.83,1.38)
 
 func _cluster(b,p,big):
 	count[2]+=1
@@ -188,7 +195,9 @@ func field_detail(i,side,rocks,trees,grass):
 		if j<2 and zone>.30: _stone(rocks,p,r,r*rng.randf_range(.5,1.25))
 		_tuft(grass,p+axis*1.7,rng.randf_range(.9,1.6),true)
 	if zone>.77 and i%27==0 and not land.village.reserved(centre,25):
+		var tree_seed=land.rng.state
 		_cluster(trees,centre,false)
+		land.rng.state=tree_seed
 	rng=saved
 
 func _bend(t):

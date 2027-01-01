@@ -17,6 +17,7 @@ func capture(id,clean=true):
 	check(img!=null and not img.is_empty(),"capture "+id)
 	if img and not img.is_empty():
 		img.convert(Image.FORMAT_RGB8)
+		if not clean: img.flip_y()
 		var sample=img.duplicate()
 		sample.resize(16,8)
 		sample.lock()
@@ -58,6 +59,15 @@ func run():
 		st.world_update()
 		yield(capture(v.id),"completed")
 		print("P41 POSE ",v.id," draw ",Performance.get_monitor(Performance.RENDER_DRAW_CALLS_IN_FRAME)," verts ",Performance.get_monitor(Performance.RENDER_VERTICES_IN_FRAME))
+	# Extra pasture close shot and three successive animation frames.
+	if g.valley.vale.herd.animals.size()>0:
+		var cow=g.valley.vale.herd.animals[0][0]
+		st.body.translation=cow.translation+Vector3(5,2.4,5)
+		g.camera.translation=st.body.translation
+		g.camera.look_at(cow.translation+Vector3.UP*.7,Vector3.UP)
+		g.camera.fov=58
+		g.valley.update_lod(g.camera.translation,4)
+		yield(capture("pasture-close"),"completed")
 	st.leave()
 	# Actual racing stills from all three maps with six real race grid cars.
 	# Capture before any added overlay and while the player/AI are running.
@@ -78,6 +88,17 @@ func run():
 			g.world.size=Vector2(1280,576)
 			yield(capture("race-"+str(map)+"-"+str(j)),"completed")
 			print("P41 RACE ",map," car ",g.cfg.car," count ",g.race.count," ticks ",g.race.ticks)
+			if g.driver=="GLES3" and j==0:
+				var frames=out+"/clip-"+str(map)
+				Directory.new().make_dir_recursive(frames)
+				g.world.size=Vector2(960,432)
+				for frame_id in range(30):
+					for _step in range(5): g._physics_process(1.0/60)
+					g.refresh(5.0/60)
+					yield(frame(),"completed")
+					var shot=g.world.get_texture().get_data()
+					shot.convert(Image.FORMAT_RGB8)
+					check(shot.save_png(frames+"/%03d.png"%frame_id)==OK,"gameplay video frame")
 	g.open_garage()
 	g.command("options")
 	g.command("controller")

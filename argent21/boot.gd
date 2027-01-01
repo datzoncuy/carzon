@@ -23,14 +23,13 @@ func _ready():
 	font.font_data=preload("res://art/Barlow-SemiBold.ttf")
 	font.size=20
 	rng.randomize()
-	var dir=Directory.new()
-	if dir.open("res://art/p41/loading")==OK:
-		dir.list_dir_begin(true,true)
-		var name=dir.get_next()
-		while name!="":
-			if name.ends_with(".jpg") or name.ends_with(".png"): deck.append("res://art/p41/loading/"+name)
-			name=dir.get_next()
-		dir.list_dir_end()
+	# Explicit runtime capture inventory also works inside exported PCKs,
+	# where imported JPGs may appear only as .import remaps in listings.
+	for map in range(3):
+		for shot in range(3 if map==2 else 2):
+			var path="res://art/p41/loading"+("/race-%d-%d.jpg"%[map,shot])
+			if ResourceLoader.exists(path): deck.append(path)
+
 	for i in range(deck.size()-1,0,-1):
 		var j=rng.randi_range(0,i)
 		var temp=deck[i]
