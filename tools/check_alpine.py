@@ -26,7 +26,7 @@ non_etc={'coast.png','plume.png','frond.png','shade.png','cloth.png','canopy.png
 for edition in ("PLAYER","DEVELOPER"):
  for driver in ("GLES2","GLES3"):
     label=edition+"-"+driver
-    apk=arg.apk_dir/f"CARZON-P43-{label}-arm64-unsigned.apk"
+    apk=arg.apk_dir/f"CARZON-P44-{label}-arm64-unsigned.apk"
     sha=hashlib.sha256(apk.read_bytes()).hexdigest()
     assert sha==Path(str(apk)+'.sha256').read_text().split()[0]
     with zipfile.ZipFile(apk) as z:

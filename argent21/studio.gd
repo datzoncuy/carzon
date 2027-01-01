@@ -6,7 +6,7 @@ const Port=preload("res://velora.gd")
 const Climate=preload("res://climate.gd")
 const SPEEDS=[2.0,5.0,10.0,25.0,50.0]
 const SPEED_NAMES=["PRECISION","SLOW","NORMAL","FAST","SURVEY"]
-const VERSION="0.14.0-p42"
+const VERSION="0.16.0-p44"
 var g
 var store=Store.new()
 var collisions=Collision.new()
@@ -152,12 +152,12 @@ func apply_camera():
 	g.camera.fov=fov
 func world_update():
 	var eye=g.camera.translation
-	g.valley.update_lod(eye,quality)
+	g.valley.update_lod(eye,g.feature_quality)
 	if map_id==2: g.valley.vale.select(-1)
 	if map_id==0: g.valley.beacon.preview(max(.016,get_process_delta_time()))
-	g.valley.atmosphere(weather,eye,-g.camera.transform.basis.z,quality,map_id==1 and Port.tunnel(Port.angle(eye)) and eye.y<Port.floor_at(eye)+7.0)
+	g.valley.atmosphere(weather,eye,-g.camera.transform.basis.z,g.feature_quality,map_id==1 and Port.tunnel(Port.angle(eye)) and eye.y<Port.floor_at(eye)+7.0)
 	if map_id==1:
-		g.valley.port.update(eye,quality,0,true,g.valley.tint,hour,true)
+		g.valley.port.update(eye,g.feature_quality,0,true,g.valley.tint,hour,true)
 		for gate in g.valley.port.gates: gate.visible=false
 func release_controls():
 	g.hud.actions.clear()
@@ -229,7 +229,7 @@ func timestamp_utc():
 	var t=OS.get_datetime(true)
 	return "%04d-%02d-%02dT%02d:%02d:%02dZ"%[t.year,t.month,t.day,t.hour,t.minute,t.second]
 func metadata():
-	return {"schema_version":1,"timestamp":timestamp_utc(),"game_version":VERSION,"build_identifier":VERSION+" (21)","source_commit":metadata_version().source_commit,"map_id":map_id,"map_name":g.MAPS[map_id],"camera_world_position":v3(g.camera.global_transform.origin),"camera_rotation":v3(g.camera.rotation_degrees),"rotation_units":"degrees","camera_fov":fov,"camera_speed":SPEEDS[speed_id],"time_preset":g.HOURS[hour],"weather_preset":weather.NAMES[weather_id],"graphics_profile":g.hud.LEVELS[quality],"active_renderer":g.driver,"viewport_resolution":[int(g.world.size.x),int(g.world.size.y)],"selected_object_id":selection.get("object_id",null),"selected_object_name":selection.get("name",null),"selected_object_node_path":selection.get("node_path",null),"selected_object_world_position":selection.get("world_position",null),"object_material_information":selection.get("materials",null),"object_lod_information":selection.get("lod",null),"object_details":selection.duplicate(true),"issue_category":Store.CATEGORIES[category],"issue_priority":Store.PRIORITIES[priority],"owner_description":description.text.strip_edges()}
+	return {"schema_version":1,"timestamp":timestamp_utc(),"game_version":VERSION,"build_identifier":VERSION+" (23)","source_commit":metadata_version().source_commit,"map_id":map_id,"map_name":g.MAPS[map_id],"camera_world_position":v3(g.camera.global_transform.origin),"camera_rotation":v3(g.camera.rotation_degrees),"rotation_units":"degrees","camera_fov":fov,"camera_speed":SPEEDS[speed_id],"time_preset":g.HOURS[hour],"weather_preset":weather.NAMES[weather_id],"graphics_profile":g.hud.LEVELS[quality],"active_renderer":g.driver,"viewport_resolution":[int(g.world.size.x),int(g.world.size.y)],"render_diagnostics":g.render_diagnostics(),"selected_object_id":selection.get("object_id",null),"selected_object_name":selection.get("name",null),"selected_object_node_path":selection.get("node_path",null),"selected_object_world_position":selection.get("world_position",null),"object_material_information":selection.get("materials",null),"object_lod_information":selection.get("lod",null),"object_details":selection.duplicate(true),"issue_category":Store.CATEGORIES[category],"issue_priority":Store.PRIORITIES[priority],"owner_description":description.text.strip_edges()}
 func capture(is_report):
 	if capturing or g.state!="inspect": return
 	capturing=true
@@ -323,7 +323,7 @@ func metadata_version():
 		f.close()
 		if parsed.error==OK and parsed.result is Dictionary:
 			sha=parsed.result.get("source_commit",null)
-	return {"version":VERSION,"build_identifier":VERSION+" (21)","source_commit":sha}
+	return {"version":VERSION,"build_identifier":VERSION+" (23)","source_commit":sha}
 func return_to_location():
 	var d=detail_data
 	if not d.has("camera_world_position") or not d.has("camera_rotation"): return
@@ -399,7 +399,7 @@ func command(key):
 				g.valley.last_weather=-1.0
 				world_update()
 		"ds_quality":
-			quality=(quality+1)%5
+			quality=(quality+1)%g.Quality.COUNT
 			if g.state=="inspect": g.set_quality(quality)
 		"ds_speed": speed_id=(speed_id+1)%5
 		"ds_sens": sensitivity=0.5 if sensitivity>=2.0 else sensitivity+.5
@@ -635,7 +635,7 @@ func draw(h):
 	else:
 		h.box(0,0,w,65,dim)
 		h.txt(16,24,"WORLD INSPECTOR  /  "+g.MAPS[map_id],17,cyan,true)
-		h.txt(16,48,g.HOURS[hour]+" · "+weather.NAMES[weather_id]+" · "+h.LEVELS[quality]+" · "+str(int(SPEEDS[speed_id]))+" m/s",14,h.MILK)
+		h.txt(16,48,g.HOURS[hour]+" · "+weather.NAMES[weather_id]+" · "+h.LEVELS[quality]+" · "+str(int(SPEEDS[speed_id]))+" m/s · %d×%d"%[g.world.size.x,g.world.size.y],14,h.MILK)
 		var bw=100
 		h.button("ds_settings",w-422,10,bw,47,"SETTINGS")
 		h.button("ds_gallery",w-316,10,bw,47,"GALLERY")

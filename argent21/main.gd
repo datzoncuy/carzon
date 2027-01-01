@@ -104,8 +104,13 @@ var previous_cue=0.0
 var focus=true
 var capture_started=0
 const Pose=preload("res://visual_pose.gd")
-const HEIGHTS=[540,630,675,765,900]
-const CAPS=[30,60,60,60,60]
+const Quality=preload("res://quality_policy.gd")
+const HEIGHTS=Quality.HEIGHTS
+const CAPS=Quality.CAPS
+var render_policy={}
+var resolution_reason="startup"
+var resolution_changes=0
+var feature_quality=2
 var player_pose=Pose.new()
 var cpu_pose=Pose.new()
 var snap_camera=true
@@ -247,7 +252,7 @@ func _ready():
 func set_time(hour):
 	cfg.daytime=int(clamp(hour,0,3))
 	valley.set_time(cfg.daytime)
-	valley.configure(driver,cfg.quality)
+	valley.configure(driver,feature_quality)
 	markers.cloth.set_shader_param("tint",valley.tint)
 	for model in cars:
 		if model: model.set_time(cfg.daytime,valley.tint,valley.sun_dir)
@@ -258,31 +263,49 @@ func apply_cap(limit):
 	if Engine.has_singleton("CarzonLab"):
 		Engine.get_singleton("CarzonLab").requestRefresh(limit)
 
-func set_quality(level):
-	cfg.quality=int(clamp(level,0,4))
-	apply_cap(FPS[cfg.options.fps] if cfg.options.fps else CAPS[cfg.quality])
+func reset_scale(reason):
 	zoom=1.0
 	frames=0
 	window=0
 	stable_windows=0
 	slow_frames=0
 	cooldown=0.0
-	# GLES2 offscreen inspection viewport can produce black pixels with MSAA.
-	# Keep previous gameplay/Performance Lab policy.
-	world.msaa=Viewport.MSAA_2X if state!="inspect" and level==4 and driver=="GLES2" else Viewport.MSAA_DISABLED
-	world.fxaa=driver=="GLES3"
-	output.texture.flags=Texture.FLAG_FILTER
-	markers.quality(level)
-	valley.configure(driver,cfg.quality)
-	resize()
+	resolution_reason=reason
 
-func resize():
-	screen=get_viewport().size
-	var h=round(min(screen.y,HEIGHTS[cfg.quality]*zoom))
-	var desired=Vector2(round(h*screen.x/max(1,screen.y)),h)
-	if desired!=world.size: world.size=desired
-	output.rect_size=screen
-	hud.layout()
+func set_quality(level):
+	cfg.quality=Quality.normalize(level)
+	feature_quality=Quality.features(cfg.quality)
+	apply_cap(FPS[cfg.options.fps] if cfg.options.fps else CAPS[cfg.quality])
+	reset_scale("profile")
+	resize("profile",true)
+	markers.quality(feature_quality)
+	valley.configure(driver,feature_quality)
+
+func resize(reason="display",apply_aa=false):
+	var current=get_viewport().size
+	if current.x<1 or current.y<1: return
+	var display_changed=current!=screen
+	screen=current
+	if not cfg.adaptive: zoom=1.0
+	render_policy=Quality.effective(screen,cfg.quality,driver,OS.get_name(),cfg.adaptive,zoom)
+	var desired=render_policy.size
+	if apply_aa or (display_changed and qa!="lab" and state!="photo"):
+		var aa=Quality.aa(driver,cfg.quality,state in ["inspect","photo"],render_policy.fixed_size,render_policy.supersample)
+		world.msaa=aa.msaa
+		world.fxaa=aa.fxaa
+	if output.texture.flags!=Texture.FLAG_FILTER: output.texture.flags=Texture.FLAG_FILTER
+	if desired!=world.size:
+		world.size=desired
+		resolution_changes+=1
+		resolution_reason=reason
+	# Adaptive changes affect only the 3D target, not touch/UI layout.
+	if display_changed or output.rect_size!=screen:
+		output.rect_size=screen
+		hud.layout()
+	hud.update()
+
+func render_diagnostics():
+	return {"profile":Quality.NAMES[cfg.quality],"feature_tier":feature_quality,"system_screen":[int(OS.get_screen_size().x),int(OS.get_screen_size().y)],"root":[int(screen.x),int(screen.y)],"world":[int(world.size.x),int(world.size.y)],"qualified":[int(render_policy.get("fixed_size",world.size).x),int(render_policy.get("fixed_size",world.size).y)],"scale":world.size.y/max(1.0,screen.y),"status":render_policy.get("status","MENUNGGU LAYAR"),"adaptive":cfg.adaptive,"adaptive_scale":zoom,"reason":resolution_reason,"changes":resolution_changes,"msaa":world.msaa,"fxaa":world.fxaa,"renderer":driver,"target_fps":Engine.target_fps,"measured_fps":Engine.get_frames_per_second()}
 
 func pool_dust():
 	world.add_child(effects)
@@ -394,6 +417,8 @@ func transition_is_ready():
 func run_transition(kind,previous_state):
 	while not transition_loader.displayed: yield(get_tree(),"idle_frame")
 	world.render_target_update_mode=Viewport.UPDATE_DISABLED
+	reset_scale("session")
+	resize("session")
 	transition_loader.stage("MENYIAPKAN SUMBER DAYA",.08)
 	yield(get_tree(),"idle_frame")
 	if kind=="entry":
@@ -696,6 +721,12 @@ func command(key):
 		# Legacy cycling must update both axle fields just like a catalog selection.
 		if cfg.catalog.apply(key,next if next<=cfg.PARTS[key] else (-2 if key=="height" else 0),d,cfg.car): rebuild()
 		return
+	if key=="graphics_defaults":
+		cfg.adaptive=false
+		cfg.options.fps=0
+		set_quality(Quality.MEDIUM)
+		save()
+		return
 	if key.begins_with("q") and key.length()==2:
 		set_quality(int(key.substr(1)))
 		save()
@@ -853,7 +884,7 @@ func _input(e):
 		if state=="garage":
 			match e.scancode:
 				KEY_V: start_film()
-				KEY_T: begin_test("profiles",[0,1,2,3,4])
+				KEY_T: begin_test("profiles",Quality.TIERS)
 				KEY_Y: begin_test("pressure",[3,4])
 				KEY_B: begin_test("soak",[cfg.quality])
 				KEY_J:
@@ -959,7 +990,7 @@ func sample_surfaces():
 	for i in range(race.count):
 		var unit=race.grid[i]
 		if i==0 or (unit.pos.distance_squared_to(camera.translation)<4096):
-			effects.sample(unit,i,race.weather.values,cfg.quality)
+			effects.sample(unit,i,race.weather.values,feature_quality)
 	skid.sample(race.player,race.weather.values)
 
 func refresh(dt):
@@ -1060,7 +1091,7 @@ func refresh(dt):
 		model.visible=i==0 or (not garage and unit.pos.distance_squared_to(camera.translation)<90000)
 		if model.visible:
 			var inside=i==0 and not garage and mode==1 and not shop.locked()
-			model.sync(views[i],camera.translation,cfg.quality,driver=="GLES3",i>0,race.player if inside else null)
+			model.sync(views[i],camera.translation,feature_quality,driver=="GLES3",i>0,race.player if inside else null)
 			if inside:
 				# Follow the seat after the suspension settles, including the bump stops.
 				camera.translation=model.body.to_global(Vector3(-.318,Coach.SEAT[unit.variant],-.045))
@@ -1084,9 +1115,9 @@ func refresh(dt):
 	if qa=="lab" and state=="play" and lab.row.has("tracking") and not lab.report.partial.empty():
 		lab.track_beacon()
 		if lock_pose and lab.selection==5: lab.inspection_view()
-	valley.update_lod(camera.translation,cfg.quality)
-	valley.atmosphere(race.weather,camera.translation,-camera.transform.basis.z,cfg.quality,race.port and (R.tunnel(R.angle(v.pos)) or R.PLAN.inside(camera.translation) or (shop.locked() and shop.frame.xform_inv(camera.translation).z<0)),race.ticks/60.0)
-	if race.port: valley.port.update(camera.translation,cfg.quality,(race.gates[0]+1)%14,free,valley.tint,cfg.daytime)
+	valley.update_lod(camera.translation,feature_quality)
+	valley.atmosphere(race.weather,camera.translation,-camera.transform.basis.z,feature_quality,race.port and (R.tunnel(R.angle(v.pos)) or R.PLAN.inside(camera.translation) or (shop.locked() and shop.frame.xform_inv(camera.translation).z<0)),race.ticks/60.0)
+	if race.port: valley.port.update(camera.translation,feature_quality,(race.gates[0]+1)%14,free,valley.tint,cfg.daytime)
 	elif race.vale: valley.vale.select(-1 if free else (race.gates[0]+1)%race.SECTORS)
 	else: markers.select(race.gates[0]+1)
 
@@ -1135,7 +1166,7 @@ func _process(dt):
 	sounds.sync(race.player,cfg.muted or not focus or not state in ["play","count","coast","results"],race,cfg.options.volume)
 	if qa=="lab": lab.tick()
 	elif qa!="": sample()
-	if state in ["play","coast","results"] and cfg.adaptive and not recording:
+	if state=="play" and cfg.adaptive and not recording and focus:
 		adapt(dt)
 	hud.update()
 	if recording: record_frame()
@@ -1143,12 +1174,13 @@ func _process(dt):
 # 2 s windows. Decline only under sustained pressure, never on a lone long frame.
 # Require three clean windows to recover. Resolution is fixed unless opted in.
 func adapt(dt):
-	window+=dt
+	if not cfg.adaptive or state!="play" or dt<=0.0: return
+	window+=min(dt,.25)
 	frames+=1
 	cooldown=max(0.0,cooldown-dt)
 	# Adaptive is opt-in. A high refresh request alone does not raise
 	# the pressure threshold above this profile's sustainable goal.
-	var goal=min(Engine.target_fps,CAPS[cfg.quality])
+	var goal=max(1,min(Engine.target_fps if Engine.target_fps>0 else CAPS[cfg.quality],CAPS[cfg.quality]))
 	if dt*goal>1.12: slow_frames+=1
 	if window<1.999: return
 	var ratio=frames/window/goal
@@ -1156,14 +1188,14 @@ func adapt(dt):
 	stable_windows=stable_windows+1 if ratio>.989 and slow_frames<=frames*.03 else 0
 	var old=zoom
 	if cooldown<.001:
-		if pressure: zoom=max(.84 if cfg.quality<=1 else .70,zoom-(.15 if ratio<.8 else .075))
-		elif stable_windows>=3: zoom=min(1.0,zoom+.075)
+		if pressure: zoom=max(Quality.floor_for(cfg.quality),zoom-(.10 if ratio<.8 else .05))
+		elif stable_windows>=3: zoom=min(1.0,zoom+.05)
 	if abs(zoom-old)>.001:
-		cooldown=4.0 if pressure else 6.0
+		cooldown=4.0 if pressure else 8.0
 		stable_windows=0
-		if round(min(screen.y,HEIGHTS[cfg.quality]*zoom))!=world.size.y:
+		if Quality.effective(screen,cfg.quality,driver,OS.get_name(),true,zoom).size!=world.size:
 			var started=OS.get_ticks_usec()
-			resize()
+			resize("pressure" if pressure else "recovery")
 			if qa=="lab": lab.resized(pressure,ratio,started)
 	window=0.0
 	frames=0

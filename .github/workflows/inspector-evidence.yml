@@ -6,9 +6,9 @@ permissions:
   contents: read
 jobs:
   evidence:
-    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && (contains(github.event.head_commit.message, '[visual]') || contains(github.event.head_commit.message, '[perf]') || contains(github.event.head_commit.message, '[gate]') || contains(github.event.head_commit.message, '[gallery]') || contains(github.event.head_commit.message, '[p42gate]') || contains(github.event.head_commit.message, '[p42perf]') || contains(github.event.head_commit.message, '[p42edition]') || contains(github.event.head_commit.message, '[p42map]') || contains(github.event.head_commit.message, '[p43edition]') || contains(github.event.head_commit.message, '[p43perf]') || contains(github.event.head_commit.message, '[p43browse]') || contains(github.event.head_commit.message, '[p44probe]'))
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && (contains(github.event.head_commit.message, '[visual]') || contains(github.event.head_commit.message, '[perf]') || contains(github.event.head_commit.message, '[gate]') || contains(github.event.head_commit.message, '[gallery]') || contains(github.event.head_commit.message, '[p42gate]') || contains(github.event.head_commit.message, '[p42perf]') || contains(github.event.head_commit.message, '[p42edition]') || contains(github.event.head_commit.message, '[p42map]') || contains(github.event.head_commit.message, '[p43edition]') || contains(github.event.head_commit.message, '[p43perf]') || contains(github.event.head_commit.message, '[p43browse]') || contains(github.event.head_commit.message, '[p44probe]') || contains(github.event.head_commit.message, '[p44compare]') || contains(github.event.head_commit.message, '[p44edition]'))
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       LIBGL_ALWAYS_SOFTWARE: 1
     steps:
@@ -201,7 +201,7 @@ jobs:
             done
           done
       - name: P43 actual Player and Developer exported feature QA
-        if: contains(github.event.head_commit.message, '[p43edition]')
+        if: contains(github.event.head_commit.message, '[p43edition]') || contains(github.event.head_commit.message, '[p44edition]')
         run: |
           set -euo pipefail
           export CARZON_HOME="$RUNNER_TEMP/carzon"
@@ -228,8 +228,13 @@ jobs:
               export XDG_DATA_HOME="$RUNNER_TEMP/$edition-$api"
               mkdir -p "$XDG_DATA_HOME"
               short=1; if [[ "$edition-$api" == developer-GLES3 ]]; then short=0; fi
-              P42_EXPORTED=1 P42_SHORT="$short" P43_GATE_OUT="$output/$edition-$api" run --main-pack "$RUNNER_TEMP/$edition.zip" --resolution 1600x900 --video-driver "$api" --script "$work/tests/p43_gate.gd" 2>&1 | tee "$output/$edition-$api.log"
-              grep -E 'P43 GATE CHECKS [0-9]+ FAILURES 0' "$output/$edition-$api.log"
+              if [[ "${{ contains(github.event.head_commit.message, '[p44edition]') }}" == "true" ]]; then
+                P42_EXPORTED=1 P42_SHORT="$short" P44_GATE_OUT="$output/$edition-$api" run --main-pack "$RUNNER_TEMP/$edition.zip" --resolution 1600x900 --video-driver "$api" --script "$work/tests/p44_gate.gd" 2>&1 | tee "$output/$edition-$api.log"
+                grep -E 'P44 GATE CHECKS [0-9]+ FAILURES 0' "$output/$edition-$api.log"
+              else
+                P42_EXPORTED=1 P42_SHORT="$short" P43_GATE_OUT="$output/$edition-$api" run --main-pack "$RUNNER_TEMP/$edition.zip" --resolution 1600x900 --video-driver "$api" --script "$work/tests/p43_gate.gd" 2>&1 | tee "$output/$edition-$api.log"
+                grep -E 'P43 GATE CHECKS [0-9]+ FAILURES 0' "$output/$edition-$api.log"
+              fi
               if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "$output/$edition-$api.log"; then exit 1; fi
             done
           done
@@ -261,10 +266,35 @@ jobs:
             grep -E 'P44 PROBE CHECKS [0-9]+ FAILURES 0' "build/p42-evidence/p44-$api.log"
             if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "build/p42-evidence/p44-$api.log"; then exit 1; fi
           done
+      - name: Matched exact P43 versus P44 two-renderer clarity and cost
+        if: contains(github.event.head_commit.message, '[p44compare]')
+        run: |
+          set -euo pipefail
+          export CARZON_HOME="$RUNNER_TEMP/carzon"
+          run_at() { local p="$1"; shift; timeout 630s xvfb-run -a -s '-screen 0 2400x1080x24' "$CARZON_HOME/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy --path "$p" "$@"; }
+          output="$PWD/build/p42-evidence"
+          work="$PWD/argent21"
+          mkdir -p "$output"
+          git fetch --no-tags --depth=1 https://github.com/datzoncuy/carzon.git 2a0234801add7b784cd94b231db8ee1dce88324e
+          git worktree add --detach "$RUNNER_TEMP/p43-baseline" FETCH_HEAD
+          old="$RUNNER_TEMP/p43-baseline/argent21"
+          cp "$work/tests/p44_probe.gd" "$old/tests/p44_probe.gd"
+          run_at "$old" --export-pack Android "$RUNNER_TEMP/p43-p44-baseline.zip"
+          run_at "$work" --export-pack Android "$RUNNER_TEMP/p44-candidate.zip"
+          for api in GLES3 GLES2; do
+            XDG_DATA_HOME="$RUNNER_TEMP/base43-$api" P44_COMPAT_SAFE=1 P44_MODE=equal P44_OUT="$output/base-equal-$api" run_at "$old" --resolution 2000x900 --video-driver "$api" --script res://tests/p44_probe.gd 2>&1 | tee "$output/base-equal-$api.log"
+            XDG_DATA_HOME="$RUNNER_TEMP/base43wide-$api" P44_COMPAT_SAFE=1 P44_MODE=wide P44_OUT="$output/base-wide-$api" run_at "$old" --resolution 2400x1080 --video-driver "$api" --script res://tests/p44_probe.gd 2>&1 | tee "$output/base-wide-$api.log"
+            XDG_DATA_HOME="$RUNNER_TEMP/cand44-$api" P44_OUT="$output/cand-$api" run_at "$work" --resolution 2000x900 --video-driver "$api" --script res://tests/p44_probe.gd 2>&1 | tee "$output/cand-$api.log"
+            XDG_DATA_HOME="$RUNNER_TEMP/cand44wide-$api" P44_MODE=wide P44_OUT="$output/cand-wide-$api" run_at "$work" --resolution 2400x1080 --video-driver "$api" --script res://tests/p44_probe.gd 2>&1 | tee "$output/cand-wide-$api.log"
+            for file in "$output/base-equal-$api.log" "$output/base-wide-$api.log" "$output/cand-$api.log" "$output/cand-wide-$api.log"; do
+              grep -E 'P44 PROBE CHECKS [0-9]+ FAILURES 0' "$file"
+              if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "$file"; then exit 1; fi
+            done
+          done
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: CARZON-P42-EVIDENCE-${{ github.sha }}
+          name: CARZON-P44-EVIDENCE-${{ github.sha }}
           if-no-files-found: warn
           retention-days: 1
           path: |

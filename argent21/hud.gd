@@ -13,7 +13,7 @@ const MUTED_TILE=Color("0f1c24")
 const ACTIVE=Color("62fff0")
 const TILE=Color("162832")
 const MODELS=["VANTA R","ELARA GT","NIVRA S","AUREX X1","KAIRO DRS","RAVEX RS","BRAVON V8"]
-const LEVELS=["LEGACY","LOW","MEDIUM","HIGH","ULTRA"]
+const LEVELS=preload("res://quality_policy.gd").NAMES
 const CATEGORY=["WARNA BODI","FINISH CAT","VELG","WARNA VELG","KALIPER","SAYAP","BODY KIT","TINGGI","KACA","NEON"]
 var g
 var fonts={}
@@ -516,7 +516,7 @@ func options():
 	var labels=["GRAFIS","KONTROL","SUARA"]
 	if paused: labels.append("SESI")
 	txt(m,68,"JEDA" if paused else "PENGATURAN",45,MILK,true)
-	txt(width-m,59,"%s    /    %d × %d    /    %d FPS"%[g.driver,g.world.size.x,g.world.size.y,Engine.target_fps],17,TEAL,false,2)
+	txt(width-m,59,"%s    /    %d × %d    /    %d FPS AKTUAL"%[g.driver,g.world.size.x,g.world.size.y,Engine.get_frames_per_second()],17,TEAL,false,2)
 	box(m,88,width-2*m,1,SOFT)
 	box(m,87,w,3,TEAL)
 	for i in range(labels.size()):
@@ -533,14 +533,16 @@ func options():
 	match settings_tab:
 		0:
 			txt(x,141,"PROFIL GRAFIS",18,MUTE)
-			var bw=(wide-32)/5
-			for i in range(5): button("q"+str(i),x+i*(bw+8),162,bw,58,LEVELS[i],g.cfg.quality==i)
+			var bw=(wide-40)/6
+			for i in range(6): button("q"+str(i),x+i*(bw+8),162,bw,58,LEVELS[i],g.cfg.quality==i)
 			setting("adaptive",x,244,col,"RESOLUSI ADAPTIF","AKTIF" if g.cfg.adaptive else "NONAKTIF",g.cfg.adaptive)
 			setting("fps",x+col+12,244,col,"TARGET FPS",["PROFIL","30","60","90","120"][o.fps])
 			txt(x,351,"Resolusi internal saat ini",17,MUTE)
 			txt(x+wide,354,"%d × %d"%[g.world.size.x,g.world.size.y],25,MILK,true,2)
 			box(x,374,wide,1,SOFT)
-			txt(x,409,"Batas FPS mengikuti kemampuan perangkat.",17,MUTE)
+			txt(x,405,"LAYAR %d × %d · TARGET %d FPS · %s"%[g.screen.x,g.screen.y,Engine.target_fps,g.render_policy.get("status","MENUNGGU LAYAR")],15,TEAL)
+			button("graphics_defaults",x,427,min(wide,260),51,"RESET GRAFIS")
+			txt(x+wide,464,"MAX opsional; ukur FPS dan panas.",15,MUTE,false,2)
 		1:
 			txt(x,141,"PENGENDALIAN",18,MUTE)
 			setting("control",x,158,col,"KEMUDI",g.CONTROLS[o.control])

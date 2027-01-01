@@ -1,0 +1,218 @@
+{
+  "status": "PASS",
+  "count": 35,
+  "total_bytes": 39576825,
+  "errors": [],
+  "files": [
+    {
+      "path": "argent21/art/p42/loading/race-0-0.jpg.raw",
+      "bytes": 1165099,
+      "git_blob_sha1": "76f9de4d1fe39f7baada655938387bca19c968b1",
+      "sha256": "049150e62bab3654823df5dbdfc9e8c485fda950d8553cf7687559d25ef89876"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-0-1.jpg.raw",
+      "bytes": 1405393,
+      "git_blob_sha1": "ef8d718f3f1189a50059a7056b55ebc0a9d8628f",
+      "sha256": "9c8f17e5a98c5db306386e69412a07a41943872b783df276ddffadfd32492c44"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-0-10.jpg.raw",
+      "bytes": 838562,
+      "git_blob_sha1": "55b0d17368226a819fd181456bdd6287e66276c7",
+      "sha256": "77e167a151d8867e6cb4025ae17b8f2504bf2144ddc8fa7401605a2dd26f010d"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-0-11.jpg.raw",
+      "bytes": 1211045,
+      "git_blob_sha1": "b5ae013e25251ef09db3b507c555362c756e68ab",
+      "sha256": "c2f14139bdc139b7a1f7ace73e19ad92ce2abc98f18131d1801de25ef3fc6331"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-0-2.jpg.raw",
+      "bytes": 1182982,
+      "git_blob_sha1": "5beeb1f0bad61cf02c3abeb8730c60faf98ba857",
+      "sha256": "832037a3ca2d451775749de8fa4bc1798c27c6ee997a697f8142832795458d57"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-0-3.jpg.raw",
+      "bytes": 1183119,
+      "git_blob_sha1": "686a24649c6a09d1b2e0916473052c8c514fcc84",
+      "sha256": "29e772d3b16d8eb65a953158343516cfbd022713290ca09e7e81e7502cf8e450"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-0-4.jpg.raw",
+      "bytes": 1386194,
+      "git_blob_sha1": "752e08317718b32de0b50d6c1663a044c2dc3c45",
+      "sha256": "20bb94929fa782636a97e6fee9aeaec3d1bb27ca450f171cc52cb596dfbb1bfb"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-0-5.jpg.raw",
+      "bytes": 1014181,
+      "git_blob_sha1": "ba72f56d1e175ac8e4a41beeadb11872b038694f",
+      "sha256": "4415dc4fbb5518a815da822eb6a5d77111ddff56f93125eaac2fb93648f06461"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-0-6.jpg.raw",
+      "bytes": 1250517,
+      "git_blob_sha1": "00527c0e04024bbae39281bf19758e40e9bcffe8",
+      "sha256": "610fbb80c5a8da4f003ec5a1d10d9c5452fa0f704d01563ab2cc95def87ff244"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-0-7.jpg.raw",
+      "bytes": 1280144,
+      "git_blob_sha1": "3e666d485425bd3933ddcc5121b4aa9b8a9be06e",
+      "sha256": "ef3e1adb65d4272e68c81d8f54731b64cdad93c6894a309794d818c98d3c754b"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-0-9.jpg.raw",
+      "bytes": 1558435,
+      "git_blob_sha1": "bc7c62a9e4a18d83f6377a8d1042c34d73bfb015",
+      "sha256": "80f9466d5998dd3176b791e512de7edaa4bb5485b93e123e68c135bcf774a57d"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-1-0.jpg.raw",
+      "bytes": 961827,
+      "git_blob_sha1": "0c98ebc69d36a37e72455fe67b9e9a5611607b60",
+      "sha256": "2f73c3541946e2091683b78a9b65396785c9d8b2eb4f4e2dce6c7081454f4021"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-1-1.jpg.raw",
+      "bytes": 1246778,
+      "git_blob_sha1": "63f05084daa5589b854c96e5ca4ea9e57d8c6bba",
+      "sha256": "608b967d59a9aae43a135e76082cb04a295671868f74f5e12b69c08630e74772"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-1-10.jpg.raw",
+      "bytes": 658518,
+      "git_blob_sha1": "8628cff2a241ae0b2fa4424397fc0df42b8057e9",
+      "sha256": "3cd56a1aee7f59c709164dd19a7e993716bf47e3b66b513f2b851d47fe4190a2"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-1-11.jpg.raw",
+      "bytes": 915837,
+      "git_blob_sha1": "e4570ec29b036fa34b51d7251d96ed27f43c594c",
+      "sha256": "81b29818e6437ad56d74ca171ffc4a13aa979b73530c5d1c87605608f0265aec"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-1-2.jpg.raw",
+      "bytes": 854210,
+      "git_blob_sha1": "fe6359438da40d7f0fb0089305d7f6a740d2ccea",
+      "sha256": "d52015380a43c6c86f74564911c9be9145ae2a156f7afc95e19785f4846cedbd"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-1-3.jpg.raw",
+      "bytes": 1145905,
+      "git_blob_sha1": "9927cb65a88b72f41fba229133f5ce477cfc38cf",
+      "sha256": "7d7256799ea37a1589dfe139afc2de2f1f8d2982920dcfe190acd7e569ae0ce5"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-1-4.jpg.raw",
+      "bytes": 1248223,
+      "git_blob_sha1": "274a166c065643285f4c75397f4e83b225496399",
+      "sha256": "36be36510eb4f23d2a5d74a9ef225f1ef7024eceda7440c16466bce5ce52747a"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-1-5.jpg.raw",
+      "bytes": 897843,
+      "git_blob_sha1": "ded226aaa1214b2184d9835818a48d9518c46996",
+      "sha256": "16bf9a86a01f186b02ce849274f7eea6e5f0c2b3caafcc595bd33689aa5d797a"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-1-6.jpg.raw",
+      "bytes": 1083642,
+      "git_blob_sha1": "74a8372477a84a50cb99b8df38ff21cb40c70002",
+      "sha256": "1a639c5769bee79435017798ea6217e8760a19445a94e1f5207936045a4c18b5"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-1-7.jpg.raw",
+      "bytes": 1153948,
+      "git_blob_sha1": "ba168b828b2e6b8adcd33bc476cea98306463aab",
+      "sha256": "634cac7c11c130697970357fd700fadcc7e5bb3707b46105061778b9c03aa95b"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-1-8.jpg.raw",
+      "bytes": 1465362,
+      "git_blob_sha1": "77fc9ddd41376afb5bf7d10559485e57e5ab3155",
+      "sha256": "efb68bc0e36bd9583c7d7247d4f82c04eb9160d68b6264e4ea98d4c9e17e03c7"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-1-9.jpg.raw",
+      "bytes": 1260505,
+      "git_blob_sha1": "9988786d52d6a94923e58eef032009e89e5b1be5",
+      "sha256": "d9c22cdc9ee142efe22fecd1e518de371041518ef57c4d116dec79cc3d1fe9b1"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-2-0.jpg.raw",
+      "bytes": 1206345,
+      "git_blob_sha1": "19acf7c36a01beb7531124dc436b98ca533f50d3",
+      "sha256": "7abf7ae0e7ac9f5ba85b0109ab52cfe4105b50cb055444ecfeb9dd159b4793ed"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-2-1.jpg.raw",
+      "bytes": 1204154,
+      "git_blob_sha1": "8031d57e61e59d37c086bf9fcacb5b8ebf7ab8d2",
+      "sha256": "1ed171fc52a8de07e2ce980f39618881a44dd967af70431327d30a3c100b7c44"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-2-10.jpg.raw",
+      "bytes": 715043,
+      "git_blob_sha1": "fd04d1a36ed00ea39b42f4bdb749d41aa69f0e29",
+      "sha256": "878831a5eaf4844d9dc26acd9e6c573b8eb59699e4793c314c6563f910583579"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-2-11.jpg.raw",
+      "bytes": 1180752,
+      "git_blob_sha1": "9d6f79066db6470880bf3d7cbaa37efdc05dcfab",
+      "sha256": "e144c0e0cc8734f348d940fc23da87b7820dda51480fa3e21551997ecc7267aa"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-2-2.jpg.raw",
+      "bytes": 842984,
+      "git_blob_sha1": "9e80fde7f2fe915fd3ef4900a6cc077535039023",
+      "sha256": "b41c0a8dbc7c12edb9482f8ae6ac4606faeda1e2c2b0dec180e22960f293af8d"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-2-3.jpg.raw",
+      "bytes": 948205,
+      "git_blob_sha1": "64dd548811923cda7ab1443be29f451c2777b1aa",
+      "sha256": "dcd3b8d189a9ba9fb5d1ff49ec6d85d374f49e18e95b4b1147f98a51eb27768d"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-2-4.jpg.raw",
+      "bytes": 1390175,
+      "git_blob_sha1": "545e26061dfd78d88d034cf84a6af36242143780",
+      "sha256": "3476b43c674e2ea124ce5814837cf186c0be8c7e5512a74c17af015582ffbcc1"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-2-5.jpg.raw",
+      "bytes": 996224,
+      "git_blob_sha1": "bee9e3b94f2a819302174942bc184f8d3e3a2157",
+      "sha256": "6a75504c090a7dd454c68d1d4888d05bf205554ab6f8399997158578ecf0f445"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-2-6.jpg.raw",
+      "bytes": 1069253,
+      "git_blob_sha1": "80272f8854fa7c2f7d00444c82f6ca5c3592cd34",
+      "sha256": "bbd7297d3036f4aba25248ba8f3d7f86222aa6202d475887c23ba8d82ce4246d"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-2-7.jpg.raw",
+      "bytes": 1079283,
+      "git_blob_sha1": "14dd39f2977bebde9101abe6e15851bed14d1c1e",
+      "sha256": "9f90c08ac33cd0a468f34c877c74cad2198290375c90e6825b073c881914569e"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-2-8.jpg.raw",
+      "bytes": 1457842,
+      "git_blob_sha1": "51b21dc7c472f39a29960a0d40b0cb60c5113bbb",
+      "sha256": "b45bf6f1662db06dd41fd6b386946feb2148c87fa97e8157d208b14e31d77634"
+    },
+    {
+      "path": "argent21/art/p42/loading/race-2-9.jpg.raw",
+      "bytes": 1118296,
+      "git_blob_sha1": "cef574eec0b847304270a5cec04343c114960ccb",
+      "sha256": "e50dd87ec05d82cd18af743f53e38ee9f8e3a243e3be271a2137c5ca4ffb9507"
+    }
+  ]
+}

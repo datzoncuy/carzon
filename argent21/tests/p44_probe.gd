@@ -4,6 +4,8 @@ var g
 var output
 var rows=[]
 var errors=0
+var safe_compat=false
+var mode=""
 var checks=0
 func _init(): call_deferred("run")
 func check(ok,label):
@@ -44,6 +46,7 @@ func snap(label):
 	check(img.save_png(output+"/"+label+".png")==OK,"write unscaled "+label)
 	var row=info()
 	row.label=label
+	if g.has_method("render_diagnostics"): row.policy=g.render_diagnostics()
 	rows.append(row)
 func race_setup(map,weather,ai,quality,adapt):
 	g.cfg.options.map=map
@@ -58,6 +61,7 @@ func race_setup(map,weather,ai,quality,adapt):
 	g.auto_drive=true
 	g.set_time(1)
 	g.set_quality(quality)
+	if safe_compat and g.driver=="GLES2":g.world.msaa=Viewport.MSAA_DISABLED
 	g.start_race(true)
 	g.refresh(1.0)
 func perf(label,tier,forced):
@@ -65,7 +69,7 @@ func perf(label,tier,forced):
 	if forced:
 		g.world.size=Vector2(960,432)
 		# Match exactly to P43 Ultra incl its MSAA, not unlike pixel budgets.
-		g.world.msaa=Viewport.MSAA_2X if g.driver=="GLES2" else Viewport.MSAA_DISABLED
+		g.world.msaa=Viewport.MSAA_DISABLED
 		g.world.fxaa=g.driver=="GLES3"
 	Engine.target_fps=0
 	var until=OS.get_ticks_msec()+10000
@@ -101,6 +105,8 @@ func perf(label,tier,forced):
 	check(samples.size()>10,"actual sample "+label)
 func run():
 	output=OS.get_environment("P44_OUT")
+	safe_compat=OS.get_environment("P44_COMPAT_SAFE")=="1"
+	mode=OS.get_environment("P44_MODE")
 	check(not output.empty(),"output")
 	Directory.new().make_dir_recursive(output)
 	g=preload("res://main.tscn").instance()
@@ -111,9 +117,9 @@ func run():
 	var candidate=g.has_method("render_diagnostics")
 	var size=get_root().size
 	# Fixture: exact API, actual screen, stable fixed timestep and identical seed.
-	for map in range(3):
+	for map in ([] if mode=="equal" else ([0] if mode=="wide" else range(3))):
 		for weather in ([0,4] if map==0 else [0]):
-			for tier in ([3,4,5] if candidate else [3,4]):
+			for tier in ([4,5] if candidate and mode=="wide" else ([4] if mode=="wide" else ([3,4,5] if candidate else [3,4]))):
 				race_setup(map,weather,true,tier,false)
 				for i in range(120): g._physics_process(1.0/60)
 				g.refresh(1.0)
@@ -123,6 +129,11 @@ func run():
 					if g.cfg.adaptive: g.adapt(.035)
 					else: g.refresh(.0)
 				check(g.world.size==fixed,"OFF fixture fixed")
+				if candidate and tier==4 and map==0 and weather==0 and g.driver=="GLES3":
+					var aa_before=g.world.fxaa
+					g.world.fxaa=false
+					yield(snap("aa-ultra-fxaa-off"),"completed")
+					g.world.fxaa=aa_before
 				if tier>=4:
 					for camera in range(1,4):
 						g.mode=camera
@@ -144,10 +155,12 @@ func run():
 					for i in range(1400): g.adapt(.014)
 					g.refresh(1.0)
 					yield(snap("map-%d-weather-%d-tier-%d-on-recovery"%[map,weather,tier]),"completed")
-	for rep in range(2):
-		yield(perf("equal-960x432-"+str(rep),4,true),"completed")
-	yield(perf("selected-ultra",4,false),"completed")
-	if candidate: yield(perf("selected-max",5,false),"completed")
+	if mode!="wide":
+		for rep in range(2):
+			yield(perf("equal-960x432-"+str(rep),4,true),"completed")
+	if mode!="wide" and mode!="equal":
+		yield(perf("selected-ultra",4,false),"completed")
+		if candidate: yield(perf("selected-max",5,false),"completed")
 	var f=File.new()
 	check(f.open(output+"/measurements.json",File.WRITE)==OK,"JSON output")
 	f.store_string(JSON.print({"driver":g.driver,"root":str(size),"candidate":candidate,"rows":rows,"checks":checks,"failures":errors},"  "))

@@ -147,7 +147,7 @@ func command(key):
 		"check":
 			choice=(choice+1)%CHECKS.size()
 			if choice==3 and g.driver!="GLES3": choice=4
-		"tier": tier=(tier+1)%5
+		"tier": tier=(tier+1)%g.Quality.COUNT
 		"time": duration_index=(duration_index+1)%TIMES[selection].size()
 		"run": start()
 		"copy","share":
@@ -173,8 +173,8 @@ func command(key):
 
 func start():
 	seconds=TIMES[selection][duration_index]
-	total=5 if selection==1 else 1
-	g.queue=[0,1,2,3,4] if total==5 else [tier]
+	total=g.Quality.COUNT if selection==1 else 1
+	g.queue=g.Quality.TIERS.duplicate() if selection==1 else [tier]
 	g.saved=[g.cfg.quality,g.cfg.car,g.cfg.adaptive,g.cfg.daytime,g.cfg.options]
 	previous_free=g.free
 	g.cfg.options=settings.duplicate()
@@ -191,7 +191,7 @@ func start():
 	g.cfg.car=car
 	g.auto_drive=not manual
 	g.qa="lab"
-	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.15.0-p43 (22)","source_commit":g.studio.metadata_version().source_commit,
+	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.16.0-p44 (23)","source_commit":g.studio.metadata_version().source_commit,
 		"map":g.MAPS[o.map],"weather":g.race.weather.NAMES[o.weather],"weather_mode":g.race.weather.MODES[o.climate],
 		"camera":g.CAMERAS[o.camera],"controls":g.CONTROLS[o.control] if manual else "INTERNAL",
 		"transmission":"MANUAL" if manual and o.manual else "AUTO","seed":number,
@@ -241,7 +241,7 @@ func begin_row():
 	next_render=0
 	last_camera=-1
 	var size=g.world.size
-	row={"profile":g.hud.LEVELS[g.cfg.quality],"render":str(size),"scale":size.y/g.screen.y,
+	row={"profile":g.hud.LEVELS[g.cfg.quality],"render":str(size),"scale":size.y/g.screen.y,"render_diagnostics":g.render_diagnostics(),
 		"cap":Engine.target_fps,"cap_policy":"stress" if selection==2 else ("custom" if g.cfg.options.fps else "profile"),
 		"display_hz":NA,"physics_hz":Engine.iterations_per_second,"assist_pct":[0,60,82,100][g.cfg.options.assist] if manual else 0,
 		"drift_peak_deg":0.0,"fxaa":g.world.fxaa,"msaa":g.world.msaa,"adaptive_changes":0,

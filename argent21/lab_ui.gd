@@ -69,10 +69,10 @@ static func render(l,h):
 		h.button("tier",b+15,276,c-30,47,"SEMUA PROFIL" if l.selection==1 else "GRAFIS     /     "+h.LEVELS[l.tier]+"    ›")
 		h.button("time",b+15,328,c*.48-16,47,"%d DETIK   ›"%s)
 		h.button("hour",b+c*.48+5,328,c*.52-20,47,g.HOURS[l.daytime]+"    ›")
-		h.txt(b+20,413,"Pemanasan 5 dtk   /   Total ~%d dtk"%[(s+5)*(5 if l.selection==1 else 1)],16,h.MUTE)
+		h.txt(b+20,413,"Pemanasan 5 dtk   /   Total ~%d dtk"%[(s+5)*(g.Quality.COUNT if l.selection==1 else 1)],16,h.MUTE)
 		h.button("run",b+15,429,c-30,55,"MULAI UJI    ›",true,true)
 		var description=["Balap otomatis, resolusi tetap dan AA profil.","Auto dengan resolusi adaptif permainan normal.","Resolusi tetap, MSAA dan FXAA mati.","Resolusi tetap, FXAA saja.","PSS di awal dan menjelang akhir. Proteksi panas tetap aktif.","Kendarai sendiri pada resolusi tetap. II untuk berhenti.","Kendarai sendiri dengan adaptif. II untuk berhenti.","MSAA 2× dan glow di GLES3, resolusi tetap.","Tanpa interpolasi visual. Fisika tetap 60 Hz."]
-		h.txt(x,537,[description[l.choice],"Lima profil, mobil dan rute sama, resolusi tetap per profil.","Beban balap dengan kamera berganti dan batas 120 FPS.","Cek kestabilan jangka panjang. Awasi panas perangkat.","Uji rem, tabrakan, reset, lawan dan finis.","Simpan PNG otomatis dari kamera pada tick 150.","Uji salip CP 06. Pilih SORE atau MALAM untuk melihat sorot.","Enam mobil, keputusan AI dan peringkat.","Uji celah dan pengereman. Lihat peristiwa aktual di JSON.","Transisi cuaca otomatis setiap 15 detik simulasi.","Verdant Vale, jelajahi jalur utama." if l.settings.map==2 else "Port Velora, akses ke jalur servis.","Rotasi otomatis empat kamera.","Uji salinan modifikasi dan rekor pada berkas terpisah."][l.selection],18,h.MILK)
+		h.txt(x,537,[description[l.choice],"Enam profil, mobil dan rute sama, resolusi tetap per profil.","Beban balap dengan kamera berganti dan batas 120 FPS.","Cek kestabilan jangka panjang. Awasi panas perangkat.","Uji rem, tabrakan, reset, lawan dan finis.","Simpan PNG otomatis dari kamera pada tick 150.","Uji salip CP 06. Pilih SORE atau MALAM untuk melihat sorot.","Enam mobil, keputusan AI dan peringkat.","Uji celah dan pengereman. Lihat peristiwa aktual di JSON.","Transisi cuaca otomatis setiap 15 detik simulasi.","Verdant Vale, jelajahi jalur utama." if l.settings.map==2 else "Port Velora, akses ke jalur servis.","Rotasi otomatis empat kamera.","Uji salinan modifikasi dan rekor pada berkas terpisah."][l.selection],18,h.MILK)
 		h.end_region()
 		h.txt(x,570,l.note if l.note!="" else "Hentikan jika HP panas. Jangan pindah aplikasi saat pengujian.",16,h.FIRE)
 	else:
@@ -88,8 +88,8 @@ static func render(l,h):
 		for i in range(d.rows.size()):
 			var r=d.rows[i]
 			var fields=[r.profile,r.render,"%.1f"%r.fps,"%.1f"%r.low1_fps,"%.1f"%r.p95_ms,"%.1f"%r.p99_ms,str(int(r.laps))]
-			for j in range(7): h.txt(x+w*offsets[j],252+i*36,fields[j],17,h.MILK)
-		if not d.partial.empty(): h.txt(x+16,252+d.rows.size()*36,"Parsial   /   %s   /   %.1f detik   /   %d interval"%[d.partial.profile,d.partial.seconds,d.partial.n],17,h.FIRE)
+			for j in range(7): h.txt(x+w*offsets[j],252+i*30,fields[j],17,h.MILK)
+		if not d.partial.empty(): h.txt(x+16,252+d.rows.size()*30,"Parsial   /   %s   /   %.1f detik   /   %d interval"%[d.partial.profile,d.partial.seconds,d.partial.n],17,h.FIRE)
 		if d.scenario=="Lighthouse" and d.rows.size()>0:
 			var t=d.rows[0].tracking
 			h.txt(x,308,"Alih sorot %d    /    Keluar zona %d    /    Salah target %d"%[t.handoffs,t.exits,t.errors],19,h.TEAL)

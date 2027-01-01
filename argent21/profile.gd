@@ -1,11 +1,12 @@
 extends Reference
+const Quality=preload("res://quality_policy.gd")
 var path="user://argent-v1.cfg"
 var car=0
 var touch_layouts={}
 var quality=2
 var daytime=1
 var muted=false
-var adaptive=true
+var adaptive=false
 var best=[0.0,0.0,0.0,0.0,0.0,0.0,0.0]
 
 func load_settings():
@@ -35,10 +36,10 @@ func read_values(cfg):
 		kits[i]=catalog.read_kit(d,int(cfg.get_value("kits","schema",1))<2,i)
 		if d.has("plate"): kits[i].plate=plate(d.plate)
 	car=int(clamp(int(cfg.get_value("v1","car",0)),0,best.size()-1))
-	quality=int(clamp(int(cfg.get_value("v1","quality",2)),0,4))
+	quality=Quality.normalize(cfg.get_value("v1","quality",2))
 	daytime=int(clamp(int(cfg.get_value("v1","daytime",1)),0,3))
 	muted=bool(cfg.get_value("v1","muted",false))
-	adaptive=bool(cfg.get_value("v1","adaptive",true))
+	adaptive=bool(cfg.get_value("v1","adaptive",false))
 	for i in range(best.size()):
 		var s=float(cfg.get_value("v1","best"+str(i),0))
 		best[i]=s if s>=10 and s<36000 else 0.0

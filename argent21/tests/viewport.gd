@@ -16,7 +16,7 @@ func verify():
 	app.set_physics_process(false)
 	app.set_process(false)
 	var size=get_root().size
-	for i in range(5):
+	for i in range(6):
 		app.set_quality(i)
 		expect(abs(app.world.size.aspect()-size.aspect())<0.005,"aspect")
 	var bounds=Rect2(Vector2.ZERO,size)
