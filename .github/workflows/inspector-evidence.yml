@@ -1,7 +1,7 @@
 name: CARZON renderer evidence
 on:
   push:
-    branches: [phase-4.4-graphics-clarity]
+    branches: [phase-4.5-max-performance]
 permissions:
   contents: read
 jobs:
@@ -426,3 +426,38 @@ jobs:
           retention-days: 1
           if-no-files-found: error
           path: ${{ runner.temp }}/p44-archive/P44-C5-FINAL-RENDERER.zip.part06
+
+  p45-performance:
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && contains(github.event.head_commit.message, '[p45baseline]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [GLES2, GLES3]
+    env:
+      LIBGL_ALWAYS_SOFTWARE: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup pinned Godot
+        run: CARZON_HOME="$RUNNER_TEMP/carzon" bash cloud/setup.sh --test-only
+      - name: Actual P44 fixed MAX baseline and diagnostic traces
+        run: |
+          set -euo pipefail
+          export CARZON_HOME="$RUNNER_TEMP/carzon"
+          work="$PWD/argent21"
+          output="$PWD/build/p45-evidence"
+          mkdir -p "$output"
+          run() { timeout 1700s xvfb-run -a -s '-screen 0 1600x900x24' "$CARZON_HOME/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy --path "$work" "$@"; }
+          run --export-pack Android "$RUNNER_TEMP/p45-import.zip"
+          P45_OUT="$output" P45_SOURCE=ac2f0758431c0189d5360f6f236bb862c6bc8167 P45_MODE=baseline run --resolution 1600x720 --video-driver "${{ matrix.api }}" --script res://tests/p45_perf.gd 2>&1 | tee "$output/runtime.log"
+          grep -E 'P45 CHECKS [0-9]+ FAILURES 0' "$output/runtime.log"
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "$output/runtime.log"; then exit 1; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: P45-baseline-${{ matrix.api }}
+          retention-days: 1
+          path: build/p45-evidence
