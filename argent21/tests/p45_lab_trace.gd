@@ -57,6 +57,12 @@ func run():
 	var row=l.report.rows[0]
 	check(row.has("frame_intervals_us") and row.frame_intervals_us.size()==row.n,"one raw interval per actual sample")
 	check(row.has("render_trace") and row.render_trace.size()>10,"real clock monitor windows")
+	check(row.physics_steps.size()==row.n and row.post_draw_offset_us.size()==row.n,"aligned timing columns")
+	check(row.first_process_us-row.started_us>=5000000 and row.trace_collect_us>=0,"clock origin and overhead")
+	check(not VisualServer.is_connected("frame_post_draw",l,"trace_post_draw"),"no residual signal")
+	for i in range(row.n):
+		var offset=row.post_draw_offset_us[i]
+		check(row.physics_steps[i]>=0 and (offset==null or (offset>=0 and offset<row.frame_intervals_us[i])),"draw offset inside interval")
 	var elapsed_us=0
 	var stalls=0
 	for n in row.get("frame_intervals_us",[]):

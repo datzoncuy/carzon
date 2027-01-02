@@ -70,6 +70,37 @@ var last_tick=0
 var last_lap=0
 var previous_size=false
 
+# Only a running Quick/Endurance MAX test connects this signal. Keep the
+# per-frame columns outside partial snapshots to avoid rewriting them at 15 s.
+var trace_draw_us=0
+var trace_physics=0
+var trace_cost_us=0
+var trace_offsets=[]
+var trace_steps=[]
+
+func trace_post_draw():
+	trace_draw_us=OS.get_ticks_usec()
+
+func trace_interval(now):
+	var start=OS.get_ticks_usec()
+	var tick_count=Engine.get_physics_frames()
+	var prev=g.metrics.previous
+	if prev==0:
+		row.first_process_us=now
+	elif now>prev and trace_steps.size()<g.metrics.MAX_SAMPLES:
+		trace_steps.append(tick_count-trace_physics)
+		# Last engine draw signal observed within this interval, if observed.
+		trace_offsets.append(trace_draw_us-prev if trace_draw_us>=prev and trace_draw_us<now else null)
+	trace_physics=tick_count
+	trace_draw_us=0
+	trace_cost_us+=OS.get_ticks_usec()-start
+
+func end_trace():
+	if VisualServer.is_connected("frame_post_draw",self,"trace_post_draw"):
+		VisualServer.disconnect("frame_post_draw",self,"trace_post_draw")
+	trace_offsets=[]
+	trace_steps=[]
+
 
 func resized(pressure,ratio,started):
 	if row.render==str(g.world.size): return
@@ -265,7 +296,15 @@ func begin_row():
 	if (selection==0 or selection==3) and g.cfg.quality==g.Quality.MAX:
 		row.render_trace=[]
 		row.trace_method="1 Hz engine process/physics monitor; render counters, not GPU time or presentation"
+		trace_draw_us=0
+		trace_cost_us=0
+		row.started_us=g.metrics.started
+		row.clock="OS.get_ticks_usec. Endpoints = first_process_us + cumulative frame_intervals_us."
+		row.offset_method="Last frame_post_draw offset from interval start or null. Engine signal only. Physics steps per process interval. trace_collect_us times column collection only."
 		row.gpu_ms=null
+		row.egl_swap_us=null
+		row.render_thread_us=null
+		VisualServer.connect("frame_post_draw",self,"trace_post_draw")
 		row.presentation_ms=null
 	report.partial=row
 	last_ai=0
@@ -492,7 +531,7 @@ func tick():
 			var active_spots=0
 			for spot in g.valley.dynamic_lights:
 				if spot.visible: active_spots+=1
-			row.render_trace.append({"t_s":elapsed,"world":[int(g.world.size.x),int(g.world.size.y)],
+			row.render_trace.append({"t_s":elapsed,"ticks_us":now,"physics_frame":Engine.get_physics_frames(),"display_hz":row.display_hz,"world":[int(g.world.size.x),int(g.world.size.y)],
 				"process_ms":Performance.get_monitor(Performance.TIME_PROCESS)*1000.0,
 				"physics_process_ms":Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.0,
 				"draw_calls":calls,"vertices":vertices,"objects":objects,"selected_spots":active_spots,
@@ -551,6 +590,8 @@ func tick():
 		store.persist()
 		log_job("store",save_start)
 		next_save+=15000000
+	if row.has("render_trace") and now-g.metrics.started>=g.metrics.WARMUP_US:
+		trace_interval(now)
 	g.metrics.tick(now)
 	if g.metrics.active: return
 	if g.metrics.result.empty():
@@ -561,8 +602,11 @@ func tick():
 	window_sample(now,NA,NA,NA,{})
 	for k in g.metrics.result: row[k]=g.metrics.result[k]
 	if row.has("render_trace"):
-		# No per-frame extra allocation: copy chronological intervals once,
-		# only after measurement ends. Bounded by Metrics.MAX_SAMPLES.
+		# Same sample order and bound as Metrics. Transfer arrays after timing.
+		row.physics_steps=trace_steps
+		row.post_draw_offset_us=trace_offsets
+		row.trace_collect_us=trace_cost_us
+		end_trace()
 		row.frame_intervals_us=g.metrics.samples.duplicate()
 	report.rows.append(row)
 	report.partial={}
@@ -605,6 +649,7 @@ func finish(status):
 		if g.metrics.samples.size()>0:
 			var partial=g.metrics.summarize(g.metrics.samples.duplicate(),g.metrics.elapsed,g.metrics.slow)
 			for k in partial: row[k]=partial[k]
+	end_trace()
 	g.metrics.interrupt(status)
 	report.status=status
 	report.advice=advice()

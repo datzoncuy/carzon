@@ -13,8 +13,8 @@ vec3 surface_light(vec3 wp) {
  float receiver=field.a*128.-32.;
  return field.rgb*night_amount*(1.-smoothstep(3.,18.,abs(wp.y-receiver)));
 }
-vec3 weather_haze(vec3 col,vec3 wp,vec3 eye) {
- float d=length(wp-eye);
+vec3 weather_haze(vec3 col,vec3 wp,float d) {
+ if(world_fog==0.) return col;
  float extinction=smoothstep(11.,151.,d)*world_fog*world_fog*(1.-.30*smoothstep(11.,68.,wp.y));
  return mix(col,world_mist,extinction*.79);
 }
@@ -39,11 +39,13 @@ varying vec3 p;
 float headlights(vec2 at,vec4 car){
 	vec2 rel=at-car.xy;
 	float depth=dot(rel,car.zw);
-	float side=abs(dot(rel,vec2(-car.w,car.z)));
 	if(depth<1.4||depth>29.) return 0.;
+	float side=abs(dot(rel,vec2(-car.w,car.z)));
 	float center=.62+.047*depth;
 	float across=abs(side-center);
-	float mask=(1.-smoothstep(.49+.061*depth,1.29+.18*depth,across));
+	float outer=1.29+.18*depth;
+	if(across>=outer) return 0.; // smoothstep is exactly one outside the lobe
+	float mask=(1.-smoothstep(.49+.061*depth,outer,across));
 	return mask*smoothstep(1.4,3.4,depth)*(1.-smoothstep(8.,29.,depth))*(.62+.38*(1.-smoothstep(0.,1.5,across)));
 }
 float snow_hash(vec2 cell){return fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453);}
@@ -75,16 +77,27 @@ void fragment(){
  // Broad leaf and gallery shade on the ribbon, also on GLES2 without shadow maps.
  float across=mix(-x,x,COLOR.r);
  float station=UV.y;
- float canopy=0.;
- if(grade>.5){
-  vec2 tc=vec2(.251+.247*fract(station*.86+across*.049),clamp(.61+across*.071,.12,.98));
-  canopy=texture(occluders,tc).a*smoothstep(-2.8,4.2,across+2.7*sin(station*.83));
+ // City coverage replaces both the canopy and gallery masks. Branch on
+ // the map uniform before fetching the mask or evaluating either pattern.
+ float shade=0.;
+ if(city){
+  float angle=atan(-p.z,p.x);
+  float under=smoothstep(-1.99,-1.90,angle)*(1.-smoothstep(-1.46,-1.38,angle));
+  shade=under*(.52+.12*sin(station*2.3));
+ }else{
+  float canopy=0.;
+  if(grade>.5){
+   vec2 tc=vec2(.251+.247*fract(station*.86+across*.049),clamp(.61+across*.071,.12,.98));
+   canopy=texture(occluders,tc).a*smoothstep(-2.8,4.2,across+2.7*sin(station*.83));
+  }
+  if(vale){
+   shade=canopy*(.12+.34*COLOR.g);
+  }else{
+   float under=smoothstep(32.52,32.93,station)*(1.-smoothstep(37.24,37.62,station));
+   float ribs=1.-smoothstep(.045,.095+spread,abs(fract(station*2.245+across*.034)-.5));
+   shade=max(canopy*.32,under*(.34+.29*ribs));
+  }
  }
- float under=smoothstep(32.52,32.93,station)*(1.-smoothstep(37.24,37.62,station));
- float ribs=1.-smoothstep(.045,.095+spread,abs(fract(station*2.245+across*.034)-.5));
- float shade=max(canopy*.32,under*(.34+.29*ribs));
- if(city){float angle=atan(-p.z,p.x); under=smoothstep(-1.99,-1.90,angle)*(1.-smoothstep(-1.46,-1.38,angle)); shade=under*(.52+.12*sin(station*2.3));}
- if(vale) shade=canopy*(.12+.34*COLOR.g);
  shade+=.19*smoothstep(3.86,5.21,x);
  col*=mix(vec3(1.08,1.03,.95),vec3(.38,.49,.65),shade);
  col=mix(col,vec3(.56,.67,.72),smoothstep(50.0,240.0,d)*.58);
@@ -115,7 +128,7 @@ void fragment(){
   col+=vec3(1.,.77,.39)*lit_area*(.37+.73*a);
   col+=.14*lane*vec3(.77,.89,1.)+.15*stripe*vec3(1.,.72,.3);
  }
- col=weather_haze(col,p,CAMERA_MATRIX[3].xyz);
+ col=weather_haze(col,p,d);
  if(lit){
   NORMAL=(INV_CAMERA_MATRIX*vec4(0.0,1.0,0.0,0.0)).xyz;
   if(grade>2.5){

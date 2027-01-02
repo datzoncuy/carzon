@@ -107,11 +107,15 @@ func build_base(staged=false,observer=null):
 				horizon.quad(p+UP*y,q+UP*y,q+UP*v,p+UP*v,Color.white,Vector2(i/128.0,h/12.0),Vector2((i+1)/128.0,(h+1)/12.0))
 		var clouds=ShaderMaterial.new()
 		clouds.shader=preload("res://basin_sky.shader")
+		clouds.render_priority=1
 		clouds.set_shader_param("panorama",tiles[half])
 		clouds.set_shader_param("vapor",preload("res://art/granite.png"))
 		horizon.emit(sky,clouds)
 	lake=ShaderMaterial.new()
 	lake.shader=preload("res://water.shader")
+	# Keep both backgrounds at the same priority after opaque land. Reject covered fragments
+	# before reflection, wave, foam, fog and night lighting calculations.
+	lake.render_priority=1
 	lake.set_shader_param("ripples",preload("res://art/wave.png"))
 	lake.set_shader_param("viewmap",SKY)
 	var water=B.new()

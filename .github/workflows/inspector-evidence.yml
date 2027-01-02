@@ -600,3 +600,36 @@ jobs:
           name: P45-lab-${{ matrix.api }}
           retention-days: 1
           path: build/p45-lab
+  p46-compare:
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && contains(github.event.head_commit.message, '[p46qa]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [GLES2, GLES3]
+        case: [visual0, visual1, visual2]
+        include:
+          - {api: GLES3, case: day}
+          - {api: GLES3, case: night}
+          - {api: GLES3, case: dusk}
+          - {api: GLES3, case: diagnostic}
+    env:
+      LIBGL_ALWAYS_SOFTWARE: 1
+      API: ${{ matrix.api }}
+      CASE: ${{ matrix.case }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify source and pinned editor
+        run: CARZON_HOME="$RUNNER_TEMP/carzon" bash cloud/setup.sh --test-only
+      - name: Matched P45 and P46 render evidence
+        run: CARZON_HOME="$RUNNER_TEMP/carzon" bash cloud/compare_p46.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: P46-${{ matrix.api }}-${{ matrix.case }}
+          path: build/p46
+          retention-days: 1
+          compression-level: 0
