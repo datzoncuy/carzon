@@ -520,3 +520,37 @@ jobs:
           name: P45-${{ matrix.mode }}-${{ matrix.api }}-candidate
           retention-days: 1
           path: build/p45-matched/candidate
+  p45-lab:
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && contains(github.event.head_commit.message, '[p45lab]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [GLES2, GLES3]
+    env:
+      LIBGL_ALWAYS_SOFTWARE: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup pinned Godot
+        run: CARZON_HOME="$RUNNER_TEMP/carzon" bash cloud/setup.sh --test-only
+      - name: Real opt-in MAX Performance Lab and exported trace verification
+        run: |
+          set -euo pipefail
+          work="$PWD/argent21"
+          output="$PWD/build/p45-lab"
+          mkdir -p "$output" "$RUNNER_TEMP/lab-xdg"
+          export XDG_DATA_HOME="$RUNNER_TEMP/lab-xdg"
+          run() { timeout 150s xvfb-run -a -s '-screen 0 1280x720x24' "$RUNNER_TEMP/carzon/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy --path "$work" "$@"; }
+          run --export-pack Android "$RUNNER_TEMP/p45-lab-import.zip"
+          P45_LAB_OUT="$output" run --resolution 1280x576 --video-driver "${{ matrix.api }}" --script res://tests/p45_lab_trace.gd 2>&1 | tee "$output/runtime.log"
+          grep -E 'P45 LAB CHECKS [0-9]+ FAILURES 0' "$output/runtime.log"
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "$output/runtime.log"; then exit 1; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: P45-lab-${{ matrix.api }}
+          retention-days: 1
+          path: build/p45-lab
