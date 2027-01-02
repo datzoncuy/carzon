@@ -95,13 +95,13 @@ for api in GLES2 GLES3; do
     preset=DeveloperCompat; package=org.carzon.dev.compat
     if [[ $api == GLES3 ]]; then preset=Developer; package=org.carzon.dev; fi
   fi
-  target="$PWD/build/CARZON-P45-$edition-$api-arm64-unsigned.apk"
+  target="$PWD/build/CARZON-P46-$edition-$api-arm64-unsigned.apk"
   test ! -e "$target"
   run --export "$preset" "$CARZON_HOME/$edition-$api.apk"
   "$tools/zipalign" -P 16 4 "$CARZON_HOME/$edition-$api.apk" "$target"
   "$tools/zipalign" -c -P 16 4 "$target"
   "$tools/aapt2" dump badging "$target" > "build/$edition-$api.manifest"
-  grep -F "package: name='$package' versionCode='24' versionName='0.17.0-p45'" "build/$edition-$api.manifest"
+  grep -F "package: name='$package' versionCode='25' versionName='0.18.0-p46'" "build/$edition-$api.manifest"
   grep -Ex "(minSdkVersion|sdkVersion):'21'" "build/$edition-$api.manifest"
   grep -Fx "targetSdkVersion:'36'" "build/$edition-$api.manifest"
   grep -E "^native-code: 'arm64-v8a' *$" "build/$edition-$api.manifest"
@@ -111,6 +111,6 @@ done
 done
 rm -f argent21/build_info.json
 python3 tools/check_alpine.py 04
-python3 cloud/check_export_dependencies_p44.py build/CARZON-P45-*-unsigned.apk
-python3 cloud/check_gallery_p44.py build/CARZON-P45-*-unsigned.apk --out build/P45_GALLERY_APK_VERIFICATION.json
+python3 cloud/check_export_dependencies_p44.py build/CARZON-P46-*-unsigned.apk
+python3 cloud/check_gallery_p44.py build/CARZON-P46-*-unsigned.apk --out build/P46_GALLERY_APK_VERIFICATION.json
 git diff --exit-code -- argent21

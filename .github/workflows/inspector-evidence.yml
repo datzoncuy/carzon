@@ -1,7 +1,7 @@
 name: CARZON renderer evidence
 on:
   push:
-    branches: [phase-4.5-max-performance]
+    branches: [phase-4.6-device-performance]
 permissions:
   contents: read
 jobs:
@@ -294,7 +294,7 @@ jobs:
               if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "$file"; then exit 1; fi
             done
           done
-      - name: Exact P44 and P45 matched finish crossing and solo gameplay
+      - name: Exact P45 and P46 matched finish crossing and solo gameplay
         if: contains(github.event.head_commit.message, '[p44edition]')
         run: |
           set -euo pipefail
@@ -302,7 +302,7 @@ jobs:
           run_at() { local p="$1"; shift; timeout 300s xvfb-run -a -s '-screen 0 2400x1080x24' "$CARZON_HOME/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy --path "$p" "$@"; }
           output="$PWD/build/p42-evidence"
           work="$PWD/argent21"
-          git fetch --no-tags --depth=1 https://github.com/datzoncuy/carzon.git ac2f0758431c0189d5360f6f236bb862c6bc8167
+          git fetch --no-tags --depth=1 https://github.com/datzoncuy/carzon.git 7751e07732b5f0b5ea31d96d8d6a858457c32318
           git worktree add --detach "$RUNNER_TEMP/p44-finish" FETCH_HEAD
           old="$RUNNER_TEMP/p44-finish/argent21"
           cp "$work/tests/p44_finish_compare.gd" "$old/tests/p44_finish_compare.gd"
@@ -318,7 +318,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: CARZON-P45-EVIDENCE-LOGS-${{ github.sha }}
+          name: CARZON-P46-EVIDENCE-LOGS-${{ github.sha }}
           if-no-files-found: warn
           retention-days: 1
           path: |
@@ -327,35 +327,35 @@ jobs:
       - if: always() && contains(github.event.head_commit.message, '[p44edition]')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: P45-player-GLES3-final
+          name: P46-player-GLES3-final
           if-no-files-found: warn
           retention-days: 1
           path: build/p42-evidence/player-GLES3
       - if: always() && contains(github.event.head_commit.message, '[p44edition]')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: P45-player-GLES2-final
+          name: P46-player-GLES2-final
           if-no-files-found: warn
           retention-days: 1
           path: build/p42-evidence/player-GLES2
       - if: always() && contains(github.event.head_commit.message, '[p44edition]')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: P45-developer-GLES3-final
+          name: P46-developer-GLES3-final
           if-no-files-found: warn
           retention-days: 1
           path: build/p42-evidence/developer-GLES3
       - if: always() && contains(github.event.head_commit.message, '[p44edition]')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: P45-developer-GLES2-final
+          name: P46-developer-GLES2-final
           if-no-files-found: warn
           retention-days: 1
           path: build/p42-evidence/developer-GLES2
       - if: always() && contains(github.event.head_commit.message, '[p44edition]')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: P45-finish-compare-GLES3
+          name: P46-finish-compare-GLES3
           if-no-files-found: warn
           retention-days: 1
           path: |
@@ -364,7 +364,7 @@ jobs:
       - if: always() && contains(github.event.head_commit.message, '[p44edition]')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: P45-finish-compare-GLES2
+          name: P46-finish-compare-GLES2
           if-no-files-found: warn
           retention-days: 1
           path: |

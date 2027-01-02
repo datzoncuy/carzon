@@ -9,7 +9,7 @@ parser.add_argument("--source-commit", default=None, help="Exact existing APK so
 arg=parser.parse_args()
 out=root/"build"/"p21"/("r"+arg.revision)
 out.mkdir(exist_ok=True,parents=True)
-ledger="ASSETS_P45.csv"
+ledger="ASSETS_P46.csv"
 def source_bytes(relative):
     if arg.source_commit:
         return subprocess.check_output(['git','show',arg.source_commit+':'+relative],cwd=root)
@@ -26,7 +26,7 @@ non_etc={'coast.png','plume.png','frond.png','shade.png','cloth.png','canopy.png
 for edition in ("PLAYER","DEVELOPER"):
  for driver in ("GLES2","GLES3"):
     label=edition+"-"+driver
-    apk=arg.apk_dir/f"CARZON-P45-{label}-arm64-unsigned.apk"
+    apk=arg.apk_dir/f"CARZON-P46-{label}-arm64-unsigned.apk"
     sha=hashlib.sha256(apk.read_bytes()).hexdigest()
     assert sha==Path(str(apk)+'.sha256').read_text().split()[0]
     with zipfile.ZipFile(apk) as z:
