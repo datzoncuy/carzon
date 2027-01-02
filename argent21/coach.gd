@@ -13,6 +13,18 @@ var variants=[]
 var type=0
 var paint=ShaderMaterial.new()
 var glass=ShaderMaterial.new()
+# Material instances belong to this Coach. Every writer uses these helpers.
+var inside_value=null
+var beacon_value=null
+func set_inside(value):
+	if inside_value==value: return
+	inside_value=value
+	glass.set_shader_param("inside",value)
+func set_beacon(value):
+	if beacon_value==value: return
+	beacon_value=value
+	paint.set_shader_param("beacon",value)
+
 var solid=B.flat()
 var lens=B.flat()
 var color
@@ -718,7 +730,7 @@ func set_time(hour,tone,sun):
 	dark_hour=hour>=2
 	night_level=[0.0,0.0,.66,1.0][hour]
 	preview(false)
-	paint.set_shader_param("beacon",0.0)
+	set_beacon(0.0)
 	paint.set_shader_param("sun",sun)
 	paint.set_shader_param("tint",tone)
 	glass.set_shader_param("tint",tone)

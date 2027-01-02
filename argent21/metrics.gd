@@ -1,6 +1,6 @@
 extends Reference
 # Intervals between _process callbacks using monotonic microseconds.
-# A pause or focus loss invalidates an active run. No samples leave memory.
+# A pause or focus loss invalidates an active run. Lab may export completed traces.
 const WARMUP_US = 5000000
 var duration = 600000000
 const MAX_SAMPLES = 240000
@@ -46,7 +46,7 @@ func tick(now):
 		slow += 1
 	if elapsed >= duration:
 		active = false
-		result = summarize(samples, elapsed, slow)
+		result = summarize(samples.duplicate(), elapsed, slow)
 
 func summarize(values, duration, stalls):
 	if values.empty() or duration<=0: return {}

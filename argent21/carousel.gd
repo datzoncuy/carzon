@@ -44,7 +44,7 @@ func tick(g,dt):
 		model.visible=true
 		model.sync(entrant,g.camera.translation,g.cfg.quality,g.driver=="GLES3")
 		model.shade.visible=true
-		model.glass.set_shader_param("inside",false)
+		model.set_inside(false)
 
 func finish(g):
 	if not active: return

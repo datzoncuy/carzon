@@ -89,8 +89,8 @@ func enter():
 	for c in g.cars:
 		if c: c.visible=false
 	g.effects.clear()
-	g.valley.asphalt.set_shader_param("low_beams",false)
-	g.valley.asphalt.set_shader_param("focus_point",Vector3.ZERO)
+	g.valley.set_low_beams(false)
+	g.valley.set_light_focus(Vector3.ZERO)
 	g.cfg.adaptive=false
 	weather.begin(weather_id,0,0)
 	g.set_time(hour)

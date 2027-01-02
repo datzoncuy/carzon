@@ -461,3 +461,62 @@ jobs:
           name: P45-baseline-${{ matrix.api }}
           retention-days: 1
           path: build/p45-evidence
+  p45-matched:
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && contains(github.event.head_commit.message, '[p45matched]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [GLES2, GLES3]
+        mode: [matched, visual]
+    env:
+      LIBGL_ALWAYS_SOFTWARE: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup pinned Godot
+        run: CARZON_HOME="$RUNNER_TEMP/carzon" bash cloud/setup.sh --test-only
+      - name: Same runner, exact P44 vs candidate
+        run: |
+          set -euo pipefail
+          export CARZON_HOME="$RUNNER_TEMP/carzon"
+          work="$PWD/argent21"
+          output="$PWD/build/p45-matched"
+          mkdir -p "$output"
+          git fetch --no-tags --depth=1 https://github.com/datzoncuy/carzon.git ac2f0758431c0189d5360f6f236bb862c6bc8167
+          git worktree add --detach "$RUNNER_TEMP/p44-baseline" FETCH_HEAD
+          old="$RUNNER_TEMP/p44-baseline/argent21"
+          cp "$work/tests/p45_perf.gd" "$old/tests/p45_perf.gd"
+          run_at() { local project="$1"; shift; timeout 1800s xvfb-run -a -s '-screen 0 1600x900x24' "$CARZON_HOME/Godot_v3.6.3-stable_x11.64" --no-window --audio-driver Dummy --path "$project" "$@"; }
+          run_at "$old" --export-pack Android "$RUNNER_TEMP/p44-import.zip"
+          run_at "$work" --export-pack Android "$RUNNER_TEMP/p45-import.zip"
+          capture() {
+            local project="$1" name="$2" source="$3"
+            mkdir -p "$output/$name" "$RUNNER_TEMP/xdg-$name"
+            XDG_DATA_HOME="$RUNNER_TEMP/xdg-$name" P45_OUT="$output/$name" P45_SOURCE="$source" P45_MODE="${{ matrix.mode }}" run_at "$project" --resolution 1600x720 --video-driver "${{ matrix.api }}" --script res://tests/p45_perf.gd 2>&1 | tee "$output/$name/runtime.log"
+            grep -E 'P45 CHECKS [0-9]+ FAILURES 0' "$output/$name/runtime.log"
+            if grep -E 'SCRIPT ERROR|SHADER ERROR|shader compilation failed' "$output/$name/runtime.log"; then exit 1; fi
+          }
+          capture "$old" baseline ac2f0758431c0189d5360f6f236bb862c6bc8167
+          if [[ "${{ matrix.mode }}" == visual ]]; then capture "$old" baseline-repeat ac2f0758431c0189d5360f6f236bb862c6bc8167; fi
+          capture "$work" candidate "$GITHUB_SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: P45-${{ matrix.mode }}-${{ matrix.api }}-baseline
+          retention-days: 1
+          path: build/p45-matched/baseline
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && matrix.mode == 'visual'
+        with:
+          name: P45-${{ matrix.mode }}-${{ matrix.api }}-repeat
+          retention-days: 1
+          path: build/p45-matched/baseline-repeat
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: P45-${{ matrix.mode }}-${{ matrix.api }}-candidate
+          retention-days: 1
+          path: build/p45-matched/candidate

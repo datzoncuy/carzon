@@ -13,6 +13,24 @@ var flat=B.flat()
 var stone=B.flat(preload("res://art/granite.png"))
 var fir=ShaderMaterial.new()
 var asphalt=ShaderMaterial.new()
+# Exact equality only: don't dirty road material state for unchanged values.
+# Both gameplay and Inspector route their writes through these helpers.
+var low_beams_value=null
+var light_focus_value=null
+var opponent_beam_value=null
+func set_low_beams(value):
+	if low_beams_value==value: return
+	low_beams_value=value
+	asphalt.set_shader_param("low_beams",value)
+func set_light_focus(value):
+	if light_focus_value==value: return
+	light_focus_value=value
+	asphalt.set_shader_param("focus_point",value)
+func set_opponent_beam(value):
+	if opponent_beam_value==value: return
+	opponent_beam_value=value
+	asphalt.set_shader_param("car_b",value)
+
 var thicket=B.flat(preload("res://art/rocky_terrain_02-Diffuse.jpg"))
 var grassbank=B.flat(preload("res://art/aerial_grass_rock-Diffuse.jpg"))
 var dirt=B.flat(preload("res://art/brown_mud_leaves_01-Diffuse.jpg"))
@@ -750,29 +768,30 @@ func _refresh_light_materials():
 	last_light_hour=-1
 func _update_dynamic_lights(eye,tier):
 	if hour<2:
-		for spot in dynamic_lights: spot.visible=false
+		for spot in dynamic_lights:
+			if spot.visible: spot.visible=false
 		return
 	if last_light_eye.distance_squared_to(eye)<16.0 and last_light_hour==hour and previous_light_map==map_id: return
 	last_light_eye=eye
 	last_light_hour=hour
 	previous_light_map=map_id
-	var field=vale_lighting if map_id==2 else (port_lighting if city else lake_lighting)
-	var ranked=[]
-	# A handful of actual SpotLights illuminate lit material path. The authored field
-	# supplies stable far and GLES2 coverage without light-per-lamp draw explosion.
-	for row in field.fixtures:
-		var dist=row[0].distance_squared_to(eye)
-		if dist>52.0*52.0: continue
-		var idx=0
-		while idx<ranked.size() and ranked[idx][0]<dist: idx+=1
-		ranked.insert(idx,[dist,row])
-		if ranked.size()>6: ranked.pop_back()
 	var budget=[0,1,2,3,4][tier] if gl3 else 0
+	# P44's GLES2/zero-budget path still traversed every fixture and then
+	# discarded the entire result. Keep precisely the same visibility.
+	if budget==0:
+		for spot in dynamic_lights:
+			if spot.visible: spot.visible=false
+		return
+	var field=vale_lighting if map_id==2 else (port_lighting if city else lake_lighting)
+	var ranked=field.rank_near(eye)
+	# Retain the original light budget, distance threshold, ordering,
+	# shader field, energy, transforms and colour. Only the search changed.
 	for i in range(dynamic_lights.size()):
 		var spot=dynamic_lights[i]
-		spot.visible=i<min(budget,ranked.size())
-		if not spot.visible: continue
-		var row=ranked[i][1]
+		var shown=i<min(budget,ranked.size())
+		if spot.visible!=shown: spot.visible=shown
+		if not shown: continue
+		var row=field.fixtures[ranked[i][1]]
 		spot.translation=row[0]
 		spot.look_at(row[1],Vector3.BACK if abs((row[1]-row[0]).normalized().dot(UP))>.95 else UP)
 		spot.spot_range=clamp(row[0].distance_to(row[1])+row[2]*1.4,9,42)

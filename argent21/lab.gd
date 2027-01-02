@@ -260,6 +260,13 @@ func begin_row():
 		"transitions":[],"stall_trace":[],"post_sensor_stalls":0,"post_store_stalls":0,
 		"resets":0,"sensors":[],"physics":{},"thermal_max":NA,"battery_max_c":NA,
 		"engine_peak_bytes":NA,"pss_peak_kib":NA,"n":0,"seconds":0.0,"ai_gates":0}
+	# Trace collection is opt-in through launching Quick / Endurance MAX.
+	# Existing timed samples are reused; no Player gameplay overhead.
+	if (selection==0 or selection==3) and g.cfg.quality==g.Quality.MAX:
+		row.render_trace=[]
+		row.trace_method="1 Hz engine process/physics monitor; render counters, not GPU time or presentation"
+		row.gpu_ms=null
+		row.presentation_ms=null
 	report.partial=row
 	last_ai=0
 	next_memory=0
@@ -481,6 +488,15 @@ func tick():
 		var calls=Performance.get_monitor(Performance.RENDER_DRAW_CALLS_IN_FRAME)
 		var vertices=Performance.get_monitor(Performance.RENDER_VERTICES_IN_FRAME)
 		var objects=Performance.get_monitor(Performance.RENDER_OBJECTS_IN_FRAME)
+		if row.has("render_trace"):
+			var active_spots=0
+			for spot in g.valley.dynamic_lights:
+				if spot.visible: active_spots+=1
+			row.render_trace.append({"t_s":elapsed,"world":[int(g.world.size.x),int(g.world.size.y)],
+				"process_ms":Performance.get_monitor(Performance.TIME_PROCESS)*1000.0,
+				"physics_process_ms":Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.0,
+				"draw_calls":calls,"vertices":vertices,"objects":objects,"selected_spots":active_spots,
+				"directional_shadow":g.valley.sunlight.shadow_enabled})
 		if objects>0: peak("objects_peak",objects)
 		peak("puffs_peak",g.effects.peak)
 		peak("outlets_peak",g.effects.jets.multimesh.visible_instance_count)
@@ -544,6 +560,10 @@ func tick():
 	row.sensor_pending=waiting
 	window_sample(now,NA,NA,NA,{})
 	for k in g.metrics.result: row[k]=g.metrics.result[k]
+	if row.has("render_trace"):
+		# No per-frame extra allocation: copy chronological intervals once,
+		# only after measurement ends. Bounded by Metrics.MAX_SAMPLES.
+		row.frame_intervals_us=g.metrics.samples.duplicate()
 	report.rows.append(row)
 	report.partial={}
 	if not g.queue.empty(): begin_row()

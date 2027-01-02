@@ -3,11 +3,21 @@ extends Reference
 # RGB stores accumulated colored surface illumination. Alpha encodes receiving height.
 # Generated only during map construction; no per-frame texture rebuild.
 const SIZE=768
+const RANK_CELL=52.0
 var extent=650.0
 var map_texture
 var fixtures=[]
+var fixture_bins={}
 func build(data,world_extent,tree=null):
 	fixtures=data.duplicate()
+	# Immutable fixture index per constructed map. Store original indices,
+	# not new fixtures; exact distance and reverse-index tie order match P44.
+	fixture_bins.clear()
+	for i in range(fixtures.size()):
+		var p=fixtures[i][0]
+		var key=Vector2(floor(p.x/RANK_CELL),floor(p.z/RANK_CELL))
+		if not fixture_bins.has(key): fixture_bins[key]=[]
+		fixture_bins[key].append(i)
 	extent=world_extent
 	var pixels=Image.new()
 	pixels.create(SIZE,SIZE,false,Image.FORMAT_RGBA8)
@@ -50,3 +60,22 @@ func apply(mat,enabled):
 	mat.set_shader_param("world_light",map_texture)
 	mat.set_shader_param("world_extent",extent)
 	mat.set_shader_param("night_amount",enabled)
+
+# The original sphere query accepts squared distance <= 52^2. At cell
+# width 52, every accepted X/Z point is in these nine cells, independent
+# of Y. A candidate with equal distance precedes earlier original indices,
+# exactly as P44's strict-less-than insertion does.
+func rank_near(eye):
+	var ranked=[]
+	var center=Vector2(floor(eye.x/RANK_CELL),floor(eye.z/RANK_CELL))
+	for x in range(-1,2):
+		for z in range(-1,2):
+			for i in fixture_bins.get(center+Vector2(x,z),[]):
+				var dist=fixtures[i][0].distance_squared_to(eye)
+				if dist>52.0*52.0: continue
+				var at=0
+				while at<ranked.size() and (ranked[at][0]<dist or (ranked[at][0]==dist and ranked[at][1]>i)): at+=1
+				if at>=6: continue
+				ranked.insert(at,[dist,i])
+				if ranked.size()>6: ranked.pop_back()
+	return ranked

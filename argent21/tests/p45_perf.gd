@@ -6,6 +6,7 @@ var out
 var rows=[]
 var checks=0
 var failures=0
+var deterministic_visual=false
 func _init(): call_deferred("run")
 func check(ok,label):
 	checks+=1
@@ -30,6 +31,12 @@ func setup(map,hour,weather,traffic,cap):
 	g.set_quality(5)
 	g.apply_cap(cap)
 	g.start_race(true)
+	if deterministic_visual:
+		g.valley.beacon.time=0.0
+		g.valley.beacon.bearing=1.2
+		g.valley.beacon.elevation=-.13
+		g.valley.beacon.reach=108.0
+		if g.valley.port: g.valley.port.elapsed=0.0
 	g.refresh(1.0)
 func state():
 	return {"map":g.cfg.options.map,"hour":g.cfg.daytime,"weather":g.cfg.options.weather,"car":g.cfg.car,"seed":g.selection_seed,"ai":g.race.count-1,"root":[int(g.screen.x),int(g.screen.y)],"world":[int(g.world.size.x),int(g.world.size.y)],"cap":Engine.target_fps,"adaptive":g.cfg.adaptive,"profile":g.cfg.quality,"fxaa":g.world.fxaa,"msaa":g.world.msaa,"camera":g.mode,"view":str(g.camera.global_transform),"ticks":g.race.ticks,"static_bytes":Performance.get_monitor(Performance.MEMORY_STATIC),"draw_calls":Performance.get_monitor(Performance.RENDER_DRAW_CALLS_IN_FRAME),"vertices":Performance.get_monitor(Performance.RENDER_VERTICES_IN_FRAME)}
@@ -52,6 +59,12 @@ func snap(label):
 	thumb.unlock()
 	check(lit>96,label+" nonblack")
 	check(img.save_png(out+"/"+label+".png")==OK,label+" PNG")
+	if deterministic_visual and label.ends_with("weather-0-tick-120"):
+		var world=g.world.get_texture().get_data()
+		check(world!=null and not world.is_empty() and world.get_size()==g.world.size,label+" actual unscaled world target")
+		if world!=null and not world.is_empty():
+			world.convert(Image.FORMAT_RGB8)
+			check(world.save_png(out+"/"+label+"-world.png")==OK,label+" full world PNG")
 	var r=state()
 	r.label=label
 	r.kind="capture"
@@ -105,6 +118,9 @@ func timed(label,map,hour,cap,probe="normal"):
 func run():
 	out=OS.get_environment("P45_OUT")
 	var mode=OS.get_environment("P45_MODE")
+	deterministic_visual=mode=="visual"
+	seed(32)
+	if deterministic_visual: VisualServer.set_shader_time_scale(0.0)
 	Directory.new().make_dir_recursive(out)
 	g=preload("res://main.tscn").instance()
 	g.testing=true
@@ -122,6 +138,24 @@ func run():
 					for i in range(60): g._physics_process(1.0/60)
 					g.refresh(1.0)
 					yield(snap("map-%d-hour-%d-weather-%d-tick-180"%[map,hour,weather]),"completed")
+	if mode=="visual":
+		for map in range(3):
+			for hour in [1,2,3]:
+				setup(map,hour,0,false,120)
+				yield(snap("solo-%d-hour-%d"%[map,hour]),"completed")
+				g.open_garage()
+				g.refresh(1.0)
+				yield(snap("lobby-%d-hour-%d"%[map,hour]),"completed")
+				g.change("custom")
+				g.refresh(1.0)
+				yield(snap("custom-%d-hour-%d"%[map,hour]),"completed")
+				g.change("options")
+				yield(snap("settings-%d-hour-%d"%[map,hour]),"completed")
+				setup(map,hour,0,true,120)
+				g.change("intro")
+				for t in [.15,2.45,3.35,4.45]:
+					g.intro_camera(t)
+					yield(snap("intro-%d-hour-%d-pose-%s"%[map,hour,str(t)]),"completed")
 	if mode=="baseline":
 		for map in range(3):
 			for hour in [1,2,3]:

@@ -1101,21 +1101,21 @@ func refresh(dt):
 				camera.translation=model.body.to_global(Vector3(-.318,Coach.SEAT[unit.variant],-.045))
 			model.shade.visible=mode==0 or i>0 or garage or shop.locked()
 		if i==0 and model.glow: model.preview(state=="custom" and preview_neon)
-		model.glass.set_shader_param("inside",i==0 and not garage and mode==1 and not shop.locked())
+		model.set_inside(i==0 and not garage and mode==1 and not shop.locked())
 	if carousel.active: carousel.tick(self,dt)
 	var beacon=valley.beacon
 	var lead=race.leader()
 	var dark=cfg.daytime>=2 or race.weather.values[1]>.55 or (race.port and R.tunnel(R.angle(v.pos)))
-	valley.asphalt.set_shader_param("low_beams",dark)
+	valley.set_low_beams(dark)
 	if dark:
 		beacon.follow(race,v,views[lead],dt,not garage and not race.port and not race.vale)
-		valley.asphalt.set_shader_param("focus_point",beacon.aim if not race.port and not race.vale else Vector3.ZERO)
+		valley.set_light_focus(beacon.aim if not race.port and not race.vale else Vector3.ZERO)
 		for i in range(race.count):
-			cars[views[i].variant].paint.set_shader_param("beacon",0.0 if race.port or race.vale else 1.0-smoothstep(1.2,6.5,beacon.aim.distance_to(views[i].pos)))
+			cars[views[i].variant].set_beacon(0.0 if race.port or race.vale else 1.0-smoothstep(1.2,6.5,beacon.aim.distance_to(views[i].pos)))
 		valley.asphalt.set_shader_param("car_a",Plane(v.pos.x,v.pos.z,f.x,f.z))
 		var opponent=views[1]
 		var direction=opponent.forward()
-		valley.asphalt.set_shader_param("car_b",Plane(opponent.pos.x,opponent.pos.z,direction.x,direction.z) if race.count>1 and not garage else Plane(0,0,0,0))
+		valley.set_opponent_beam(Plane(opponent.pos.x,opponent.pos.z,direction.x,direction.z) if race.count>1 and not garage else Plane(0,0,0,0))
 	if qa=="lab" and state=="play" and lab.row.has("tracking") and not lab.report.partial.empty():
 		lab.track_beacon()
 		if lock_pose and lab.selection==5: lab.inspection_view()
