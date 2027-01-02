@@ -1,0 +1,77 @@
+name: P46 verified evidence transfer
+on:
+  push:
+    branches: [phase-4.6-device-performance]
+    paths: ['.github/workflows/p46-archive.yml']
+permissions:
+  actions: read
+jobs:
+  archive:
+    if: github.repository == 'datzoncuy/carzon' && github.event.repository.private == false && contains(github.event.head_commit.message, '[p46archive]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {"archive": "P46-GLES3-visual1", "asset": "18463211151", "sha": "0b33b802082c0cdd6133f4a7a9557ca39ade7213d4dfbb030b117cd0e347176c", "count": 5}
+          - {"archive": "P46-GLES2-visual1", "asset": "18462955791", "sha": "8cbcac9ffeed61efc621a72bf00f3a35f45739ccda753aaa4a74023e5b911586", "count": 5}
+          - {"archive": "P46-GLES3-visual2", "asset": "18462811290", "sha": "3ab663765e487e2397f744591a0076deef787794a8436a479656fa87258d094c", "count": 5}
+          - {"archive": "P46-GLES3-visual0", "asset": "18462750991", "sha": "6e5ee6554e9bfe74b513f571a5ef28a2f791c7927368fff11f0272a80823347f", "count": 5}
+          - {"archive": "P46-GLES2-visual0", "asset": "18462401862", "sha": "5bd5dd7f6e386580d09696cf8b27a4ba7a801e34102df18c1b504c85c63ac9a2", "count": 5}
+          - {"archive": "P46-GLES2-visual2", "asset": "18462328564", "sha": "e52260337cdbf9195dbd3373c25f1f8e29e32ec1b41a36a076cb2cc82ad618db", "count": 5}
+
+    steps:
+      - name: Validate original CI ZIP and split for the connected file transfer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ matrix.asset }}
+          SHA: ${{ matrix.sha }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ASSET/zip" > original.zip
+          echo "$SHA  original.zip" | sha256sum -c -
+          unzip -tq original.zip
+          split -b 150000000 -d original.zip chunk-
+          sha256sum chunk-*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: matrix.count > 0
+        with:
+          name: shard-${{ matrix.asset }}-00
+          path: ${{ runner.temp }}/chunk-00
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: matrix.count > 1
+        with:
+          name: shard-${{ matrix.asset }}-01
+          path: ${{ runner.temp }}/chunk-01
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: matrix.count > 2
+        with:
+          name: shard-${{ matrix.asset }}-02
+          path: ${{ runner.temp }}/chunk-02
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: matrix.count > 3
+        with:
+          name: shard-${{ matrix.asset }}-03
+          path: ${{ runner.temp }}/chunk-03
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: matrix.count > 4
+        with:
+          name: shard-${{ matrix.asset }}-04
+          path: ${{ runner.temp }}/chunk-04
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
