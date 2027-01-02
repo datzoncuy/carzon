@@ -191,7 +191,7 @@ func start():
 	g.cfg.car=car
 	g.auto_drive=not manual
 	g.qa="lab"
-	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.16.0-p44 (23)","source_commit":g.studio.metadata_version().source_commit,
+	report={"id":"%d-%d"%[OS.get_unix_time(),store.generation+1],"version":"0.17.0-p45 (24)","source_commit":g.studio.metadata_version().source_commit,
 		"map":g.MAPS[o.map],"weather":g.race.weather.NAMES[o.weather],"weather_mode":g.race.weather.MODES[o.climate],
 		"camera":g.CAMERAS[o.camera],"controls":g.CONTROLS[o.control] if manual else "INTERNAL",
 		"transmission":"MANUAL" if manual and o.manual else "AUTO","seed":number,

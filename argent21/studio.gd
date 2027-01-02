@@ -6,7 +6,7 @@ const Port=preload("res://velora.gd")
 const Climate=preload("res://climate.gd")
 const SPEEDS=[2.0,5.0,10.0,25.0,50.0]
 const SPEED_NAMES=["PRECISION","SLOW","NORMAL","FAST","SURVEY"]
-const VERSION="0.16.0-p44"
+const VERSION="0.17.0-p45"
 var g
 var store=Store.new()
 var collisions=Collision.new()
@@ -229,7 +229,7 @@ func timestamp_utc():
 	var t=OS.get_datetime(true)
 	return "%04d-%02d-%02dT%02d:%02d:%02dZ"%[t.year,t.month,t.day,t.hour,t.minute,t.second]
 func metadata():
-	return {"schema_version":1,"timestamp":timestamp_utc(),"game_version":VERSION,"build_identifier":VERSION+" (23)","source_commit":metadata_version().source_commit,"map_id":map_id,"map_name":g.MAPS[map_id],"camera_world_position":v3(g.camera.global_transform.origin),"camera_rotation":v3(g.camera.rotation_degrees),"rotation_units":"degrees","camera_fov":fov,"camera_speed":SPEEDS[speed_id],"time_preset":g.HOURS[hour],"weather_preset":weather.NAMES[weather_id],"graphics_profile":g.hud.LEVELS[quality],"active_renderer":g.driver,"viewport_resolution":[int(g.world.size.x),int(g.world.size.y)],"render_diagnostics":g.render_diagnostics(),"selected_object_id":selection.get("object_id",null),"selected_object_name":selection.get("name",null),"selected_object_node_path":selection.get("node_path",null),"selected_object_world_position":selection.get("world_position",null),"object_material_information":selection.get("materials",null),"object_lod_information":selection.get("lod",null),"object_details":selection.duplicate(true),"issue_category":Store.CATEGORIES[category],"issue_priority":Store.PRIORITIES[priority],"owner_description":description.text.strip_edges()}
+	return {"schema_version":1,"timestamp":timestamp_utc(),"game_version":VERSION,"build_identifier":VERSION+" (24)","source_commit":metadata_version().source_commit,"map_id":map_id,"map_name":g.MAPS[map_id],"camera_world_position":v3(g.camera.global_transform.origin),"camera_rotation":v3(g.camera.rotation_degrees),"rotation_units":"degrees","camera_fov":fov,"camera_speed":SPEEDS[speed_id],"time_preset":g.HOURS[hour],"weather_preset":weather.NAMES[weather_id],"graphics_profile":g.hud.LEVELS[quality],"active_renderer":g.driver,"viewport_resolution":[int(g.world.size.x),int(g.world.size.y)],"render_diagnostics":g.render_diagnostics(),"selected_object_id":selection.get("object_id",null),"selected_object_name":selection.get("name",null),"selected_object_node_path":selection.get("node_path",null),"selected_object_world_position":selection.get("world_position",null),"object_material_information":selection.get("materials",null),"object_lod_information":selection.get("lod",null),"object_details":selection.duplicate(true),"issue_category":Store.CATEGORIES[category],"issue_priority":Store.PRIORITIES[priority],"owner_description":description.text.strip_edges()}
 func capture(is_report):
 	if capturing or g.state!="inspect": return
 	capturing=true
@@ -323,7 +323,7 @@ func metadata_version():
 		f.close()
 		if parsed.error==OK and parsed.result is Dictionary:
 			sha=parsed.result.get("source_commit",null)
-	return {"version":VERSION,"build_identifier":VERSION+" (23)","source_commit":sha}
+	return {"version":VERSION,"build_identifier":VERSION+" (24)","source_commit":sha}
 func return_to_location():
 	var d=detail_data
 	if not d.has("camera_world_position") or not d.has("camera_rotation"): return

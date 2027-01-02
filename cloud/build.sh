@@ -71,6 +71,7 @@ for api in GLES2 GLES3; do
   check "P41 CAR CHECKS 56 FAILURES 0" --video-driver "$api" --script res://tests/p41_car_motion.gd
   check "P42 LOGIC CHECKS 168 FAILURES 0" --video-driver "$api" --script res://tests/p42_logic.gd
   check "P43 LOGIC CHECKS 192 FAILURES 0" --video-driver "$api" --script res://tests/p43_logic.gd
+  check "P45 PHYSICS CHECKS 19 FAILURES 0" --video-driver "$api" --script res://tests/p45_physics_invariant.gd
   check "P44 LOGIC CHECKS" --video-driver "$api" --script res://tests/p44_logic.gd
   grep -E "P44 LOGIC CHECKS [0-9]+ FAILURES 0" build/last-test.txt
   check "P40 FAILURES 0" --resolution 960x432 --video-driver "$api" --script res://tests/p40.gd
@@ -94,13 +95,13 @@ for api in GLES2 GLES3; do
     preset=DeveloperCompat; package=org.carzon.dev.compat
     if [[ $api == GLES3 ]]; then preset=Developer; package=org.carzon.dev; fi
   fi
-  target="$PWD/build/CARZON-P44-$edition-$api-arm64-unsigned.apk"
+  target="$PWD/build/CARZON-P45-$edition-$api-arm64-unsigned.apk"
   test ! -e "$target"
   run --export "$preset" "$CARZON_HOME/$edition-$api.apk"
   "$tools/zipalign" -P 16 4 "$CARZON_HOME/$edition-$api.apk" "$target"
   "$tools/zipalign" -c -P 16 4 "$target"
   "$tools/aapt2" dump badging "$target" > "build/$edition-$api.manifest"
-  grep -F "package: name='$package' versionCode='23' versionName='0.16.0-p44'" "build/$edition-$api.manifest"
+  grep -F "package: name='$package' versionCode='24' versionName='0.17.0-p45'" "build/$edition-$api.manifest"
   grep -Ex "(minSdkVersion|sdkVersion):'21'" "build/$edition-$api.manifest"
   grep -Fx "targetSdkVersion:'36'" "build/$edition-$api.manifest"
   grep -E "^native-code: 'arm64-v8a' *$" "build/$edition-$api.manifest"
@@ -110,6 +111,6 @@ done
 done
 rm -f argent21/build_info.json
 python3 tools/check_alpine.py 04
-python3 cloud/check_export_dependencies_p44.py build/CARZON-P44-*-unsigned.apk
-python3 cloud/check_gallery_p44.py build/CARZON-P44-*-unsigned.apk --out build/P44_GALLERY_APK_VERIFICATION.json
+python3 cloud/check_export_dependencies_p44.py build/CARZON-P45-*-unsigned.apk
+python3 cloud/check_gallery_p44.py build/CARZON-P45-*-unsigned.apk --out build/P45_GALLERY_APK_VERIFICATION.json
 git diff --exit-code -- argent21
